@@ -108,10 +108,22 @@ async function settleOnHome(home, fetcher = fetch, go = url => location.replace(
 }
 
 // Keep a reachable sleeping display distinct from an offline Mac.
-function online(ok, sleeping = false) {
-  $('.status').hidden = ok && !sleeping;
-  // A Mac that's fully asleep is off the network; only its own keyboard, trackpad or lid wakes it.
-  $('#status').textContent = !ok ? 'Can’t reach the Mac. If it’s asleep, wake it with its keyboard or lid.' : sleeping ? 'Screen asleep · controls wake it' : '';
+function online(ok, sleeping = false, locked = false) {
+  $('.status').hidden = ok && !sleeping && !locked;
+  const wakeButton = $('#status-wake');
+  if (wakeButton) wakeButton.hidden = !(ok && sleeping);
+  // A Mac that's fully asleep is off the network unless Wake for network access wakes it.
+  if (!ok) {
+    $('#status').textContent = "Can't reach the Mac. If it's asleep, wake it with its keyboard, lid, or Wake for network access.";
+  } else if (locked && sleeping) {
+    $('#status').textContent = 'Screen asleep and locked · Wake turns the display on; unlock on the Mac';
+  } else if (locked) {
+    $('#status').textContent = 'Mac locked · unlock on the Mac, or turn off Lock Screen password in Settings';
+  } else if (sleeping) {
+    $('#status').textContent = 'Screen asleep · tap Wake or any control';
+  } else {
+    $('#status').textContent = '';
+  }
 }
 
 // A timed-out POST may already have reached the TV; never replay it automatically.
@@ -207,7 +219,9 @@ async function readState() {
     unanswered = 0;
     if (Array.isArray(s.addresses) && s.addresses.length) addresses.set(s.addresses);
     settleOnHome(s.home);
-    online(true, s.displaysSleeping === true);
+    online(true, s.displaysSleeping === true, s.screenLocked === true);
+    if (typeof s.lockScreenPolicy === 'string' && s.lockScreenPolicy) $('#lock-policy-value').textContent = s.lockScreenPolicy;
+    if (s.networkWake && typeof s.networkWake === 'object') updateWakeInfo(s.networkWake);
     document.body.classList.toggle('guest', s.guest === true);
     if (s.guest === true) document.querySelectorAll('.scrim.show').forEach(sheet => sheet.classList.remove('show'));
     const focused = appFocus();
@@ -826,6 +840,96 @@ $('#type').onsubmit = e => {
   $('#typed').value = '';
 };
 
+// Wake and Lock Screen settings
+let wakingScreen = false, openingLockSettings = false;
+function updateWakeInfo(info) {
+  const note = $('#wake-info');
+  if (!note) return;
+  let stored = info;
+  if (stored && typeof stored === 'object') {
+    try { localStorage.setItem('mactvNetworkWake', JSON.stringify(stored)); } catch {}
+  } else {
+    try { stored = JSON.parse(localStorage.getItem('mactvNetworkWake') || 'null'); } catch { stored = null; }
+  }
+  const parts = [
+    'Use Screen off with Keep Mac awake to wake from this phone.',
+    'To wake without a password prompt, set Require password after display turns off to Never in Lock Screen settings.'
+  ];
+  if (stored && typeof stored === 'object') {
+    const details = [];
+    if (typeof stored.enabled === 'boolean') details.push(`Wake for network access: ${stored.enabled ? 'on' : 'off'}`);
+    if (stored.macAddress) details.push(`MAC: ${stored.macAddress}`);
+    if (stored.bonjourName) details.push(`Host: ${stored.bonjourName}`);
+    if (details.length) parts.push(details.join(' · ') + '.');
+  }
+  note.textContent = parts.join(' ');
+}
+async function wakeScreen(fromSettings = false) {
+  if (wakingScreen) return;
+  wakingScreen = true;
+  const button = fromSettings ? $('#screen-on') : $('#status-wake');
+  const note = $('#wake-status');
+  if (button) button.disabled = true;
+  if (fromSettings && note) { note.className = 'footnote'; note.textContent = 'Waking display…'; note.hidden = false; }
+  try {
+    const reply = await api('/wake', {});
+    haptic('tap');
+    if (fromSettings && note) {
+      note.className = reply.screenLocked ? 'footnote' : 'footnote ok';
+      note.textContent = reply.message || 'Display wake requested.';
+      note.hidden = false;
+    }
+    if (fromSettings && !reply.screenLocked) closeSheets();
+    await refresh();
+  } catch (error) {
+    if (error.message !== 'unpaired') {
+      haptic('error');
+      if (fromSettings && note) {
+        note.className = 'footnote err';
+        note.textContent = error.message || 'Could not wake the display.';
+        note.hidden = false;
+      } else {
+        online(false);
+      }
+    }
+  } finally {
+    wakingScreen = false;
+    if (button) button.disabled = false;
+  }
+}
+async function openLockScreenSettings() {
+  if (openingLockSettings) return;
+  openingLockSettings = true;
+  const button = $('#open-lock-settings'), note = $('#lock-settings-msg');
+  if (button) button.disabled = true;
+  if (note) { note.className = 'footnote'; note.textContent = 'Opening Lock Screen settings…'; note.hidden = false; }
+  try {
+    const reply = await api('/system/lock-screen-settings', {});
+    haptic('tap');
+    if (note) {
+      note.className = 'footnote ok';
+      note.textContent = reply.message || 'Opened Lock Screen settings on the Mac.';
+      note.hidden = false;
+    }
+    await refresh();
+  } catch (error) {
+    if (error.message !== 'unpaired') {
+      haptic('error');
+      if (note) {
+        note.className = 'footnote err';
+        note.textContent = error.message || 'Could not open Lock Screen settings.';
+        note.hidden = false;
+      }
+    }
+  } finally {
+    openingLockSettings = false;
+    if (button) button.disabled = false;
+  }
+}
+$('#status-wake').onclick = () => wakeScreen(false);
+$('#open-lock-settings').onclick = () => openLockScreenSettings();
+updateWakeInfo();
+
 // Sheets
 const closeSheets = () => {
   const closingText = $('#text-sheet').classList.contains('show');
@@ -896,7 +1000,7 @@ function showSleep(minutes) {
   $('#sleep-left').hidden = !minutes;
   if (minutes) document.querySelectorAll('#sleep-chips button').forEach(b => b.classList.toggle('on', b.dataset.m !== '0' && Number(b.dataset.m) >= minutes && Number(b.dataset.m) - minutes < 15));
 }
-$('#screen-on').onclick = () => { closeSheets(); send('screenon', {}, 'tap'); };
+$('#screen-on').onclick = () => wakeScreen(true);
 $('#screen-off').onclick = () => { closeSheets(); send('screenoff', {}, 'tap'); };
 
 let sleepArmed = false;
