@@ -67,6 +67,7 @@ enum DiagnosticReport {
         add("Wake for network access", tv.networkWakeInfo.wakeForNetworkAccess.map { $0 ? "on" : "off" } ?? "unknown")
         add("Keep Mac awake", tv.keepMacAwake ? "on" : "off")
         add("Stay awake with lid closed", tv.lidOverride ? "on" : "off")
+        add("YouTube casting", tv.youtubeCastingEnabled ? "on" : "off")
         add("Automatic updates", tv.updater.automatic ? "on" : "off")
 
         let crashes = recentCrashes()

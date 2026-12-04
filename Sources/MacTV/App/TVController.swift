@@ -31,6 +31,7 @@ final class TVController: NSObject, ObservableObject {
     let remoteCoordinator: RemoteCoordinator
     let displayCoordinator: DisplayCoordinator
     let audioCoordinator: AudioCoordinator
+    let castCoordinator: CastCoordinator
     let idleCoordinator = IdleCoordinator()
     let preferences: Preferences
     let movieLibrary: MovieLibrary
@@ -280,6 +281,37 @@ final class TVController: NSObject, ObservableObject {
         return opened
     }
 
+    var youtubeCastingEnabled: Bool {
+        get { castCoordinator.enabled }
+        set { castCoordinator.enabled = newValue }
+    }
+    var youtubeDialMessageHandlerName: String { CastCoordinator.dialMessageHandlerName }
+    var youtubeDialBridgeScript: String { CastCoordinator.youtubeBridgeScript }
+
+    func startCasting() { castCoordinator.start() }
+    func stopCasting() { castCoordinator.stop() }
+    func castRemoteState() -> [String: Any] { castCoordinator.remoteState() }
+    func decoratedYouTubeLaunchURL(from url: URL) -> URL { castCoordinator.youtubeLaunchURL(from: url) }
+    func noteYouTubeDeviceID(_ id: String) { castCoordinator.noteYouTubeDeviceID(id) }
+    func isYouTubeLink(_ raw: String) -> Bool { YouTubeLink.parse(raw) != nil }
+    @discardableResult
+    func castYouTube(_ link: YouTubeLink) -> Bool { castCoordinator.castYouTube(link) }
+    @discardableResult
+    func castYouTube(url: URL) -> Bool {
+        guard let link = YouTubeLink.parse(url) else { return false }
+        return castCoordinator.castYouTube(link)
+    }
+    func castYouTube(raw: String, startSeconds: Int?) -> String? {
+        guard let parsed = YouTubeLink.parse(raw) else { return nil }
+        let link = parsed.withStartSeconds(startSeconds)
+        guard castCoordinator.castYouTube(link) else { return nil }
+        return link.videoID
+    }
+
+    func playWebEmbedded(_ service: Service, url: URL) {
+        playbackCoordinator.playWebEmbedded(service, url: url)
+    }
+
     @discardableResult
     func playInIINA(_ movie: Movie, subtitle: URL? = nil) -> Bool {
         playbackCoordinator.playInIINA(movie, subtitle: subtitle, screen: playbackScreen)
@@ -316,7 +348,7 @@ final class TVController: NSObject, ObservableObject {
     }
 
     init(library: AppLibrary, profiles: ProfileStore? = nil, browserPreferences: BrowserPreferences? = nil,
-         services appServices: AppServices = AppServices()) {
+         services appServices: AppServices = AppServices(), castCoordinator: CastCoordinator? = nil) {
         preferences = appServices.preferences
         movieLibrary = appServices.movieLibrary
         jellyfin = appServices.jellyfin
@@ -333,19 +365,22 @@ final class TVController: NSObject, ObservableObject {
         let rc = RemoteCoordinator()
         let dc = DisplayCoordinator(preferences: appServices.preferences)
         let ac = AudioCoordinator()
+        let cc = castCoordinator ?? CastCoordinator(preferences: appServices.preferences)
         self.playbackCoordinator = pc
         self.remoteCoordinator = rc
         self.displayCoordinator = dc
         self.audioCoordinator = ac
+        self.castCoordinator = cc
         super.init()
         pc.tv = self
         rc.tv = self
         dc.tv = self
         ac.tv = self
+        cc.tv = self
         idleCoordinator.tv = self
         // Views watch this controller, so any change a coordinator publishes redraws them.
         coordinatorChanges = [pc.objectWillChange, rc.objectWillChange, dc.objectWillChange, ac.objectWillChange,
-                              idleCoordinator.objectWillChange, preferences.objectWillChange].map {
+                              cc.objectWillChange, idleCoordinator.objectWillChange, preferences.objectWillChange].map {
             $0.sink { [weak self] in self?.objectWillChange.send() }
         }
         services = library.services()
@@ -541,6 +576,7 @@ final class TVController: NSObject, ObservableObject {
         case .setting(let key, let value):
             if key == "autoSkip" { autoSkip = value }
             if key == "autoNext" { autoNext = value }
+            if key == "youtubeCasting" { youtubeCastingEnabled = value }
             if key == "keepMacAwake" { keepMacAwake = value }
             if key == "lidOverride" { lidOverride = value }
             return
@@ -633,6 +669,7 @@ final class TVController: NSObject, ObservableObject {
     // MARK: - Opening & Home
 
     func open(_ service: Service) {
+        castCoordinator.notePlaybackClosed()
         playbackCoordinator.closeIINAPlayback()
         playbackCoordinator.closeExternalBrowser()
         var opened = ["app": analyticsAppName(service)]
@@ -815,6 +852,7 @@ final class TVController: NSObject, ObservableObject {
             if case .player = mode {
                 playbackCoordinator.resetPlaybackRequest()
                 playbackCoordinator.webView?.stopLoading()
+                castCoordinator.notePlaybackClosed()
             }
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .milliseconds(1200))
@@ -843,6 +881,7 @@ final class TVController: NSObject, ObservableObject {
         playbackCoordinator.stopMoviePlayer()
         movies = nil
         playbackCoordinator.closeWebPlayback()
+        castCoordinator.notePlaybackClosed()
         mode = .launcher
         sheets.closeDismissible()
         playerFailure = nil
@@ -1021,7 +1060,8 @@ final class TVController: NSObject, ObservableObject {
     }
 
     var idleForUpdate: Bool {
-        (screensaver || displaysSleeping) && mode == .launcher && setup == nil && !playbackCoordinator.isAnyPlaybackActive
+        (screensaver || displaysSleeping) && mode == .launcher && setup == nil
+            && !playbackCoordinator.isAnyPlaybackActive && !castCoordinator.isCasting
     }
 
     var braveInstalled: Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: BrowserChoice.braveBundleID) != nil }
