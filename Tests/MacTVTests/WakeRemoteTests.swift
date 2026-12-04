@@ -29,6 +29,9 @@ import Testing
             }
             tv.openLockScreenSettingsHandler = { openSettingsCalls += 1; return true }
 
+            let suite = "wake-remote-\(UUID().uuidString)"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
             let store = PairingStore(folder: folder)
             let owner = try store.issue(name: "Owner", guest: false)
             let guest = try store.issue(name: "Guest", guest: true)
@@ -38,7 +41,8 @@ import Testing
                 state: { tv.remoteState() },
                 icon: { _ in nil },
                 routes: { tv.handleAppsRequest($0) },
-                pairing: store
+                pairing: store,
+                defaults: defaults
             )
 
             @MainActor func post(_ path: String, token: String) throws -> (String, [String: Any]) {

@@ -69,16 +69,22 @@ enum DisplayPower {
             process.arguments = ["-screenLock", "status"]
             process.standardOutput = pipe
             process.standardError = pipe
-            do {
-                try process.run()
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                guard process.terminationStatus == 0 else { return nil }
-                return String(data: data, encoding: .utf8)
-            } catch {
-                return nil
-            }
+            return DisplayPower.run(process, output: pipe)
         }
+    }
+
+    /// Runs a short system tool and returns what it printed, or nil if it fails or takes over two
+    /// seconds: these are read from the remote's state, so a stuck tool mustn't hold up the app.
+    static func run(_ process: Process, output pipe: Pipe, timeout: TimeInterval = 2) -> String? {
+        let finished = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in finished.signal() }
+        do { try process.run() } catch { return nil }
+        guard finished.wait(timeout: .now() + timeout) == .success else {
+            process.terminate()
+            return nil
+        }
+        guard process.terminationStatus == 0 else { return nil }
+        return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)
     }
 
     struct NetworkWakeInfo: Equatable, Sendable {
@@ -117,15 +123,7 @@ enum DisplayPower {
             process.arguments = ["-g"]
             process.standardOutput = pipe
             process.standardError = FileHandle.nullDevice
-            do {
-                try process.run()
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                guard process.terminationStatus == 0 else { return nil }
-                return String(data: data, encoding: .utf8)
-            } catch {
-                return nil
-            }
+            return DisplayPower.run(process, output: pipe)
         }
     }
 

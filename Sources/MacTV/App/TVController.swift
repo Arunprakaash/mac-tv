@@ -604,16 +604,15 @@ final class TVController: NSObject, ObservableObject {
             return
         }
 
-        if screenLocked {
-            return
-        }
-
-        if source == .remote || source == .controller, !NSApp.isActive {
+        // Behind the Lock Screen, Mac TV can't come forward or be navigated, but a film or site that's
+        // already playing keeps taking play, pause and seek.
+        if source == .remote || source == .controller, !NSApp.isActive, !screenLocked {
             bringToFront()
         }
 
         switch mode {
         case .launcher:
+            if screenLocked { return }
             let before = feedbackState
             let holdAlready = isHoldingRemove
             handleInLauncher(command)

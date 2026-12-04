@@ -888,7 +888,8 @@ async function wakeScreen(fromSettings = false) {
         note.className = 'footnote err';
         note.textContent = error.message || 'Could not wake the display.';
         note.hidden = false;
-      } else {
+      } else if (error.message === 'Request timed out.' || error instanceof TypeError) {
+        // Only a request that never got an answer means the Mac is out of reach.
         online(false);
       }
     }
@@ -1008,6 +1009,9 @@ function resetSleep() { sleepArmed = false; $('#sleep').classList.remove('armed'
 $('#sleep').onclick = () => {
   if (!sleepArmed) { sleepArmed = true; haptic('tick'); $('#sleep').classList.add('armed'); $('#sleep').textContent = 'Tap again to sleep the Mac'; return; }
   closeSheets(); send('sleep', {}, 'tap');
+  // Stop asking for state until the next touch: with Wake for network access on, each request
+  // through a Bonjour Sleep Proxy would wake the Mac straight back up.
+  pausedForSleep = true;
 };
 
 // Tabs
@@ -1155,5 +1159,7 @@ if (initialCode) {
   if (/^\d{6}$/.test(key)) { key = ''; store.set(''); }
   pair(initialCode, 'Phone').catch(() => { $('#code').value = ''; showPair(); });
 } else { refresh(); }
-setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 3000);
+let pausedForSleep = false;
+document.addEventListener('pointerdown', () => { pausedForSleep = false; }, true);
+setInterval(() => { if (document.visibilityState === 'visible' && !pausedForSleep) refresh(); }, 3000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });

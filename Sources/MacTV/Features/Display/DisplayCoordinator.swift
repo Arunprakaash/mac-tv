@@ -133,8 +133,8 @@ final class DisplayCoordinator: ObservableObject {
     }
 
     func refreshPower() {
-        screenLockPolicyCache = nil
-        networkWakeCache = nil
+        // The lock policy and network wake keep their own 30-second caches: refreshPower runs every
+        // few seconds with the lid closed, and re-reading them would spawn pmset and sysadminctl each time.
         let now = PowerStatus.current()
         if now != power {
             power = now
