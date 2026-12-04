@@ -96,7 +96,18 @@ final class CastCoordinator: ObservableObject {
         stopServices()
     }
 
+    /// True when the DIAL server ran out of ports and stopped trying.
+    var serverGaveUp: Bool { server?.gaveUp ?? false }
+
+    /// After waking or a network change: rejoin multicast on the current interfaces, and start
+    /// casting again if its server gave up on every port while the Mac slept.
     func refreshNetwork() {
+        if started, enabled, server?.gaveUp == true {
+            Log.cast.notice("Restarting DIAL casting after its server stopped")
+            stopServices()
+            startServicesIfNeeded()
+            return
+        }
         discovery?.refreshInterfaces()
     }
 

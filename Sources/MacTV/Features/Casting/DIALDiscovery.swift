@@ -51,6 +51,36 @@ struct LANInterface: Equatable, Sendable {
     }
 }
 
+/// Caps SSDP replies so a flood of M-SEARCH packets (or spoofed ones, to bounce replies at a
+/// victim) can't keep the main thread busy or turn Mac TV into an amplifier. A phone searching
+/// sends a few packets a second; that's well inside both limits.
+struct SSDPReplyLimiter {
+    var perPeerPerSecond = 4
+    var totalPerSecond = 30
+    private var recent: [TimeInterval] = []
+    private var recentByPeer: [UInt32: [TimeInterval]] = [:]
+
+    init(perPeerPerSecond: Int = 4, totalPerSecond: Int = 30) {
+        self.perPeerPerSecond = perPeerPerSecond
+        self.totalPerSecond = totalPerSecond
+    }
+
+    mutating func allow(peer: UInt32, now: TimeInterval) -> Bool {
+        let since = now - 1
+        recent.removeAll { $0 <= since }
+        if recentByPeer.count > 256 { recentByPeer = recentByPeer.filter { $0.value.contains { $0 > since } } }
+        var peerRecent = recentByPeer[peer, default: []].filter { $0 > since }
+        guard recent.count < totalPerSecond, peerRecent.count < perPeerPerSecond else {
+            recentByPeer[peer] = peerRecent
+            return false
+        }
+        recent.append(now)
+        peerRecent.append(now)
+        recentByPeer[peer] = peerRecent
+        return true
+    }
+}
+
 /// Responds to SSDP `M-SEARCH` multicast packets on UDP 239.255.255.250:1900 so YouTube apps on
 /// phones discover Mac TV on the local network.
 @MainActor
@@ -66,6 +96,9 @@ final class DIALDiscovery {
     private var readSource: DispatchSourceRead?
     private var pathMonitor: NWPathMonitor?
     private var joinedAddresses: Set<String> = []
+    /// Refreshed when the network changes, not on every packet.
+    private var interfaces: [LANInterface] = []
+    private var limiter = SSDPReplyLimiter()
     private(set) var isRunning = false
 
     init(deviceUUID: @escaping () -> String, httpPort: @escaping () -> UInt16?) {
@@ -158,6 +191,7 @@ final class DIALDiscovery {
     private func joinMulticastGroups() {
         guard fd >= 0 else { return }
         let interfaces = Self.lanInterfaces()
+        self.interfaces = interfaces
         let active = Set(interfaces.map(\.address))
         joinedAddresses = joinedAddresses.intersection(active)
 
@@ -176,7 +210,8 @@ final class DIALDiscovery {
     private func drainSocket() {
         guard fd >= 0 else { return }
         var buffer = [UInt8](repeating: 0, count: 4096)
-        while true {
+        // At most 64 packets per wake-up; the read source fires again for anything left.
+        for _ in 0..<64 {
             var sender = sockaddr_in()
             var senderLen = socklen_t(MemoryLayout<sockaddr_in>.size)
             let count = withUnsafeMutablePointer(to: &sender) {
@@ -186,11 +221,12 @@ final class DIALDiscovery {
             }
             if count <= 0 { break }
             let peerIP = UInt32(bigEndian: sender.sin_addr.s_addr)
-            guard Self.isPrivateIPv4(peerIP) else { continue }
+            // Only phones on one of this Mac's own subnets: multicast search never comes from further away.
+            guard Self.isPrivateIPv4(peerIP), interfaces.contains(where: { $0.contains(peerIPv4: peerIP) }) else { continue }
             guard let request = SSDPRequest.parse(Data(buffer.prefix(count))), request.matchesDIAL else { continue }
-            guard let port = httpPort() else { continue }
-            let interfaces = Self.lanInterfaces()
-            guard let localIP = Self.responseAddress(forPeerIPv4: peerIP, interfaces: interfaces) ?? LAN.ipv4() else { continue }
+            guard let port = httpPort(),
+                  limiter.allow(peer: peerIP, now: ProcessInfo.processInfo.systemUptime) else { continue }
+            guard let localIP = Self.responseAddress(forPeerIPv4: peerIP, interfaces: interfaces) else { continue }
             let reply = Self.response(location: "http://\(localIP):\(port)/dd.xml", uuid: deviceUUID())
             reply.withUnsafeBytes { bytes in
                 guard let base = bytes.baseAddress else { return }
@@ -275,11 +311,16 @@ final class DIALDiscovery {
         return found
     }
 
-    private static func httpDate(_ date: Date) -> String {
+    /// Made once: a DateFormatter is costly to create, and formatting with one is thread-safe.
+    nonisolated(unsafe) private static let httpDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
-        return formatter.string(from: date)
+        return formatter
+    }()
+
+    private static func httpDate(_ date: Date) -> String {
+        httpDateFormatter.string(from: date)
     }
 }
