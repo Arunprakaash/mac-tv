@@ -200,10 +200,14 @@ final class DIALServer {
         bind(ports: ports, onReady: onReady)
     }
 
+    /// Every port failed (often after sleep); the cast coordinator starts again on the next wake.
+    private(set) var gaveUp = false
+
     private func bind(ports: [UInt16], onReady: @escaping @MainActor (UInt16) -> Void) {
         guard !stopped else { return }
         guard let port = ports.first, let nwPort = NWEndpoint.Port(rawValue: port) else {
             Log.cast.error("No free port for DIAL HTTP server")
+            gaveUp = true
             return
         }
         let next = Array(ports.dropFirst())
