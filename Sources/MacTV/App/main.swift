@@ -321,6 +321,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The network can drop the remote's listener while the Mac sleeps; phones must find it again.
     @objc private func macWoke() {
         server?.ensureListening()
+        tv.refreshPower()
+        tv.refreshRemoteURL()
         tv.castCoordinator.refreshNetwork()
     }
 
@@ -340,7 +342,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             icon: { [weak self] in self?.tv.iconPNG(for: $0) },
             routes: { [weak self] in self?.tv.handleAppsRequest($0) },
             onGuestCommand: { [weak self] in self?.tv.handleGuestCommand($0) ?? false },
-            ownOrigins: { [weak self] in self?.tv.remoteCoordinator.origins ?? [] })
+            ownOrigins: { [weak self] in self?.tv.remoteCoordinator.origins ?? [] },
+            bonjourServiceType: "_mactv._tcp")
         server.start(ports: RemoteServer.ports(remembering: tv.remoteCoordinator.phonePort), waitForFirst: 10) { [weak self] port in
             self?.tv.remotePort = port
         }

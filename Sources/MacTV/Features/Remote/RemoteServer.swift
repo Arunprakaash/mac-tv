@@ -22,6 +22,7 @@ final class RemoteServer {
     private let icon: IconProvider
     private let routes: Routes
     private let ownOrigins: Origins
+    private let bonjourServiceType: String?
     private var listener: NWListener?
     /// The port phones know this Mac by, once it's listening. A phone's saved remote and its pairing
     /// belong to one address and port, so after that the server only ever comes back on this port.
@@ -52,8 +53,10 @@ final class RemoteServer {
          icon: @escaping IconProvider, routes: @escaping Routes,
          pairing: PairingStore = PairingStore(), defaults: UserDefaults = .standard,
          now: @escaping () -> Date = Date.init, limits: Limits = Limits(),
-         onGuestCommand: GuestCommandHandler? = nil, ownOrigins: @escaping Origins = { [] }) {
+         onGuestCommand: GuestCommandHandler? = nil, ownOrigins: @escaping Origins = { [] },
+         bonjourServiceType: String? = nil) {
         self.ownOrigins = ownOrigins
+        self.bonjourServiceType = bonjourServiceType
         self.limits = limits
         self.pairing = pairing
         self.now = now
@@ -132,6 +135,10 @@ final class RemoteServer {
             let params = NWParameters.tcp
             params.allowLocalEndpointReuse = true
             let listener = try NWListener(using: params, on: nwPort)
+            if let serviceType = bonjourServiceType {
+                // Advertise the remote over Bonjour so a Sleep Proxy on the LAN can wake this Mac for incoming connections.
+                listener.service = NWListener.Service(type: serviceType)
+            }
             listener.newConnectionHandler = { [weak self] connection in
                 MainActor.assumeIsolated {
                     guard let self else { connection.cancel(); return }
@@ -397,6 +404,8 @@ final class RemoteServer {
             snapshot["guest"] = device.isGuest
             if device.isGuest {
                 snapshot.removeValue(forKey: "currentLocalMovie")
+                snapshot.removeValue(forKey: "networkWake")
+                snapshot.removeValue(forKey: "lockScreenPolicy")
                 if let current = snapshot["current"] as? [String: Any], current["id"] as? String == "movies" {
                     snapshot["current"] = ["id": "movies", "name": "Movie"]
                 }

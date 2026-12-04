@@ -226,6 +226,11 @@ final class TVController: NSObject, ObservableObject {
     var power: PowerStatus { displayCoordinator.power }
     var lidSleepOff: Bool { displayCoordinator.lidSleepOff }
     var displaysSleeping: Bool { displayCoordinator.displaysSleeping }
+    var effectiveDisplaysSleeping: Bool { displayCoordinator.effectiveDisplaysSleeping }
+    var screenLocked: Bool { displayCoordinator.screenLocked }
+    var effectiveScreenLocked: Bool { displayCoordinator.effectiveScreenLocked }
+    var screenLockPolicy: DisplayPower.ScreenLockPolicy { displayCoordinator.screenLockPolicy }
+    var networkWakeInfo: DisplayPower.NetworkWakeInfo { displayCoordinator.networkWakeInfo }
     var keepMacAwake: Bool {
         get { displayCoordinator.keepMacAwake }
         set { displayCoordinator.keepMacAwake = newValue }
@@ -255,7 +260,26 @@ final class TVController: NSObject, ObservableObject {
     func stopPowerManagement() { displayCoordinator.stopPowerManagement() }
     func refreshPower() { displayCoordinator.refreshPower() }
     func noteDisplaySleep(_ sleeping: Bool) { displayCoordinator.noteDisplaySleep(sleeping) }
-    func wakeDisplays() { displayCoordinator.wakeDisplays() }
+    func noteScreenLock(_ locked: Bool) { displayCoordinator.noteScreenLock(locked) }
+    @discardableResult
+    func wakeDisplays(force: Bool = false) -> Bool { displayCoordinator.wakeDisplays(force: force) }
+
+    /// Injected in tests so opening System Settings doesn't launch the real Settings app.
+    var openLockScreenSettingsHandler: () -> Bool = { SystemControl.openLockScreenSettings() }
+
+    @discardableResult
+    func openLockScreenSettings() -> Bool {
+        let opened = openLockScreenSettingsHandler()
+        if opened {
+            let message = screenLockPolicy == .off
+                ? "Opened Lock Screen settings in System Settings"
+                : "Set Require password after display turns off to Never to wake without a password"
+            showToast(message)
+        } else {
+            showToast("Open System Settings > Lock Screen to change password-on-wake")
+        }
+        return opened
+    }
 
     var youtubeCastingEnabled: Bool {
         get { castCoordinator.enabled }
@@ -483,11 +507,11 @@ final class TVController: NSObject, ObservableObject {
         if InputKind(source) != lastInputKind { lastInputKind = InputKind(source) }
         if source == .remote {
             noteRemoteConnection()
-            if displaysSleeping {
-                switch command {
-                case .screenOff, .screenOn, .sleepMac: break
-                default: wakeDisplays()
-                }
+        }
+        if displaysSleeping {
+            switch command {
+            case .screenOff, .screenOn, .sleepMac: break
+            default: wakeDisplays()
             }
         }
         let dismissedScreensaver = noteActivity()
@@ -547,7 +571,7 @@ final class TVController: NSObject, ObservableObject {
             displayCoordinator.noteDisplaySleep(true)
             SystemControl.displayOff()
             return
-        case .screenOn: wakeDisplays(); return
+        case .screenOn: wakeDisplays(force: true); return
         case .sleepTimer(let minutes): setSleepTimer(minutes: minutes); return
         case .setting(let key, let value):
             if key == "autoSkip" { autoSkip = value }
@@ -616,12 +640,15 @@ final class TVController: NSObject, ObservableObject {
             return
         }
 
-        if source == .remote || source == .controller, !NSApp.isActive {
+        // Behind the Lock Screen, Mac TV can't come forward or be navigated, but a film or site that's
+        // already playing keeps taking play, pause and seek.
+        if source == .remote || source == .controller, !NSApp.isActive, !screenLocked {
             bringToFront()
         }
 
         switch mode {
         case .launcher:
+            if screenLocked { return }
             let before = feedbackState
             let holdAlready = isHoldingRemove
             handleInLauncher(command)

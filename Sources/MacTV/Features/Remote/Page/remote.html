@@ -19,7 +19,7 @@
   <header>
     <div style="min-width:0">
       <h1><img src="/appicon.png" alt="Mac TV"></h1>
-      <div class="status" hidden><span class="dot" id="dot"></span><span id="status"></span></div>
+      <div class="status" hidden><span class="dot" id="dot"></span><span id="status"></span><button type="button" class="status-action" id="status-wake" hidden>Wake</button></div>
     </div>
     <div class="actions">
       <button class="round" id="open-apps" aria-label="Apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></button>
@@ -182,13 +182,16 @@
         <button class="tile" id="screen-on">Wake screen</button>
         <button class="tile" id="screen-off">Screen off</button>
       </div>
+      <p class="footnote" id="wake-status" role="status" aria-live="polite" hidden></p>
 
       <div class="section-label">Power</div>
       <div class="group">
         <label class="row"><span>Keep Mac awake</span><input type="checkbox" class="switch" id="keep-awake"></label>
         <label class="row"><span>Awake with lid closed</span><input type="checkbox" class="switch" id="lid-override"></label>
+        <button class="row nav" id="open-lock-settings"><span>Lock Screen password</span><span class="value" id="lock-policy-value">System Settings</span></button>
       </div>
       <p class="footnote" id="lid-status"></p>
+      <p class="footnote" id="lock-settings-msg" role="status" aria-live="polite" hidden></p>
 
       <div class="section-label">Library</div>
       <div class="group">
@@ -202,7 +205,7 @@
       </div>
 
       <button class="tile wide" id="sleep">Sleep Mac</button>
-      <p class="footnote">Wake it again with its keyboard or lid.</p>
+      <p class="footnote" id="wake-info">Use Screen off with Keep Mac awake to wake from this phone. To wake without a password prompt, set Require password after display turns off to Never in Lock Screen settings.</p>
     </section>
 
     <section class="page" id="page-player" hidden>
