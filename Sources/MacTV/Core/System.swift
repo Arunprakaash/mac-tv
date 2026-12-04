@@ -47,6 +47,19 @@ enum SystemControl {
     /// Full system sleep. The phone can't wake the Mac over Wi-Fi; its keyboard or lid can.
     static func sleepNow() { pmset("sleepnow") }
 
+    /// Opens macOS System Settings to the Lock Screen pane so the user can change password-on-wake.
+    @discardableResult
+    static func openLockScreenSettings() -> Bool {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension"),
+           NSWorkspace.shared.open(url) {
+            return true
+        }
+        if let fallback = URL(string: "x-apple.systempreferences:com.apple.preference.security") {
+            return NSWorkspace.shared.open(fallback)
+        }
+        return false
+    }
+
     /// Sends a key to whichever app is in front. Needs Accessibility permission, asked for once.
     static func postKeyToFrontApp(_ code: CGKeyCode) {
         let prompt = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
@@ -261,6 +274,42 @@ enum LAN {
         guard let name = SCDynamicStoreCopyLocalHostName(nil) as String?, !name.isEmpty else { return nil }
         // Lowercase, as browsers write host names in a page's origin.
         return name.lowercased() + ".local"
+    }
+
+    /// Hardware MAC address of the primary LAN interface (preferring en0, then any en*), for Wake-on-LAN.
+    static func primaryMACAddress() -> String? {
+        let links = linkAddresses()
+        let chosen = links.first { $0.interface == "en0" }
+            ?? links.first { $0.interface.hasPrefix("en") }
+            ?? links.first
+        return chosen.flatMap { formatMACAddress($0.bytes) }
+    }
+
+    static func formatMACAddress(_ bytes: [UInt8]) -> String? {
+        guard bytes.count == 6, bytes.contains(where: { $0 != 0 }) else { return nil }
+        return bytes.map { String(format: "%02x", $0) }.joined(separator: ":")
+    }
+
+    private static func linkAddresses() -> [(interface: String, bytes: [UInt8])] {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return [] }
+        defer { freeifaddrs(list) }
+
+        var found: [(interface: String, bytes: [UInt8])] = []
+        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let flags = Int32(entry.pointee.ifa_flags)
+            guard let addr = entry.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_LINK),
+                  flags & IFF_UP != 0, flags & IFF_LOOPBACK == 0
+            else { continue }
+            let raw = UnsafeRawPointer(addr)
+            let dl = raw.assumingMemoryBound(to: sockaddr_dl.self).pointee
+            let length = Int(dl.sdl_alen)
+            let offset = MemoryLayout<sockaddr_dl>.offset(of: \.sdl_data)! + Int(dl.sdl_nlen)
+            guard length == 6, Int(dl.sdl_len) >= offset + length else { continue }
+            let bytes = (0..<length).map { raw.load(fromByteOffset: offset + $0, as: UInt8.self) }
+            found.append((String(cString: entry.pointee.ifa_name), bytes))
+        }
+        return found
     }
 
     /// Tailscale hands out addresses from 100.64.0.0/10.

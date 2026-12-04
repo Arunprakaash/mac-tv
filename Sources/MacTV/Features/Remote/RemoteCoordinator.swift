@@ -152,7 +152,18 @@ final class RemoteCoordinator: ObservableObject {
             "sleepMinutes": tv.sleepMinutesLeft,
         ]
         state["displaySetup"] = ["displays": tv.displaySetup, "fullscreen": tv.window?.styleMask.contains(.fullScreen) ?? false]
-        state["displaysSleeping"] = tv.displaysSleeping
+        state["displaysSleeping"] = tv.effectiveDisplaysSleeping
+        state["screenLocked"] = tv.effectiveScreenLocked
+        state["lockScreenPolicy"] = tv.screenLockPolicy.label
+        let wakeInfo = tv.networkWakeInfo
+        var networkWake: [String: Any] = [
+            "bonjourName": wakeInfo.bonjourName ?? "",
+            "macAddress": wakeInfo.macAddress ?? "",
+        ]
+        if let enabled = wakeInfo.wakeForNetworkAccess {
+            networkWake["enabled"] = enabled
+        }
+        state["networkWake"] = networkWake
         state["websitePlayer"] = tv.browserPreferences.choice(for: tv.profile.id).rawValue
         state["braveInstalled"] = tv.braveInstalled
         state["websitePlayers"] = tv.websitePlayers.map { ["id": $0.choice.rawValue, "name": $0.name] }
@@ -204,6 +215,47 @@ final class RemoteCoordinator: ObservableObject {
         guard let tv else { return nil }
         if let response = tv.handleSharesRequest(request) { return response }
         if let response = tv.handleJellyfinRequest(request) { return response }
+        if request.method == "POST", request.path == "/wake" {
+            let woke = tv.wakeDisplays(force: true)
+            let locked = tv.effectiveScreenLocked
+            let sleeping = tv.effectiveDisplaysSleeping
+            let message: String
+            if !woke {
+                message = "The display wake request failed. Try Wake screen again or wake the Mac with its keyboard."
+            } else if locked {
+                message = "Woke the display. The Mac is locked; unlock it on the Mac, or turn off Require password after display turns off in Lock Screen settings."
+            } else {
+                message = "Display wake requested."
+            }
+            var payload: [String: Any] = [
+                "ok": woke,
+                "wokeDisplay": woke,
+                "displaysSleeping": sleeping,
+                "screenLocked": locked,
+                "lockScreenPolicy": tv.screenLockPolicy.label,
+                "message": message,
+            ]
+            if !woke { payload["error"] = message }
+            return .json(payload, status: woke ? "200 OK" : "503 Service Unavailable")
+        }
+        if request.method == "POST", request.path == "/system/lock-screen-settings" {
+            if tv.effectiveScreenLocked {
+                return .json([
+                    "ok": false,
+                    "screenLocked": true,
+                    "error": "Unlock the Mac first, then open Lock Screen settings to turn off password protection on wake.",
+                ], status: "409 Conflict")
+            }
+            let opened = tv.openLockScreenSettings()
+            guard opened else {
+                return .json(["ok": false, "error": "Could not open Lock Screen settings on the Mac."], status: "500 Internal Server Error")
+            }
+            return .json([
+                "ok": true,
+                "lockScreenPolicy": tv.screenLockPolicy.label,
+                "message": "Opened Lock Screen settings on the Mac. Set Require password after display turns off to Never to wake without a password.",
+            ])
+        }
         if request.method == "POST", request.path == "/display/select" {
             guard let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
                   let id = body["id"] as? String, tv.selectTVDisplay(id: id) else {

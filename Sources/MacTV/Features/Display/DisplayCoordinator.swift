@@ -13,14 +13,32 @@ final class DisplayCoordinator: ObservableObject {
     private var powerTimer: Timer?
     private var powerSource: CFRunLoopSource?
     private var wakeObserver: NSObjectProtocol?
+    private var sleepObserver: NSObjectProtocol?
     private var screensObserver: NSObjectProtocol?
+    private var lockObserver: NSObjectProtocol?
+    private var unlockObserver: NSObjectProtocol?
+    private var activeObserver: NSObjectProtocol?
     private var lidGuard: Process?
     private static let lowBattery = 20
 
     @Published private(set) var power = PowerStatus()
     @Published private(set) var lidSleepOff = false
     @Published private(set) var displaysSleeping = false
+    @Published private(set) var screenLocked = false
     private var lastDisplayWakeRequest = -Double.infinity
+
+    /// Probes injected in tests so wake and lock handling don't depend on the host Mac's live state.
+    var displayWake: () -> Bool = { SystemControl.displayOn() }
+    var checkDisplaysAsleep: () -> Bool = { DisplayPower.anyDisplayAsleep() }
+    var checkScreenLocked: () -> Bool = { DisplayPower.isScreenLocked() }
+    var readScreenLockPolicy: () -> DisplayPower.ScreenLockPolicy = { DisplayPower.ScreenLockPolicy.current() } {
+        didSet { screenLockPolicyCache = nil }
+    }
+    var readNetworkWakeInfo: () -> DisplayPower.NetworkWakeInfo = { DisplayPower.NetworkWakeInfo.current() } {
+        didSet { networkWakeCache = nil }
+    }
+    private var screenLockPolicyCache: (policy: DisplayPower.ScreenLockPolicy, at: Date)?
+    private var networkWakeCache: (info: DisplayPower.NetworkWakeInfo, at: Date)?
 
     private let preferences: Preferences
 
@@ -53,6 +71,8 @@ final class DisplayCoordinator: ObservableObject {
 
     func startPowerManagement() {
         applyPower()
+        displaysSleeping = checkDisplaysAsleep()
+        screenLocked = checkScreenLocked()
         // macOS says when the power source, battery level or displays change, so there's nothing
         // to poll for. Only a lid override needs a timer (`updateLidTimer`).
         let context = Unmanaged.passUnretained(self).toOpaque()
@@ -66,10 +86,28 @@ final class DisplayCoordinator: ObservableObject {
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshPower() }
         }
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.noteDisplaySleep(true) }
+        }
         // Closing the lid with a TV connected switches the built-in display off.
         screensObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshPower() }
+        }
+        let distributed = DistributedNotificationCenter.default()
+        lockObserver = distributed.addObserver(
+            forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.noteScreenLock(true) }
+        }
+        unlockObserver = distributed.addObserver(
+            forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.noteScreenLock(false) }
+        }
+        // Re-read Lock Screen policy when returning from System Settings.
+        activeObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.invalidateSystemCaches() }
         }
     }
 
@@ -79,15 +117,35 @@ final class DisplayCoordinator: ObservableObject {
         if let powerSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), powerSource, .defaultMode) }
         powerSource = nil
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
+        if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
         if let screensObserver { NotificationCenter.default.removeObserver(screensObserver) }
+        if let lockObserver { DistributedNotificationCenter.default().removeObserver(lockObserver) }
+        if let unlockObserver { DistributedNotificationCenter.default().removeObserver(unlockObserver) }
+        if let activeObserver { NotificationCenter.default.removeObserver(activeObserver) }
         macAwake.release()
         if lidSleepOff { releaseLid() }
     }
 
+    func invalidateSystemCaches() {
+        screenLockPolicyCache = nil
+        networkWakeCache = nil
+        objectWillChange.send()
+    }
+
     func refreshPower() {
+        // The lock policy and network wake keep their own 30-second caches: refreshPower runs every
+        // few seconds with the lid closed, and re-reading them would spawn pmset and sysadminctl each time.
         let now = PowerStatus.current()
         if now != power {
             power = now
+        }
+        let locked = checkScreenLocked()
+        if locked != screenLocked {
+            screenLocked = locked
+        }
+        let asleep = checkDisplaysAsleep()
+        if asleep != displaysSleeping {
+            displaysSleeping = asleep
         }
         guard lidSleepOff else { return }
         if let reason = lidOverrideStopReason() {
@@ -157,11 +215,46 @@ final class DisplayCoordinator: ObservableObject {
         if sleeping { tv?.screensaverOff() }
     }
 
-    func wakeDisplays() {
+    func noteScreenLock(_ locked: Bool) {
+        screenLocked = locked
+    }
+
+    var effectiveDisplaysSleeping: Bool {
+        displaysSleeping || checkDisplaysAsleep()
+    }
+
+    var effectiveScreenLocked: Bool {
+        screenLocked || checkScreenLocked()
+    }
+
+    var screenLockPolicy: DisplayPower.ScreenLockPolicy {
+        if let cached = screenLockPolicyCache, Date().timeIntervalSince(cached.at) < 30 {
+            return cached.policy
+        }
+        let policy = readScreenLockPolicy()
+        screenLockPolicyCache = (policy, Date())
+        return policy
+    }
+
+    var networkWakeInfo: DisplayPower.NetworkWakeInfo {
+        if let cached = networkWakeCache, Date().timeIntervalSince(cached.at) < 30 {
+            return cached.info
+        }
+        let info = readNetworkWakeInfo()
+        networkWakeCache = (info, Date())
+        return info
+    }
+
+    @discardableResult
+    func wakeDisplays(force: Bool = false) -> Bool {
         let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastDisplayWakeRequest >= 0.5 else { return }
-        if SystemControl.displayOn() { lastDisplayWakeRequest = now }
-        else { tv?.showToast("The display wake request failed. Try Wake screen again.") }
+        if !force, now - lastDisplayWakeRequest < 0.5 { return true }
+        if displayWake() {
+            lastDisplayWakeRequest = now
+            return true
+        }
+        tv?.showToast("The display wake request failed. Try Wake screen again.")
+        return false
     }
 
     func holdPlaybackKeepAwake(reason: String) {

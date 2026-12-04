@@ -15,7 +15,7 @@ struct SettingsPanel: Equatable {
         case dedicatedTV, preferredDisplay, launchAtLogin
         case wallpaper, aerialCategory, saverDelay, saverClock, saverPreview
         case audioOutput, feedback
-        case keepMacAwake, lidOverride, screenOff, sleepMac
+        case keepMacAwake, lidOverride, lockScreen, screenOff, sleepMac
         case version, update, autoUpdate, source, report, analytics
 
         /// Left/right steps or toggles this row; otherwise left goes back.
@@ -41,7 +41,7 @@ struct SettingsPanel: Equatable {
                  .homeLayout, .keyboardLayout:
                 // ←→ already says Change; OK advances the same value.
                 "Select"
-            case .phoneRemote, .addApp, .arrangeApps, .topShelfPreferences, .playbackCheck, .audioOutput:
+            case .phoneRemote, .addApp, .arrangeApps, .topShelfPreferences, .playbackCheck, .audioOutput, .lockScreen:
                 "Open"
             case .saverPreview: "Preview"
             case .screenOff: "Turn Off"
@@ -120,7 +120,7 @@ extension SettingsPanel.Section {
         case .sounds: [.audioOutput, .feedback]
         case .apps: [.addApp, .arrangeApps, .topShelfPreferences, .homeLayout]
         case .dedicatedTV: [.dedicatedTV, .preferredDisplay, .launchAtLogin]
-        case .power: [.keepMacAwake, .lidOverride, .screenOff, .sleepMac]
+        case .power: [.keepMacAwake, .lidOverride, .lockScreen, .screenOff, .sleepMac]
         case .about: [.version, .update, .autoUpdate, .source, .report] + (Analytics.available ? [.analytics] : [])
         case .profiles, .movies: []
         }
@@ -275,6 +275,7 @@ extension TVController {
             openAudioPicker()
         case .keepMacAwake: keepMacAwake.toggle()
         case .lidOverride: lidOverride.toggle()
+        case .lockScreen: openLockScreenSettings()
         case .screenOff: SystemControl.displayOff()
         case .sleepMac:
             if settings?.confirmingSleep == true {
@@ -539,6 +540,10 @@ struct SettingsSheet: View {
         case .lidOverride:
             title("Stay awake with lid closed")
             SettingSwitch(on: tv.lidOverride)
+        case .lockScreen:
+            title("Lock Screen password")
+            value(tv.screenLockPolicy.label)
+            chevron
         case .screenOff:
             title("Turn screen off")
         case .sleepMac:
