@@ -261,11 +261,32 @@ final class TVController: NSObject, ObservableObject {
         get { castCoordinator.enabled }
         set { castCoordinator.enabled = newValue }
     }
+    var youtubeDialMessageHandlerName: String { CastCoordinator.dialMessageHandlerName }
+    var youtubeDialBridgeScript: String { CastCoordinator.youtubeBridgeScript }
 
     func startCasting() { castCoordinator.start() }
     func stopCasting() { castCoordinator.stop() }
+    func castRemoteState() -> [String: Any] { castCoordinator.remoteState() }
+    func decoratedYouTubeLaunchURL(from url: URL) -> URL { castCoordinator.youtubeLaunchURL(from: url) }
+    func noteYouTubeDeviceID(_ id: String) { castCoordinator.noteYouTubeDeviceID(id) }
+    func isYouTubeLink(_ raw: String) -> Bool { YouTubeLink.parse(raw) != nil }
     @discardableResult
     func castYouTube(_ link: YouTubeLink) -> Bool { castCoordinator.castYouTube(link) }
+    @discardableResult
+    func castYouTube(url: URL) -> Bool {
+        guard let link = YouTubeLink.parse(url) else { return false }
+        return castCoordinator.castYouTube(link)
+    }
+    func castYouTube(raw: String, startSeconds: Int?) -> String? {
+        guard let parsed = YouTubeLink.parse(raw) else { return nil }
+        let link = parsed.withStartSeconds(startSeconds)
+        guard castCoordinator.castYouTube(link) else { return nil }
+        return link.videoID
+    }
+
+    func playWebEmbedded(_ service: Service, url: URL) {
+        playbackCoordinator.playWebEmbedded(service, url: url)
+    }
 
     @discardableResult
     func playInIINA(_ movie: Movie, subtitle: URL? = nil) -> Bool {

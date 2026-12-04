@@ -58,7 +58,10 @@ struct YouTubeLink: Equatable, Hashable, Sendable {
         if isValidVideoID(trimmed) {
             return YouTubeLink(videoID: trimmed)
         }
-        guard let url = WebsiteAddress.url(from: trimmed) else { return nil }
+        let normalized = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        guard let url = URL(string: normalized),
+              let host = url.host, !host.isEmpty,
+              !host.contains(where: { $0.isWhitespace }) else { return nil }
         return parse(url)
     }
 
@@ -103,20 +106,6 @@ struct YouTubeLink: Equatable, Hashable, Sendable {
         let playlist = query["list"].flatMap { isValidPlaylistID($0) ? $0 : nil }
         let start = (query["t"] ?? query["start"]).flatMap(parseTimestamp)
         return YouTubeLink(videoID: videoID, playlistID: playlist, startSeconds: start)
-    }
-
-    /// A YouTube service configured to play this video in Mac TV.
-    static func service(for link: YouTubeLink) -> Service {
-        Service(
-            id: "youtube",
-            name: "YouTube",
-            kind: .web(link.tvURL),
-            icon: "youtube.png",
-            accent: "#FF2D2D",
-            deep: "#2B0606",
-            userAgent: UserAgent.smartTV,
-            dpadNavigation: false
-        )
     }
 
     static func isValidVideoID(_ value: String) -> Bool {

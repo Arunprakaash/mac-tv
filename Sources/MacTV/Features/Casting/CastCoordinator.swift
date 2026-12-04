@@ -135,7 +135,7 @@ final class CastCoordinator: ObservableObject {
         guard let tv else { return false }
         tv.screensaverOff()
         if tv.displaysSleeping { tv.wakeDisplays() }
-        tv.open(YouTubeLink.service(for: link))
+        tv.open(Self.youtubeService(for: link.tvURL))
         isCasting = true
         Log.cast.notice("Started cast YouTube video")
         return true
@@ -153,23 +153,27 @@ final class CastCoordinator: ObservableObject {
             web.load(URLRequest(url: url))
             tv.bringToFront()
         } else {
-            let service = Service(
-                id: "youtube",
-                name: "YouTube",
-                kind: .web(url),
-                icon: "youtube.png",
-                accent: "#FF2D2D",
-                deep: "#2B0606",
-                userAgent: UserAgent.smartTV,
-                dpadNavigation: false
-            )
+            let service = Self.youtubeService(for: url)
             // Always run DIAL sessions in Mac TV's built-in 10-foot YouTube WebView so pairingCode
             // and additionalDataUrl work even when an external browser is chosen for other sites.
-            tv.playbackCoordinator.playWebEmbedded(service, url: url)
+            tv.playWebEmbedded(service, url: url)
         }
         isCasting = true
         Log.cast.notice("Launched YouTube from DIAL cast request")
         return true
+    }
+
+    private static func youtubeService(for url: URL) -> Service {
+        Service(
+            id: "youtube",
+            name: "YouTube",
+            kind: .web(url),
+            icon: "youtube.png",
+            accent: "#FF2D2D",
+            deep: "#2B0606",
+            userAgent: UserAgent.smartTV,
+            dpadNavigation: false
+        )
     }
 
     func remoteState() -> [String: Any] {
