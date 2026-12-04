@@ -87,6 +87,18 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
             notice = "The chosen browser isn't installed, so Mac TV is playing \(service.name)"
         default: break
         }
+        let targetURL = service.id == "youtube" ? (tv?.castCoordinator.youtubeLaunchURL(from: url) ?? url) : url
+        playWebEmbedded(service, url: targetURL, notice: notice)
+    }
+
+    /// Opens a web service directly in Mac TV's built-in WebView, bypassing external browser choice.
+    /// Used by DIAL casting so YouTube's TV interface keeps its `pairingCode` and `additionalDataUrl`.
+    func playWebEmbedded(_ service: Service, url: URL,
+                         notice: String = "Home on your phone remote, or ⌘⇧H, comes back here") {
+        closeIINAPlayback()
+        closeExternalBrowser()
+        closeWebPlayback()
+        stopMoviePlayer()
         playbackRequest = UUID()
         currentLocalMovie = nil
         tv?.playerFailure = nil
@@ -123,6 +135,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         if let web = webView {
             let content = web.configuration.userContentController
             content.removeScriptMessageHandler(forName: TypingProbe.messageName)
+            content.removeScriptMessageHandler(forName: CastCoordinator.dialMessageHandlerName)
             web.pauseAllMediaPlayback(completionHandler: nil)
             web.stopLoading()
         }
@@ -147,6 +160,11 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         config.allowsAirPlayForMediaPlayback = true
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
         config.userContentController.add(self, name: TypingProbe.messageName)
+        if service.id == "youtube" {
+            config.userContentController.add(self, name: CastCoordinator.dialMessageHandlerName)
+            config.userContentController.addUserScript(
+                WKUserScript(source: CastCoordinator.youtubeBridgeScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
         config.userContentController.addUserScript(
             WKUserScript(source: WebPlayback.script, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         config.userContentController.addUserScript(
@@ -642,8 +660,15 @@ extension PlaybackCoordinator: WKUIDelegate {
 
 extension PlaybackCoordinator: WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard webView != nil, message.name == TypingProbe.messageName, let flag = message.body as? Bool else { return }
-        tv?.setWebTyping(flag)
+        guard webView != nil else { return }
+        if message.name == TypingProbe.messageName, let flag = message.body as? Bool {
+            tv?.setWebTyping(flag)
+        } else if message.name == CastCoordinator.dialMessageHandlerName,
+                  let body = message.body as? [String: Any],
+                  body["type"] as? String == "deviceId",
+                  let id = body["id"] as? String {
+            tv?.castCoordinator.noteYouTubeDeviceID(id)
+        }
     }
 }
 

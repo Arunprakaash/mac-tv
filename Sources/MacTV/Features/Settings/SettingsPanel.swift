@@ -10,7 +10,7 @@ struct SettingsPanel: Equatable {
     /// One row on a section's page.
     enum Row: Equatable {
         case phoneRemote, pairingCode, controller, keyboardLayout, autoShowKeyboard
-        case sleepTimer, autoSkip, autoNext, playbackCheck, websitePlayer
+        case sleepTimer, autoSkip, autoNext, youtubeCasting, playbackCheck, websitePlayer
         case addApp, arrangeApps, topShelfPreferences, homeLayout
         case dedicatedTV, preferredDisplay, launchAtLogin
         case wallpaper, aerialCategory, saverDelay, saverClock, saverPreview
@@ -22,7 +22,7 @@ struct SettingsPanel: Equatable {
         var adjustsWithArrows: Bool {
             switch self {
             case .sleepTimer, .wallpaper, .aerialCategory, .saverDelay, .saverClock, .feedback,
-                 .autoSkip, .autoNext, .websitePlayer, .homeLayout, .keyboardLayout, .autoShowKeyboard,
+                 .autoSkip, .autoNext, .youtubeCasting, .websitePlayer, .homeLayout, .keyboardLayout, .autoShowKeyboard,
                  .dedicatedTV, .preferredDisplay, .launchAtLogin,
                  .keepMacAwake, .lidOverride, .analytics, .autoUpdate:
                 true
@@ -34,7 +34,7 @@ struct SettingsPanel: Equatable {
         /// Verb for the OK / Select hint on this row.
         var okVerb: String {
             switch self {
-            case .autoSkip, .autoNext, .saverClock, .feedback, .keepMacAwake, .lidOverride,
+            case .autoSkip, .autoNext, .youtubeCasting, .saverClock, .feedback, .keepMacAwake, .lidOverride,
                  .analytics, .autoUpdate, .dedicatedTV, .launchAtLogin, .autoShowKeyboard:
                 "Toggle"
             case .sleepTimer, .websitePlayer, .preferredDisplay, .wallpaper, .aerialCategory, .saverDelay,
@@ -113,7 +113,7 @@ extension SettingsPanel.Section {
     @MainActor var rows: [SettingsPanel.Row] {
         switch self {
         case .remotes: [.phoneRemote, .pairingCode, .controller, .keyboardLayout, .autoShowKeyboard]
-        case .watching: [.sleepTimer, .autoSkip, .autoNext, .playbackCheck, .websitePlayer]
+        case .watching: [.sleepTimer, .autoSkip, .autoNext, .youtubeCasting, .playbackCheck, .websitePlayer]
         case .screenSaver: ScreenSaverSettings.wallpaper == .aerials && !Aerials.categories.isEmpty
             ? [.wallpaper, .aerialCategory, .saverDelay, .saverClock, .saverPreview]
             : [.wallpaper, .saverDelay, .saverClock, .saverPreview]
@@ -229,6 +229,7 @@ extension TVController {
         case .feedback: feedback.enabled = forward
         case .autoSkip: autoSkip = forward
         case .autoNext: autoNext = forward
+        case .youtubeCasting: youtubeCastingEnabled = forward
         case .homeLayout: stepHomeLayout(forward: forward)
         case .keepMacAwake: keepMacAwake = forward
         case .lidOverride: lidOverride = forward
@@ -251,6 +252,7 @@ extension TVController {
         case .arrangeApps: openOrganizer()
         case .topShelfPreferences: openTopShelfPreferences()
         case .homeLayout: stepHomeLayout()
+        case .youtubeCasting: youtubeCastingEnabled.toggle()
         case .playbackCheck: openPlaybackCheck()
         case .dedicatedTV: setDedicatedTVMode(!dedicatedTVMode)
         case .preferredDisplay: stepTVDisplay(1, wrap: true)
@@ -485,6 +487,9 @@ struct SettingsSheet: View {
         case .homeLayout:
             title("Home screen")
             stepper(tv.homeLayout.title, active: panel.section.rows[panel.row] == .homeLayout)
+        case .youtubeCasting:
+            title("YouTube casting")
+            SettingSwitch(on: tv.youtubeCastingEnabled)
         case .playbackCheck:
             title("Playback check")
             chevron

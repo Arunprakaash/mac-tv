@@ -156,6 +156,8 @@ final class RemoteCoordinator: ObservableObject {
         state["websitePlayer"] = tv.browserPreferences.choice(for: tv.profile.id).rawValue
         state["braveInstalled"] = tv.braveInstalled
         state["websitePlayers"] = tv.websitePlayers.map { ["id": $0.choice.rawValue, "name": $0.name] }
+        state["youtubeCasting"] = tv.youtubeCastingEnabled
+        state["cast"] = tv.castCoordinator.remoteState()
 
         if tv.externalBrowser != nil {
             state["externalBrowser"] = [
@@ -219,10 +221,30 @@ final class RemoteCoordinator: ObservableObject {
             guard !tv.externalBrowserOpening else {
                 return .json(["error": "Wait for the website to open, then try again."], status: "409 Conflict")
             }
+            if let youtube = YouTubeLink.parse(url) {
+                tv.castYouTube(youtube)
+                return .json(["ok": true])
+            }
             let service = Service(id: "browser-session", name: url.host ?? "Website", kind: .web(url))
             // An app-mode window has no address bar, so a new address opens a new window.
             tv.open(service)
             return .json(["ok": true])
+        }
+        if request.method == "POST", request.path == "/cast/youtube" {
+            guard let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
+                  let raw = body["url"] as? String,
+                  let parsed = YouTubeLink.parse(raw) else {
+                return .json(["error": "Enter a YouTube video link or 11-character video ID."], status: "400 Bad Request")
+            }
+            guard !tv.externalBrowserOpening else {
+                return .json(["error": "Wait for the website to open, then try again."], status: "409 Conflict")
+            }
+            let start = (body["startSeconds"] as? NSNumber).flatMap {
+                CFGetTypeID($0) == CFBooleanGetTypeID() ? nil : $0.intValue
+            }
+            let link = parsed.withStartSeconds(start)
+            tv.castYouTube(link)
+            return .json(["ok": true, "videoID": link.videoID])
         }
         if request.method == "POST", request.path == "/browser/preference" {
             guard let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],

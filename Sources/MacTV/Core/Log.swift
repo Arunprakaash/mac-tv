@@ -15,6 +15,7 @@ enum Log {
     static let remote = Logger(subsystem: subsystem, category: "remote")
     static let display = Logger(subsystem: subsystem, category: "display")
     static let audio = Logger(subsystem: subsystem, category: "audio")
+    static let cast = Logger(subsystem: subsystem, category: "cast")
     static let updates = Logger(subsystem: subsystem, category: "updates")
     static let system = Logger(subsystem: subsystem, category: "system")
 }

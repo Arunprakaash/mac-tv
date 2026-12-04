@@ -243,6 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startRemoteServer()
         installLauncherKeys()
         tv.startPowerManagement()
+        tv.startCasting()
         tv.startControllers()
         tv.topShelf.start()
         tv.ensureSteamHeroes()
@@ -298,6 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         server?.stop()
+        tv.stopCasting()
         tv.closeExternalBrowser()
         tv.closeIINAPlayback(terminating: true)
         tv.stopPowerManagement()
@@ -317,7 +319,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func displaysSlept() { tv.noteDisplaySleep(true) }
     @objc private func displaysWoke() { tv.noteDisplaySleep(false) }
     /// The network can drop the remote's listener while the Mac sleeps; phones must find it again.
-    @objc private func macWoke() { server?.ensureListening() }
+    @objc private func macWoke() {
+        server?.ensureListening()
+        tv.castCoordinator.refreshNetwork()
+    }
 
     @objc private func screensChanged() {
         tvMode?.screensChanged()

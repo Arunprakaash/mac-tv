@@ -68,6 +68,7 @@ final class BrowserSession {
               let host = url.host?.lowercased(), !host.isEmpty else { throw SessionError.invalidURL }
         if (host == "youtube.com" || host == "www.youtube.com") &&
             (url.path == "/tv" || url.path.hasPrefix("/tv/")) {
+            if let video = YouTubeLink.parse(url) { return video.desktopURL }
             return URL(string: "https://www.youtube.com/")!
         }
         return url

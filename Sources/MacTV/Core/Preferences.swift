@@ -37,6 +37,7 @@ final class Preferences: ObservableObject {
         showPairingAtLaunch = defaults.object(forKey: Key.showPairingAtLaunch) as? Bool ?? true
         // Pages stays off until the viewer picks it (Scroll is the familiar dock + grid).
         homeLayout = defaults.string(forKey: Key.homeLayout) ?? HomeLayout.scroll.rawValue
+        youtubeCastingEnabled = defaults.object(forKey: Key.youtubeCastingEnabled) as? Bool ?? true
     }
 
     // MARK: Watching
@@ -45,6 +46,8 @@ final class Preferences: ObservableObject {
     @Published var autoSkip: Bool { didSet { save(autoSkip, Key.autoSkip) } }
     /// Press Next Episode when the player offers it.
     @Published var autoNext: Bool { didSet { save(autoNext, Key.autoNext) } }
+    /// Advertise Mac TV on the local network over DIAL so phones can cast from the YouTube app.
+    @Published var youtubeCastingEnabled: Bool { didSet { save(youtubeCastingEnabled, Key.youtubeCastingEnabled) } }
 
     // MARK: Power
 
@@ -119,5 +122,6 @@ final class Preferences: ObservableObject {
         static let autoShowOnScreenKeyboard = "autoShowOnScreenKeyboard"
         static let showPairingAtLaunch = "showPairingAtLaunch"
         static let homeLayout = "homeLayout"
+        static let youtubeCastingEnabled = "youtubeCastingEnabled"
     }
 }
