@@ -145,6 +145,34 @@ struct YouTubeDIALTests {
                                                           body: Data("screenId=screen-123&theme=cl".utf8)))
         #expect(dataPost.status == "200 OK")
 
+        // Only YouTube's page on this Mac may set the screen ID: not a LAN device, and not without
+        // YouTube's Origin (a no-cors POST from any other web page).
+        let lanPeer = NWEndpoint.hostPort(host: "192.168.1.50", port: 5000)
+        let loopback = NWEndpoint.hostPort(host: "127.0.0.1", port: 5000)
+        #expect(server.respond(to: DIALHTTPRequest(method: "POST", path: "/apps/YouTube/dial_data", query: [:],
+                                                   headers: ["origin": "https://www.youtube.com"],
+                                                   body: Data("screenId=attacker".utf8)), from: lanPeer).status == "403 Forbidden")
+        #expect(server.respond(to: DIALHTTPRequest(method: "POST", path: "/apps/YouTube/dial_data", query: [:],
+                                                   headers: [:], body: Data("screenId=attacker".utf8)), from: loopback).status == "403 Forbidden")
+        #expect(server.respond(to: DIALHTTPRequest(method: "POST", path: "/apps/YouTube/dial_data", query: [:],
+                                                   headers: ["origin": "https://www.youtube.com"],
+                                                   body: Data("screenId=screen-123&theme=cl".utf8)), from: loopback).status == "200 OK")
+
+        // Another web page can't launch or stop YouTube, and a rebinding DNS name is turned away.
+        launchedPayload = nil
+        #expect(server.respond(to: DIALHTTPRequest(method: "POST", path: "/apps/YouTube", query: [:],
+                                                   headers: ["origin": "https://evil.example"], body: postBody),
+                               from: lanPeer).status == "403 Forbidden")
+        #expect(launchedPayload == nil)
+        #expect(server.respond(to: DIALHTTPRequest(method: "GET", path: "/apps/YouTube", query: [:],
+                                                   headers: ["host": "rebind.evil.example:56789"], body: Data()),
+                               from: lanPeer).status == "403 Forbidden")
+        #expect(DIALServer.isAddressHost("192.168.1.20:56789"))
+        #expect(DIALServer.isAddressHost("[fe80::1]:56789"))
+        #expect(DIALServer.isAddressHost("localhost"))
+        #expect(!DIALServer.isAddressHost("mac.local:56789"))
+        #expect(!DIALServer.isAddressHost("evil.example"))
+
         let runningStatus = server.respond(to: DIALHTTPRequest(method: "GET", path: "/apps/YouTube", query: [:], headers: [:], body: Data()))
         let runningXML = String(decoding: runningStatus.body, as: UTF8.self)
         #expect(runningXML.contains("<state>running</state>"))
@@ -215,8 +243,12 @@ struct YouTubeDIALTests {
         defer { coordinator.stop() }
         var services = AppServices()
         services.preferences = preferences
-        let tv = TVController(library: AppLibrary(folder: folder), services: services, castCoordinator: coordinator)
+        let tv = TVController(library: AppLibrary(folder: folder), browserPreferences: BrowserPreferences(defaults: defaults),
+                              services: services, castCoordinator: coordinator)
 
+        // Off until the viewer turns it on.
+        #expect(!tv.youtubeCastingEnabled)
+        preferences.youtubeCastingEnabled = true
         #expect(tv.youtubeCastingEnabled)
         tv.startCasting()
         for _ in 0..<100 where coordinator.listeningPort == nil {
@@ -262,6 +294,7 @@ struct YouTubeDIALTests {
             icon: { _ in nil },
             routes: { tv.handleAppsRequest($0) },
             pairing: pairing,
+            defaults: defaults,
             onGuestCommand: { tv.handleGuestCommand($0) }
         )
 

@@ -671,6 +671,9 @@ extension PlaybackCoordinator: WKScriptMessageHandler {
             tv?.setWebTyping(flag)
         } else if let handlerName = youtubeDialHandlerName,
                   message.name == handlerName,
+                  // Only YouTube's own page may set the cast device ID.
+                  message.frameInfo.isMainFrame,
+                  ["www.youtube.com", "youtube.com"].contains(message.frameInfo.securityOrigin.host.lowercased()),
                   let body = message.body as? [String: Any],
                   body["type"] as? String == "deviceId",
                   let id = body["id"] as? String {

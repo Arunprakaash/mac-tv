@@ -228,6 +228,8 @@ final class DIALServer {
                     case .failed:
                         listener?.cancel()
                         guard let self, !self.stopped else { return }
+                        // Stop advertising a port that no longer answers.
+                        self.listeningPort = nil
                         self.bind(ports: next, onReady: onReady)
                     default:
                         break
@@ -320,7 +322,7 @@ final class DIALServer {
                 case .complete(let request, let consumed):
                     buffer = Data(buffer.dropFirst(consumed))
                     client.requestStarted = Date()
-                    let response = self.respond(to: request)
+                    let response = self.respond(to: request, from: client.connection.endpoint)
                     let keepAlive = request.keepAlive && buffer.isEmpty
                     self.armCloseDeadline(client)
                     let leftover = buffer
@@ -338,8 +340,22 @@ final class DIALServer {
 
     /// Handles one parsed DIAL HTTP request. Exposed internally so unit tests can exercise every
     /// route directly.
-    func respond(to request: DIALHTTPRequest) -> HTTPResponse {
+    /// `peer` is nil only in unit tests, which then stand in for a request from this Mac.
+    func respond(to request: DIALHTTPRequest, from peer: NWEndpoint? = nil) -> HTTPResponse {
+        let forbidden = HTTPResponse(status: "403 Forbidden", contentType: "text/plain", body: Data())
+        // DNS rebinding: a web page that points its own domain at this Mac would otherwise be
+        // same-origin. Casting phones address the Mac by the IP in the SSDP reply.
+        if let host = request.headers["host"], !Self.isAddressHost(host) { return forbidden }
+        // A web page in any browser can send requests here (CORS only hides the answer). Native DIAL
+        // clients send no Origin; the only page allowed is YouTube's own.
         let allowedOrigin = youtubeOrigin(request.headers["origin"])
+        if request.headers["origin"] != nil, allowedOrigin == nil { return forbidden }
+        // dial_data carries the screen ID phones pair with, so only YouTube TV in Mac TV's own
+        // player, on this Mac, may set it.
+        if request.method == "POST", request.path == "/apps/YouTube/dial_data",
+           allowedOrigin == nil || !(peer.map(RemotePeer.isLoopback) ?? true) {
+            return forbidden
+        }
         if request.method == "OPTIONS" {
             guard let origin = allowedOrigin else {
                 return HTTPResponse(status: "403 Forbidden", contentType: "text/plain", body: Data())
@@ -441,6 +457,17 @@ final class DIALServer {
         let ip = LAN.ipv4() ?? "127.0.0.1"
         let port = listeningPort ?? 56789
         return "http://\(ip):\(port)"
+    }
+
+    /// An IP literal (v4 or bracketed v6) or localhost, with an optional port: never a DNS name.
+    static func isAddressHost(_ raw: String) -> Bool {
+        var host = raw.trimmingCharacters(in: .whitespaces).lowercased()
+        if host.hasPrefix("[") {
+            guard let end = host.firstIndex(of: "]") else { return false }
+            return IPv6Address(String(host[host.index(after: host.startIndex)..<end])) != nil
+        }
+        if let colon = host.lastIndex(of: ":") { host = String(host[..<colon]) }
+        return host == "localhost" || IPv4Address(host) != nil
     }
 
     private func youtubeOrigin(_ origin: String?) -> String? {

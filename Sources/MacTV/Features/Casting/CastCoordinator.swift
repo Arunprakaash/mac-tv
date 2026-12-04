@@ -215,7 +215,8 @@ final class CastCoordinator: ObservableObject {
         dialServer.start(ports: serverPorts) { [weak self] port in
             guard let self else { return }
             self.listeningPort = port
-            if self.enableSSDP {
+            // The listener can come back ready after a restart; keep one responder, not one per restart.
+            if self.enableSSDP, self.discovery == nil {
                 let ssd = DIALDiscovery(
                     deviceUUID: { [weak self] in self?.deviceUUID ?? "" },
                     httpPort: { [weak self] in self?.listeningPort }

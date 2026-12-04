@@ -20,6 +20,21 @@ enum RemotePeer {
         }
     }
 
+    /// This Mac itself (127.0.0.0/8 or ::1).
+    static func isLoopback(_ endpoint: NWEndpoint) -> Bool {
+        guard case .hostPort(let host, _) = endpoint else { return false }
+        switch host {
+        case .ipv4(let address): return address.rawValue.first == 127
+        case .ipv6(let address):
+            let bytes = Array(address.rawValue)
+            guard bytes.count == 16 else { return false }
+            if bytes.prefix(15).allSatisfy({ $0 == 0 }), bytes[15] == 1 { return true }
+            // IPv4-mapped 127.x, as a dual-stack listener reports it.
+            return bytes.prefix(10).allSatisfy { $0 == 0 } && bytes[10] == 0xff && bytes[11] == 0xff && bytes[12] == 127
+        default: return false
+        }
+    }
+
     private static func privateIPv4(_ bytes: [UInt8]) -> Bool {
         guard bytes.count == 4 else { return false }
         return bytes[0] == 127 || bytes[0] == 10

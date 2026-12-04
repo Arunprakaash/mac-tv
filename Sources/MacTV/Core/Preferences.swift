@@ -37,7 +37,9 @@ final class Preferences: ObservableObject {
         showPairingAtLaunch = defaults.object(forKey: Key.showPairingAtLaunch) as? Bool ?? true
         // Pages stays off until the viewer picks it (Scroll is the familiar dock + grid).
         homeLayout = defaults.string(forKey: Key.homeLayout) ?? HomeLayout.scroll.rawValue
-        youtubeCastingEnabled = defaults.object(forKey: Key.youtubeCastingEnabled) as? Bool ?? true
+        // Off until turned on: it's an open service on the network (no pairing, by DIAL's design),
+        // and it brings the Local Network prompt.
+        youtubeCastingEnabled = defaults.object(forKey: Key.youtubeCastingEnabled) as? Bool ?? false
     }
 
     // MARK: Watching
