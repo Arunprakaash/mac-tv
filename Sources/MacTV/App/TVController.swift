@@ -338,7 +338,6 @@ final class TVController: NSObject, ObservableObject {
     /// Mac TV opened Steam or a Steam game, so remote presses may go to it.
     var openedSteam = false
     var steamObservers: [NSObjectProtocol] = []
-    var pointer: CGPoint?
 
     // MARK: - Lifecycle
 
@@ -490,8 +489,6 @@ final class TVController: NSObject, ObservableObject {
                     setFocus(.app(0))
                 }
             }
-        case .pointer(let dx, let dy): movePointer(dx: dx, dy: dy)
-        case .click: clickPointer()
         default: break
         }
     }
@@ -520,6 +517,17 @@ final class TVController: NSObject, ObservableObject {
         default: if dismissedScreensaver { return }
         }
         Analytics.noteInput(source)
+
+        // The phone touchpad belongs to macOS, regardless of the TV playback or focus state.
+        // Send it before any command path can activate an app or forward to a specific window.
+        if source == .remote {
+            switch command {
+            case .pointer, .click, .scroll:
+                if !effectiveScreenLocked { SystemPointer.handle(command) }
+                return
+            default: break
+            }
+        }
 
         // Select down/up only matter for Arrange hold-to-remove; elsewhere down is a normal Select.
         var command = command
@@ -885,7 +893,6 @@ final class TVController: NSObject, ObservableObject {
         mode = .launcher
         sheets.closeDismissible()
         playerFailure = nil
-        pointer = nil
         launchedAppID = nil
         openedSteam = false
         steamWatchUntil = nil
@@ -1123,7 +1130,6 @@ final class TVController: NSObject, ObservableObject {
     // MARK: - Helpers for Coordinators
 
     func setMode(_ newMode: Mode) { mode = newMode }
-    func clearPointer() { pointer = nil }
     func setLaunchedAppID(_ id: String?) { launchedAppID = id }
     func openMoviesBrowserOnly() { movies = MoviesBrowser() }
     func reconcileMovieBrowserPosition(for path: String) {

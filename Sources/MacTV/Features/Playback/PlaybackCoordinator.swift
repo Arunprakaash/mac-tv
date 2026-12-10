@@ -109,7 +109,6 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         tv?.setMode(.player(service))
         tv?.beginLaunchCover(service)
         tv?.scheduleWebLaunchReveal()
-        tv?.clearPointer()
         tv?.displayCoordinator.holdPlaybackKeepAwake(reason: "Watching \(service.name) in Mac TV")
         tv?.bringToFront()
         Task { @MainActor [weak self] in self?.tv?.window?.makeFirstResponder(web) }
@@ -222,20 +221,6 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         }
     }
 
-    func scrollPage(_ web: WKWebView, by dy: Double) {
-        let point = tv?.pointer ?? CGPoint(x: web.bounds.midX, y: web.bounds.midY)
-        let x = Int(point.x), y = Int(web.bounds.height - point.y), amount = Int(dy)
-        web.evaluateJavaScript("""
-            ((x, y, dy) => {
-              for (let el = document.elementFromPoint(x, y); el && el !== document.body; el = el.parentElement) {
-                const style = getComputedStyle(el);
-                if (/(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight) { el.scrollBy(0, dy); return; }
-              }
-              window.scrollBy(0, dy);
-            })(\(x), \(y), \(amount))
-        """)
-    }
-
     func handleInPlayer(_ command: RemoteCommand, service: Service) {
         if tv?.playerFailure != nil { tv?.handlePlayerFailure(command); return }
         // Launch cover is up — Back cancels to home; ignore the rest until the page is in.
@@ -265,9 +250,6 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
                 sendKey(character == "\n" ? .enter : Key(code: 0, chars: String(character)), to: web)
             }
         case .deleteBackward: sendKey(.delete, to: web)
-        case .pointer(let dx, let dy): tv?.movePointer(dx: dx, dy: dy)
-        case .click: tv?.clickPointer()
-        case .scroll(let dy): scrollPage(web, by: dy)
         case .openInBrowser:
             if let url = web.url {
                 tv?.goHome()

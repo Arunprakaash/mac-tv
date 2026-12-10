@@ -42,7 +42,13 @@
     <button type="button" class="ok" id="ok" aria-label="Select">OK</button>
     </div>
   </div>
-  <div class="surface" id="touchpad"><div class="hint">Drag to move · tap to click · two fingers to scroll</div></div>
+  <div class="surface" id="touchpad">
+    <div class="hint" id="touchpad-hint">Drag to move · tap to click · two fingers to scroll</div>
+    <div class="touchpad-permission" id="touchpad-permission" hidden>
+      <p class="note" id="touchpad-permission-note" role="status"></p>
+      <button type="button" class="pill" id="touchpad-settings">Open Mac settings</button>
+    </div>
+  </div>
 
   <div class="keys">
     <button class="key" data-a="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>

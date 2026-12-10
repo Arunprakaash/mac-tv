@@ -48,6 +48,10 @@
   #clickpad .ok.hit { background:#fff; color:#000; scale:.94; }
   #touchpad { display:none; }
   #touchpad .hint { position:absolute; left:0; right:0; bottom:18px; text-align:center; font-size:13px; font-weight:500; color:rgba(255,255,255,.55); pointer-events:none; padding:0 16px; }
+  #touchpad .hint[hidden], .touchpad-permission[hidden] { display:none; }
+  .touchpad-permission { position:absolute; inset:0; display:grid; align-content:center; justify-items:center; gap:12px; padding:24px; text-align:center; }
+  .touchpad-permission .note { max-width:250px; }
+  .touchpad-permission button { min-height:44px; }
   .keys { display:grid; grid-template-columns:repeat(4, 1fr); gap:var(--gap) 8px; justify-items:center; flex:none; }
   .key { width:var(--key); height:var(--key); border-radius:50%; border:1px solid var(--line); background:var(--glass); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); display:grid; place-items:center; box-shadow:var(--sheen); }
   .key.home { display:flex; flex-direction:column; justify-content:center; gap:1px; }
