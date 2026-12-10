@@ -8,8 +8,9 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     weak var tv: TVController?
 
     // Web Playback
-    @Published private(set) var webView: WKWebView?
-    private var popups: [NSWindow] = []
+    @Published private(set) var webPages: [WKWebView] = []
+    var webView: WKWebView? { webPages.last }
+    private weak var handlingBackIn: WKWebView?
     private var youtubeDialHandlerName: String?
 
     /// True while the shared launch cover is up for the built-in web player.
@@ -104,15 +105,14 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         currentLocalMovie = nil
         tv?.playerFailure = nil
         let web = makeWebView(for: service)
+        webPages = [web]
         web.load(URLRequest(url: url))
-        webView = web
         tv?.setMode(.player(service))
         tv?.beginLaunchCover(service)
         tv?.scheduleWebLaunchReveal()
         tv?.clearPointer()
         tv?.displayCoordinator.holdPlaybackKeepAwake(reason: "Watching \(service.name) in Mac TV")
         tv?.bringToFront()
-        Task { @MainActor [weak self] in self?.tv?.window?.makeFirstResponder(web) }
         tv?.showToast(notice)
     }
 
@@ -133,25 +133,42 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     }
 
     func closeWebPlayback() {
-        if let web = webView {
+        var controllers = Set<ObjectIdentifier>()
+        for web in webPages {
             let content = web.configuration.userContentController
-            content.removeScriptMessageHandler(forName: TypingProbe.messageName)
-            if let handlerName = youtubeDialHandlerName {
-                content.removeScriptMessageHandler(forName: handlerName)
-                youtubeDialHandlerName = nil
+            if controllers.insert(ObjectIdentifier(content)).inserted {
+                content.removeScriptMessageHandler(forName: TypingProbe.messageName)
+                if let handlerName = youtubeDialHandlerName {
+                    content.removeScriptMessageHandler(forName: handlerName)
+                }
             }
-            web.pauseAllMediaPlayback(completionHandler: nil)
-            web.stopLoading()
+            stopPage(web)
         }
-        webView = nil
+        youtubeDialHandlerName = nil
+        handlingBackIn = nil
+        webPages.removeAll()
         if case .player = tv?.mode { tv?.finishLaunchCover() }
-        closePopups()
         tv?.displayCoordinator.releasePlaybackKeepAwake()
     }
 
-    private func closePopups() {
-        for popup in popups { popup.close() }
-        popups.removeAll()
+    private func stopPage(_ web: WKWebView) {
+        web.uiDelegate = nil
+        web.navigationDelegate = nil
+        web.pauseAllMediaPlayback(completionHandler: nil)
+        web.stopLoading()
+    }
+
+    @discardableResult
+    func closeChildPage(_ web: WKWebView) -> Bool {
+        guard let index = webPages.firstIndex(where: { $0 === web }), index > 0 else { return false }
+        let wasVisible = web === webView
+        stopPage(web)
+        webPages.remove(at: index)
+        if wasVisible {
+            tv?.playerFailure = nil
+            tv?.setWebTyping(false)
+        }
+        return true
     }
 
     func makeWebView(for service: Service) -> WKWebView {
@@ -237,7 +254,11 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     }
 
     func handleInPlayer(_ command: RemoteCommand, service: Service) {
-        if tv?.playerFailure != nil { tv?.handlePlayerFailure(command); return }
+        if tv?.playerFailure != nil {
+            if case .back = command, let web = webView, closeChildPage(web) { return }
+            tv?.handlePlayerFailure(command)
+            return
+        }
         // Launch cover is up — Back cancels to home; ignore the rest until the page is in.
         if webLaunchActive {
             if case .back = command { tv?.goHome() }
@@ -247,14 +268,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         switch command {
         case .move(let direction): sendKey(.direction(direction), to: web)
         case .select: sendKey(.enter, to: web)
-        case .back:
-            if !service.dpadNavigation {
-                sendKey(.escape, to: web)
-            } else if web.canGoBack {
-                web.goBack()
-            } else {
-                tv?.goHome()
-            }
+        case .back: goBack(in: web, service: service)
         case .playPause:
             runWebPlayback("toggle", in: web, fallback: .space)
         case .seek(let forward):
@@ -274,6 +288,50 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
                 NSWorkspace.shared.open(url)
             }
         default: break
+        }
+    }
+
+    private func goBack(in web: WKWebView, service: Service) {
+        if web.fullscreenState != .notInFullscreen {
+            if web.fullscreenState != .exitingFullscreen { web.closeAllMediaPresentations(completionHandler: nil) }
+            return
+        }
+        if !service.dpadNavigation, webPages.count == 1 {
+            sendKey(.escape, to: web)
+            return
+        }
+        guard handlingBackIn !== web else { return }
+        handlingBackIn = web
+        Task { @MainActor [weak self, weak web] in
+            guard let self, let web else { return }
+            defer { if self.handlingBackIn === web { self.handlingBackIn = nil } }
+            let layer = try? await web.callAsyncJavaScript("""
+                const full = document.fullscreenElement || document.webkitFullscreenElement;
+                if (full) {
+                    await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+                    return "closed";
+                }
+                const field = document.activeElement;
+                if (field && (field.isContentEditable || field.matches('textarea, input:not([type]), input:is([type=text],[type=search],[type=url],[type=email],[type=tel],[type=password],[type=number])'))) {
+                    field.blur();
+                    return "closed";
+                }
+                const dialogs = Array.from(document.querySelectorAll('dialog:modal, [role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]'));
+                const dialog = dialogs.findLast(el => {
+                    const style = getComputedStyle(el);
+                    return el.getClientRects().length && style.visibility === "visible" && style.opacity !== "0";
+                });
+                if (dialog?.matches('dialog:modal')) {
+                    if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+                    return "closed";
+                }
+                return dialog ? "escape" : null;
+                """, contentWorld: .page) as? String
+            guard self.webView === web else { return }
+            if layer == "closed" { return }
+            if layer == "escape" { self.sendKey(.escape, to: web); return }
+            if web.canGoBack { web.goBack() }
+            else if !self.closeChildPage(web) { self.tv?.goHome() }
         }
     }
 
@@ -529,9 +587,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     /// Plays the site in the chosen browser's app-mode window, placed on the TV like Mac TV's own player.
     func playInBrowser(_ bundleID: String, name: String, service: Service, url: URL) {
         closeExternalBrowser()
-        webView?.pauseAllMediaPlayback(completionHandler: nil)
-        webView?.stopLoading()
-        webView = nil
+        closeWebPlayback()
         currentLocalMovie = nil
         tv?.playerFailure = nil
         moviePlayer?.stop()
@@ -638,27 +694,22 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
 extension PlaybackCoordinator: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        let popup = WKWebView(frame: NSRect(x: 0, y: 0, width: 520, height: 700), configuration: configuration)
-        popup.customUserAgent = webView.customUserAgent
-        popup.uiDelegate = self
-        popup.navigationDelegate = self
-        let popupWindow = NSWindow(contentRect: popup.frame, styleMask: [.titled, .closable, .resizable],
-                                   backing: .buffered, defer: false)
-        popupWindow.contentView = popup
-        popupWindow.isReleasedWhenClosed = false
-        popupWindow.level = .floating
-        if let frame = tv?.window?.frame {
-            popupWindow.setFrameOrigin(NSPoint(x: frame.midX - 260, y: frame.midY - 350))
-        }
-        popupWindow.makeKeyAndOrderFront(nil)
-        popups.append(popupWindow)
-        return popup
+        guard webView === self.webView else { return nil }
+        let child = WKWebView(frame: webView.bounds, configuration: configuration)
+        child.customUserAgent = webView.customUserAgent
+        child.uiDelegate = self
+        child.navigationDelegate = self
+        child.underPageBackgroundColor = .black
+        child.isInspectable = webView.isInspectable
+        webView.pauseAllMediaPlayback(completionHandler: nil)
+        tv?.setWebTyping(false)
+        tv?.playerFailure = nil
+        webPages.append(child)
+        return child
     }
 
     func webViewDidClose(_ webView: WKWebView) {
-        guard let popupWindow = popups.first(where: { $0.contentView === webView }) else { return }
-        popupWindow.close()
-        popups.removeAll { $0 === popupWindow }
+        closeChildPage(webView)
     }
 }
 
@@ -666,7 +717,7 @@ extension PlaybackCoordinator: WKUIDelegate {
 
 extension PlaybackCoordinator: WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard webView != nil else { return }
+        guard let webView, message.webView === webView else { return }
         if message.name == TypingProbe.messageName, let flag = message.body as? Bool {
             tv?.setWebTyping(flag)
         } else if let handlerName = youtubeDialHandlerName,
