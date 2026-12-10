@@ -16,7 +16,8 @@ const api = (_path, body) => {
   return new Promise((resolve, reject) => pending.push({ resolve: () => { active--; resolve({}); }, reject: () => { active--; reject(new Error('offline')); } }));
 };
 const send = action => { requests.push({ a: action }); return Promise.resolve(); };
-vm.runInNewContext(source.slice(start, end), { $: () => pad, api, send, setTimeout, clearTimeout, Date, Math, Map, Promise });
+const context = { $: () => pad, api, send, setTimeout, clearTimeout, Date, Math, Map, Promise, systemPointerAllowed: true };
+vm.runInNewContext(source.slice(start, end), context);
 const event = (type, id, x, y) => listeners[type]({ type, pointerId: id, clientX: x, clientY: y });
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 (async () => {
@@ -50,5 +51,12 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   event('pointerup', 2, 0, 0);
   assert.equal(requests.filter(x => x.a === 'scroll').reduce((n, x) => n + x.dy, 0), -12);
   assert.equal(maximum, 1);
+  const count = requests.length;
+  context.systemPointerAllowed = false;
+  event('pointerdown', 1, 0, 0);
+  event('pointermove', 1, 15, 0);
+  event('pointerup', 1, 15, 0);
+  await wait(40);
+  assert.equal(requests.length, count, 'unauthorized touchpad sends no input');
   console.log('Touchpad serial transport and tap ordering passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

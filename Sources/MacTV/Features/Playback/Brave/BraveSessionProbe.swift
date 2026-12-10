@@ -17,10 +17,7 @@ import AppKit
                 if AXIsProcessTrusted() {
                     try session.handle(.nextControl)
                     try session.handle(.previousControl)
-                    let start = ContinuousClock.now
-                    for _ in 0..<15 { try session.handle(.pointer(dx: 1, dy: 1)) }
-                    report("15 pointer packets: \(start.duration(to: .now))")
-                    report("Remote key and pointer events submitted")
+                    report("Remote browser key events submitted")
                 } else {
                     report("Input check skipped: Accessibility permission is not granted")
                 }
