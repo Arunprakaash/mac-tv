@@ -121,6 +121,25 @@ async function run() {
     assert.ok(sheet.width <= sheet.viewport + 1, `${width}x${height}: sheet does not overflow`);
     if (width === 390 && height === 844) await screenshot('390x844-text-sheet.png');
     await evaluate(`document.querySelector('#text-sheet [data-close]').click()`);
+    const touchpad = await evaluate(`(async () => {
+      tab('touch');
+      testState.systemPointerAllowed = false;
+      await refresh();
+      const panel = document.querySelector('#touchpad-permission');
+      const visible = !panel.hidden && panel.getBoundingClientRect().height > 0;
+      const button = document.querySelector('#touchpad-settings').getBoundingClientRect();
+      const surface = document.querySelector('#touchpad').getBoundingClientRect();
+      return { visible, fits: button.bottom <= surface.bottom && button.height >= 44 };
+    })()`);
+    assert.ok(touchpad.visible && touchpad.fits, `${width}x${height}: touchpad permission fits its surface`);
+    if (width === 320 && height === 568) await screenshot('320x568-touchpad-permission.png');
+    const touchpadResumed = await evaluate(`(async () => {
+      testState.systemPointerAllowed = true;
+      await refresh();
+      tab('click');
+      return document.querySelector('#touchpad-permission').hidden && !document.querySelector('#touchpad-hint').hidden;
+    })()`);
+    assert.ok(touchpadResumed, `${width}x${height}: touchpad recovers after permission is granted`);
     console.log(`PASS remote layout ${width}x${height}`);
   }
 }

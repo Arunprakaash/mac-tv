@@ -42,6 +42,7 @@ import Testing
             #expect(request("/cmd", token: guest, action: action).status != "200 OK")
         }
         #expect(request("/apps/remove", token: guest).status == "403 Forbidden")
+        #expect(request("/system/pointer-settings", token: guest).status == "403 Forbidden")
         #expect(request("/apps/remove", token: owner).status == "200 OK")
         #expect(commands == 1 && routed == 1)
         let stateResponse = server.respond(to: HTTPRequest(method: "GET", path: "/state", query: [:], headers: ["x-couch-key": guest], body: Data()))
@@ -101,6 +102,9 @@ import Testing
         #expect(command(owner, "up").status == "200 OK")
         #expect(guestCalls == 1 && ownerCalls == 1)
         #expect(command(guest, "sleep").status == "403 Forbidden")
+        for action in ["pointer", "click", "scroll"] {
+            #expect(command(guest, action).status == "403 Forbidden")
+        }
         #expect(guestCalls == 1)
 
         let fallback = RemoteServer(token: "", onCommand: { _ in ownerCalls += 1 }, state: { [:] },

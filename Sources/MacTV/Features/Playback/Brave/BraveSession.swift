@@ -43,11 +43,6 @@ final class BrowserSession {
     var processIdentifier: pid_t? { application?.processIdentifier }
     private var application: NSRunningApplication?
     private var window: AXUIElement?
-    private var cachedBounds: CGRect?
-    private var lastBoundsRead = Date.distantPast
-    private var pointer: CGPoint?
-    private var validatedFocusedWindow: AXUIElement?
-    private var lastFocusValidation: TimeInterval = 0
     private var invalidated = false
     /// Called once when the window goes away without Mac TV closing it: closed in the browser, or the browser quit.
     var onClose: (() -> Void)?
@@ -161,9 +156,6 @@ final class BrowserSession {
                    abs(actual.x - origin.x) < 12, abs(actual.y - origin.y) < 12 {
                     // Best effort: a window that can't go full screen still fills the display.
                     _ = AXUIElementSetAttributeValue(window, "AXFullScreen" as CFString, kCFBooleanTrue)
-                    cachedBounds = nil
-                    pointer = nil
-                    validatedFocusedWindow = nil
                     return
                 }
             }
@@ -173,8 +165,6 @@ final class BrowserSession {
     }
 
     func activate() throws {
-        validatedFocusedWindow = nil
-        lastFocusValidation = 0
         guard let app = application, !app.isTerminated else { throw SessionError.unavailable }
         guard let window else { throw SessionError.noWindow }
         _ = AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
@@ -185,8 +175,6 @@ final class BrowserSession {
         // Bringing an app forward settles within a few frames.
         for _ in 0..<10 {
             if let focused = focusedWindow(of: app), CFEqual(focused, window) {
-                validatedFocusedWindow = focused
-                lastFocusValidation = ProcessInfo.processInfo.systemUptime
                 return
             }
             usleep(20_000)
@@ -198,13 +186,6 @@ final class BrowserSession {
         guard let value = Self.attribute(AXUIElementCreateApplication(app.processIdentifier), kAXFocusedWindowAttribute),
               CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return (value as! AXUIElement)
-    }
-
-    private func activateForPointer(_ app: NSRunningApplication) throws {
-        let age = ProcessInfo.processInfo.systemUptime - lastFocusValidation
-        if age >= 0, age < 0.25, app.isActive, let owned = validatedFocusedWindow,
-           let focused = focusedWindow(of: app), CFEqual(owned, focused) { return }
-        try activate()
     }
 
     /// Watches for the window closing or the browser quitting, so Mac TV can come back in front,
@@ -264,10 +245,6 @@ final class BrowserSession {
         invalidated = true
         stopWatching()
         onClose = nil
-        validatedFocusedWindow = nil
-        lastFocusValidation = 0
-        cachedBounds = nil
-        pointer = nil
         guard let window else { return }
         self.window = nil
         guard let app = application, !app.isTerminated else { throw SessionError.unavailable }
@@ -301,45 +278,6 @@ final class BrowserSession {
                 }
             }
             return true
-        case .pointer(let dx, let dy):
-            guard dx.isFinite, dy.isFinite else { return true }
-            try activateForPointer(app)
-            let bounds = try windowBounds()
-            let current = pointer ?? CGPoint(x: bounds.midX, y: bounds.midY)
-            let next = CGPoint(x: min(max(current.x + dx, bounds.minX + 1), bounds.maxX - 1),
-                               y: min(max(current.y + dy, bounds.minY + 1), bounds.maxY - 1))
-            pointer = next
-            CGWarpMouseCursorPosition(next)
-            NSCursor.setHiddenUntilMouseMoves(false)
-            guard let event = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: next, mouseButton: .left) else { throw SessionError.eventCreation }
-            event.postToPid(app.processIdentifier)
-            return true
-        case .click:
-            try activate()
-            let bounds = try windowBounds(force: true)
-            let p = pointer ?? CGPoint(x: bounds.midX, y: bounds.midY)
-            guard bounds.contains(p) else { pointer = nil; throw SessionError.noWindow }
-            // A real click where the pointer is: the browser ignores clicks posted to its process, and one
-            // without a click count. The window was just brought in front, so the click lands on it.
-            CGWarpMouseCursorPosition(p)
-            for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-                guard let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left) else { throw SessionError.eventCreation }
-                event.setIntegerValueField(.mouseEventClickState, value: 1)
-                event.post(tap: .cghidEventTap)
-            }
-            return true
-        case .scroll(let dy):
-            guard dy.isFinite else { return true }
-            try activateForPointer(app)
-            let bounds = try windowBounds()
-            let p = pointer.flatMap { bounds.contains($0) ? $0 : nil } ?? CGPoint(x: bounds.midX, y: bounds.midY)
-            let amount = Int32(max(-1000, min(1000, -dy)))
-            guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: amount, wheel2: 0, wheel3: 0) else { throw SessionError.eventCreation }
-            // Scrolling goes to whatever is under the cursor, so it's posted there like a trackpad's.
-            CGWarpMouseCursorPosition(p)
-            event.location = p
-            event.post(tap: .cghidEventTap)
-            return true
         default: return false
         }
     }
@@ -350,21 +288,5 @@ final class BrowserSession {
             event.flags = key.flags
             event.postToPid(pid)
         }
-    }
-
-    private func windowBounds(force: Bool = false) throws -> CGRect {
-        if !force, let bounds = cachedBounds, Date().timeIntervalSince(lastBoundsRead) < 0.25 { return bounds }
-        guard let window else { throw SessionError.noWindow }
-        var origin = CGPoint.zero
-        var size = CGSize.zero
-        guard let position = Self.attribute(window, kAXPositionAttribute), CFGetTypeID(position) == AXValueGetTypeID(),
-              let extent = Self.attribute(window, kAXSizeAttribute), CFGetTypeID(extent) == AXValueGetTypeID(),
-              AXValueGetValue(position as! AXValue, .cgPoint, &origin),
-              AXValueGetValue(extent as! AXValue, .cgSize, &size) else { throw SessionError.noWindow }
-        let bounds = CGRect(origin: origin, size: size)
-        guard bounds.width > 2, bounds.height > 2 else { throw SessionError.noWindow }
-        cachedBounds = bounds
-        lastBoundsRead = Date()
-        return bounds
     }
 }

@@ -338,6 +338,7 @@ final class TVController: NSObject, ObservableObject {
     /// Mac TV opened Steam or a Steam game, so remote presses may go to it.
     var openedSteam = false
     var steamObservers: [NSObjectProtocol] = []
+    /// The touchpad's pointer inside Mac TV's window, used when the macOS pointer isn't allowed.
     var pointer: CGPoint?
 
     // MARK: - Lifecycle
@@ -520,6 +521,18 @@ final class TVController: NSObject, ObservableObject {
         default: if dismissedScreensaver { return }
         }
         Analytics.noteInput(source)
+
+        // The phone touchpad drives the macOS pointer when Mac TV may post events (Accessibility), so it
+        // reaches any app or dialog. Without that permission it works inside Mac TV's own window, as it
+        // always has, and the phone says how to allow the rest.
+        if source == .remote {
+            switch command {
+            case .pointer, .click, .scroll:
+                if effectiveScreenLocked { return }
+                if SystemPointer.isAllowed { SystemPointer.handle(command); return }
+            default: break
+            }
+        }
 
         // Select down/up only matter for Arrange hold-to-remove; elsewhere down is a normal Select.
         var command = command

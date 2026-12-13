@@ -222,6 +222,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         }
     }
 
+    /// Without the macOS pointer: scrolls whatever scrolls under the in-window pointer.
     func scrollPage(_ web: WKWebView, by dy: Double) {
         let point = tv?.pointer ?? CGPoint(x: web.bounds.midX, y: web.bounds.midY)
         let x = Int(point.x), y = Int(web.bounds.height - point.y), amount = Int(dy)

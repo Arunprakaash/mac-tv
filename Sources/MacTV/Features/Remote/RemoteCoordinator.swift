@@ -149,6 +149,8 @@ final class RemoteCoordinator: ObservableObject {
             "lidOverride": tv.lidOverride,
             "lidStatus": tv.lidStatus,
             "accessibilityAllowed": AXIsProcessTrusted(),
+            "systemPointerAllowed": SystemPointer.isAllowed,
+            "pointerPermissionPane": BrowserSession.permissionPane,
             "sleepMinutes": tv.sleepMinutesLeft,
         ]
         state["displaySetup"] = ["displays": tv.displaySetup, "fullscreen": tv.window?.styleMask.contains(.fullScreen) ?? false]
@@ -239,6 +241,11 @@ final class RemoteCoordinator: ObservableObject {
             ]
             if !woke { payload["error"] = message }
             return .json(payload, status: woke ? "200 OK" : "503 Service Unavailable")
+        }
+        if request.method == "POST", request.path == "/system/pointer-settings" {
+            if SystemPointer.openPermissionSettings() { return .json(["ok": true]) }
+            return .json(["error": "Open Privacy & Security on the Mac and allow Mac TV."],
+                         status: "503 Service Unavailable")
         }
         if request.method == "POST", request.path == "/system/lock-screen-settings" {
             if tv.effectiveScreenLocked {
