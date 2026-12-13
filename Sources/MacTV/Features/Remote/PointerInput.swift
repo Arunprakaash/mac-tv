@@ -68,6 +68,40 @@ enum SystemPointer {
     }
 }
 
+// Without the macOS pointer: the touchpad as a pointer in Mac TV's own window.
+extension TVController {
+    func movePointer(dx: Double, dy: Double) {
+        guard let window, let bounds = window.contentView?.bounds else { return }
+        var point = pointer ?? CGPoint(x: bounds.midX, y: bounds.midY)
+        point.x = min(max(point.x + dx, 0), bounds.width - 1)
+        point.y = min(max(point.y - dy, 0), bounds.height - 1)
+        pointer = point
+
+        let onScreen = window.convertPoint(toScreen: point)
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        CGWarpMouseCursorPosition(CGPoint(x: onScreen.x, y: primaryHeight - onScreen.y))
+        NSCursor.setHiddenUntilMouseMoves(false)
+        postMouse(.mouseMoved, at: point)
+    }
+
+    func clickPointer() {
+        guard let window, let bounds = window.contentView?.bounds else { return }
+        let point = pointer ?? CGPoint(x: bounds.midX, y: bounds.midY)
+        postMouse(.leftMouseDown, at: point)
+        postMouse(.leftMouseUp, at: point)
+    }
+
+    private func postMouse(_ type: NSEvent.EventType, at point: CGPoint) {
+        guard let window, let event = NSEvent.mouseEvent(
+            with: type, location: point, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: type == .mouseMoved ? 0 : 1,
+            pressure: type == .leftMouseDown ? 1 : 0)
+        else { return }
+        window.sendEvent(event)
+    }
+}
+
 extension TVController {
     // MARK: Keys for Mac apps and Steam games
 

@@ -1113,7 +1113,7 @@ function updateTouchpadPermission(state) {
   $('#touchpad-permission').hidden = systemPointerAllowed || state.guest === true;
   if (!systemPointerAllowed && state.guest !== true) {
     const pane = state.pointerPermissionPane || 'Accessibility';
-    $('#touchpad-permission-note').textContent = `On the Mac, allow Mac TV in Privacy & Security → ${pane}.`;
+    $('#touchpad-permission-note').textContent = `Works in Mac TV. To use it in other apps too, allow Mac TV in Privacy & Security → ${pane}.`;
   }
 }
 $('#touchpad-settings').onclick = async () => {
@@ -1140,7 +1140,7 @@ $('#touchpad-settings').onclick = async () => {
     if (inFlight) return inFlight;
     inFlight = (async () => {
       // Keep fractional remainders so frequent small movements are not rounded away.
-      while (systemPointerAllowed) {
+      while (true) {
         const dx = Math.round(acc.dx), dy = Math.round(acc.dy), sy = Math.round(acc.sy * -3);
         if (!dx && !dy && !sy) break;
         acc.dx -= dx; acc.dy -= dy; acc.sy += sy / 3;
@@ -1148,14 +1148,12 @@ $('#touchpad-settings').onclick = async () => {
         if (dx || dy) await api('/cmd', { a: 'pointer', dx, dy }).catch(() => {});
         if (sy) await api('/cmd', { a: 'scroll', dy: sy }).catch(() => {});
       }
-    })().finally(() => {
-      inFlight = null;
-      if (!systemPointerAllowed) acc = { dx: 0, dy: 0, sy: 0 };
-    });
+    })().finally(() => { inFlight = null; });
     return inFlight;
   };
   tp.addEventListener('pointerdown', e => {
-    if (!systemPointerAllowed) return;
+    // The settings button inside the pad is a button, not a touch on the Mac.
+    if (e.target && e.target.closest && e.target.closest('button')) return;
     tp.setPointerCapture(e.pointerId);
     if (fingers.size === 0) { travel = 0; downAt = Date.now(); multi = false; }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1173,7 +1171,7 @@ $('#touchpad-settings').onclick = async () => {
   });
   const lift = e => {
     if (!fingers.delete(e.pointerId)) return;
-    if (systemPointerAllowed && fingers.size === 0 && e.type === 'pointerup' && !multi && travel < 8 && Date.now() - downAt < 300) {
+    if (fingers.size === 0 && e.type === 'pointerup' && !multi && travel < 8 && Date.now() - downAt < 300) {
       // Deliver the last movement before the tap, even on a slow connection.
       flush().then(() => send('click', {}, 'tap'));
     }

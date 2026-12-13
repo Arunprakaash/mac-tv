@@ -57,6 +57,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   event('pointermove', 1, 15, 0);
   event('pointerup', 1, 15, 0);
   await wait(40);
-  assert.equal(requests.length, count, 'unauthorized touchpad sends no input');
+  // Without the macOS pointer the touchpad still works inside Mac TV.
+  assert.ok(requests.length > count, 'touchpad keeps sending input without the macOS pointer');
   console.log('Touchpad serial transport and tap ordering passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

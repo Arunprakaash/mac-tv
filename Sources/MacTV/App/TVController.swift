@@ -338,6 +338,8 @@ final class TVController: NSObject, ObservableObject {
     /// Mac TV opened Steam or a Steam game, so remote presses may go to it.
     var openedSteam = false
     var steamObservers: [NSObjectProtocol] = []
+    /// The touchpad's pointer inside Mac TV's window, used when the macOS pointer isn't allowed.
+    var pointer: CGPoint?
 
     // MARK: - Lifecycle
 
@@ -489,6 +491,8 @@ final class TVController: NSObject, ObservableObject {
                     setFocus(.app(0))
                 }
             }
+        case .pointer(let dx, let dy): movePointer(dx: dx, dy: dy)
+        case .click: clickPointer()
         default: break
         }
     }
@@ -518,13 +522,14 @@ final class TVController: NSObject, ObservableObject {
         }
         Analytics.noteInput(source)
 
-        // The phone touchpad belongs to macOS, regardless of the TV playback or focus state.
-        // Send it before any command path can activate an app or forward to a specific window.
+        // The phone touchpad drives the macOS pointer when Mac TV may post events (Accessibility), so it
+        // reaches any app or dialog. Without that permission it works inside Mac TV's own window, as it
+        // always has, and the phone says how to allow the rest.
         if source == .remote {
             switch command {
             case .pointer, .click, .scroll:
-                if !effectiveScreenLocked { SystemPointer.handle(command) }
-                return
+                if effectiveScreenLocked { return }
+                if SystemPointer.isAllowed { SystemPointer.handle(command); return }
             default: break
             }
         }
@@ -893,6 +898,7 @@ final class TVController: NSObject, ObservableObject {
         mode = .launcher
         sheets.closeDismissible()
         playerFailure = nil
+        pointer = nil
         launchedAppID = nil
         openedSteam = false
         steamWatchUntil = nil
@@ -1130,6 +1136,7 @@ final class TVController: NSObject, ObservableObject {
     // MARK: - Helpers for Coordinators
 
     func setMode(_ newMode: Mode) { mode = newMode }
+    func clearPointer() { pointer = nil }
     func setLaunchedAppID(_ id: String?) { launchedAppID = id }
     func openMoviesBrowserOnly() { movies = MoviesBrowser() }
     func reconcileMovieBrowserPosition(for path: String) {
