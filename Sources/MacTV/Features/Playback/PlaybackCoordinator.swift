@@ -329,7 +329,8 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
                 """, contentWorld: .page) as? String
             guard self.webView === web else { return }
             if layer == "closed" { return }
-            if layer == "escape" { self.sendKey(.escape, to: web); return }
+            // Escape inside the page only: a system Escape key would take Mac TV out of full screen.
+            if layer == "escape" { self.sendPageEscape(to: web); return }
             if web.canGoBack { web.goBack() }
             else if !self.closeChildPage(web) { self.tv?.goHome() }
         }
@@ -695,6 +696,17 @@ extension PlaybackCoordinator: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard webView === self.webView else { return nil }
+        // Only web pages become child pages. mailto:, tel:, App Store and app-scheme links would just
+        // fail and show the failure panel over the stream. A window opened blank (sign-in flows) has
+        // no URL yet.
+        let scheme = navigationAction.request.url?.scheme?.lowercased() ?? "about"
+        guard ["http", "https", "about", "blob"].contains(scheme) else { return nil }
+        // At most three pages deep, so a page can't stack up hidden pages (ad loops, pop-unders);
+        // past that the link opens in the visible page instead.
+        guard webPages.count < 4 else {
+            if navigationAction.request.url != nil { webView.load(navigationAction.request) }
+            return nil
+        }
         let child = WKWebView(frame: webView.bounds, configuration: configuration)
         child.customUserAgent = webView.customUserAgent
         child.uiDelegate = self
@@ -737,6 +749,16 @@ extension PlaybackCoordinator {
     /// Drop focus from the page's text field so SpatialNav can move to other controls.
     /// When `closeChrome` is set, fire a page-only Escape so Netflix/Prime collapse search —
     /// never an NSEvent Escape, which exits Mac full screen.
+    /// Escape for the page's own handlers (closing a dialog), never as a system key event.
+    func sendPageEscape(to web: WKWebView) {
+        web.evaluateJavaScript("""
+            (() => {
+              const opts = {key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true,cancelable:true};
+              for (const t of ['keydown','keyup']) (document.activeElement || document.body || document).dispatchEvent(new KeyboardEvent(t, opts));
+            })();
+            """)
+    }
+
     func blurWebTypingField(closeChrome: Bool = false) {
         let escape = closeChrome ? """
               const opts = {key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true,cancelable:true};

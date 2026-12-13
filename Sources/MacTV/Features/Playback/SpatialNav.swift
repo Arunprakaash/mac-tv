@@ -27,6 +27,12 @@ enum SpatialNav {
       const viewport = () => box(0, 0, innerWidth, innerHeight);
       const isEditor = el => el?.isContentEditable || el?.matches(TEXT);
       const fullscreen = () => document.fullscreenElement || document.webkitFullscreenElement;
+      // A watch page whose video fills the window without the full-screen API: the arrows belong to
+      // the player (Netflix and Prime seek with them).
+      const videoFillsScreen = () => [...document.querySelectorAll('video')].some(v => {
+        const r = v.getBoundingClientRect();
+        return r.width * r.height > innerWidth * innerHeight * 0.85;
+      });
 
       function visibleBox(el, style) {
         const r = el.getBoundingClientRect();
@@ -242,7 +248,9 @@ enum SpatialNav {
       window.addEventListener('keydown', e => {
         if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
         const dir = DIRS[e.key];
-        if ((!dir && e.key !== 'Enter') || fullscreen() || isEditor(document.activeElement)) return;
+        if ((!dir && e.key !== 'Enter') || fullscreen() || videoFillsScreen()) return;
+        // In a text field, Left/Right/Enter are the field's; Up/Down move out of it (to search results).
+        if (isEditor(document.activeElement) && dir !== 'up' && dir !== 'down') return;
         if (dir) {
           if (move(dir)) {
             e.preventDefault();
