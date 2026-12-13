@@ -734,7 +734,7 @@ final class TVController: NSObject, ObservableObject {
         case .movies:
             openMovies()
         case .addApp:
-            adder = AppAdder()
+            openAddApp()
         case .settings:
             openSettings()
         }
@@ -966,6 +966,7 @@ final class TVController: NSObject, ObservableObject {
 
     /// Add App: with a controller, land on the tabs so the keyboard doesn't pop open immediately.
     func openAddApp() {
+        InstalledApps.reload()
         adder = AppAdder(row: controller != nil ? 0 : 1)
         closeOnScreenKeyboard()
     }

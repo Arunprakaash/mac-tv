@@ -386,6 +386,7 @@ enum IconFinder {
 }
 
 /// Mac apps installed on this machine, for adding to the home screen.
+@MainActor
 enum InstalledApps {
     struct App: Hashable {
         let name: String
@@ -393,24 +394,48 @@ enum InstalledApps {
         let path: String
     }
 
-    static let all: [App] = {
-        let folders = ["/Applications", "/Applications/Utilities", "/System/Applications",
-                       NSHomeDirectory() + "/Applications"]
+    static let folders = ["/Applications", "/Applications/Utilities", "/System/Applications",
+                          NSHomeDirectory() + "/Applications"]
+
+    private static var cache: (apps: [App], at: Date)?
+
+    /// Read again when Add App opens and at most every 30 seconds otherwise, rather than once per
+    /// launch, so an app made after Mac TV opened (a Shortcut added to the Dock, a web app, an
+    /// AppleScript app) shows up.
+    static var all: [App] {
+        if let cache, Date().timeIntervalSince(cache.at) < 30 { return cache.apps }
+        let apps = scan(folders)
+        cache = (apps, Date())
+        return apps
+    }
+
+    static func reload() { cache = nil }
+
+    /// Apps in these folders and one folder down (Chrome Apps, Shortcuts and other app folders).
+    nonisolated static func scan(_ folders: [String]) -> [App] {
         var found: [String: App] = [:]
+        func add(_ path: String) {
+            guard let bundle = Bundle(path: path), let id = bundle.bundleIdentifier,
+                  id != Bundle.main.bundleIdentifier, found[id] == nil else { return }
+            let display = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+                ?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
+                ?? URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+            found[id] = App(name: display, bundleID: id, path: path)
+        }
         for folder in folders {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
-            for name in names where name.hasSuffix(".app") {
+            for name in names where !name.hasPrefix(".") {
                 let path = folder + "/" + name
-                guard let bundle = Bundle(path: path), let id = bundle.bundleIdentifier,
-                      id != Bundle.main.bundleIdentifier else { continue }
-                let display = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
-                    ?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
-                    ?? String(name.dropLast(4))
-                found[id] = App(name: display, bundleID: id, path: path)
+                if name.hasSuffix(".app") { add(path); continue }
+                var isFolder: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { continue }
+                for inner in (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? [] where inner.hasSuffix(".app") {
+                    add(path + "/" + inner)
+                }
             }
         }
         return found.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-    }()
+    }
 
     static func matching(_ query: String) -> [App] {
         let query = query.trimmingCharacters(in: .whitespaces)
