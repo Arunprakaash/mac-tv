@@ -44,8 +44,8 @@ struct RootView: View {
                 TVCanvas { BravePlaybackView(tv: tv) }.ignoresSafeArea()
             } else if tv.mode == .movie, let player = tv.moviePlayer {
                 MoviePlayerView(tv: tv, player: player).id(ObjectIdentifier(player))
-            } else if case .player = tv.mode, let web = tv.webView {
-                WebViewHost(webView: web).id(ObjectIdentifier(web))
+            } else if case .player = tv.mode, tv.webView != nil {
+                WebViewHost(pages: tv.playbackCoordinator.webPages)
                     .opacity(webHiddenByLaunch ? 0 : 1)
                     .animation(Motion.launchExit, value: tv.launchCover?.ready == true)
                     .allowsHitTesting(tv.playerFailure == nil && !launchCoverActive)
