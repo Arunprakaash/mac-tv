@@ -296,7 +296,7 @@ final class ControllerInput {
     }
 
     static func info(for controller: GCController) -> ControllerInfo {
-        var info = ControllerInfo(name: controller.vendorName ?? "Game controller")
+        var info = ControllerInfo(name: controller.vendorName ?? String(localized: "Game controller"))
         if let battery = controller.battery {
             info.battery = battery.batteryLevel
             info.charging = battery.batteryState == .charging || battery.batteryState == .full
@@ -384,7 +384,7 @@ struct ControllerHints: View {
         .tvGlass(in: Capsule())
     }
 
-    private func hint(_ symbol: String, _ label: String) -> some View {
+    private func hint(_ symbol: String, _ label: LocalizedStringResource) -> some View {
         HStack(spacing: 7) {
             Image(systemName: symbol).font(.system(size: 22, weight: .medium)).symbolRenderingMode(.hierarchical)
             Text(label)

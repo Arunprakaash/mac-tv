@@ -17,11 +17,13 @@ jobs:
           node Tests/WebPlayback/touchpad.test.cjs
           node Tests/WebPlayback/address.test.cjs
           node Tests/WebPlayback/layout.test.cjs
+          MACTV_LANGUAGE=zh-Hans node Tests/WebPlayback/layout.test.cjs
           node Tests/WebPlayback/transport.test.cjs
           node Tests/WebPlayback/stillmouse.test.cjs
           node Tests/WebPlayback/reconnect.test.cjs
           node Tests/WebPlayback/players.test.cjs
           node Tests/WebPlayback/wake.test.cjs
+          node Tests/WebPlayback/localization.test.cjs
       - name: Build universal app
         run: ./build.sh
       - name: Check signature and architectures

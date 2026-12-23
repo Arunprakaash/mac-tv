@@ -20,7 +20,7 @@ import Testing
 
     /// `%@`, `%lld` and `%%` in order; `%1$@` style ones may move around.
     private func placeholders(_ text: String) -> [String] {
-        text.matches(of: /%(?:\d+\$)?(@|lld|%)/).map { String($0.1) }.sorted()
+        text.matches(of: /%(?:\d+\$)?(@|lld|d|%)/).map { String($0.1) }.sorted()
     }
 
     @Test func everyLanguageHasEveryString() throws {

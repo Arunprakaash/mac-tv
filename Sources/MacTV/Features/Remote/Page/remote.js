@@ -1,5 +1,21 @@
 const $ = s => document.querySelector(s);
 
+// The page's text in the Mac's language: English is the key, and the Mac puts the translations here
+// (RemotePage.swift). `{0}` stands for a value. Text from the Mac itself arrives already translated.
+const strings = window.macTVStrings || {};
+const t = (text, ...values) => (strings[text] ?? text).replace(/\{(\d)\}/g, (_, index) => values[index] ?? '');
+const timedOut = t('Request timed out.');
+if (window.macTVStrings) {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode, text = node.data.trim();
+    if (strings[text]) node.data = node.data.replace(text, () => strings[text]);
+  }
+  for (const name of ['aria-label', 'placeholder']) {
+    for (const el of document.querySelectorAll(`[${name}]`)) el.setAttribute(name, t(el.getAttribute(name)));
+  }
+}
+
 // Haptics: Android vibrates; iPhone (iOS 18+) ticks when a switch toggles, so flip a hidden one.
 const haptic = (() => {
   const vibrate = typeof navigator.vibrate === 'function';
@@ -31,8 +47,8 @@ document.addEventListener('pointerdown', e => {
   const b = e.target.closest('button');
   if (!b) return;
   b.classList.add('pressed');
-  const release = () => { b.classList.remove('pressed'); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.removeEventListener(t, release)); };
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, release));
+  const release = () => { b.classList.remove('pressed'); ['pointerup', 'pointercancel', 'pointerleave'].forEach(type => b.removeEventListener(type, release)); };
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(type => b.addEventListener(type, release));
 });
 
 const store = {
@@ -114,13 +130,13 @@ function online(ok, sleeping = false, locked = false) {
   if (wakeButton) wakeButton.hidden = !(ok && sleeping);
   // A Mac that's fully asleep is off the network unless Wake for network access wakes it.
   if (!ok) {
-    $('#status').textContent = "Can't reach the Mac. If it's asleep, wake it with its keyboard, lid, or Wake for network access.";
+    $('#status').textContent = t("Can't reach the Mac. If it's asleep, wake it with its keyboard, lid, or Wake for network access.");
   } else if (locked && sleeping) {
-    $('#status').textContent = 'Screen asleep and locked · Wake turns the display on; unlock on the Mac';
+    $('#status').textContent = t('Screen asleep and locked · Wake turns the display on; unlock on the Mac');
   } else if (locked) {
-    $('#status').textContent = 'Mac locked · unlock on the Mac, or turn off Lock Screen password in Settings';
+    $('#status').textContent = t('Mac locked · unlock on the Mac, or turn off Lock Screen password in Settings');
   } else if (sleeping) {
-    $('#status').textContent = 'Screen asleep · tap Wake or any control';
+    $('#status').textContent = t('Screen asleep · tap Wake or any control');
   } else {
     $('#status').textContent = '';
   }
@@ -133,7 +149,7 @@ async function request(path, body, authenticated = true, cancelSignal = null) {
   const credential = key;
   let timer, cancel;
   const interrupted = new Promise((_, reject) => {
-    timer = setTimeout(() => { controller.abort(); reject(new Error('Request timed out.')); }, 9000);
+    timer = setTimeout(() => { controller.abort(); reject(new Error(timedOut)); }, 9000);
     cancel = () => { controller.abort(); reject(new Error('cancelled')); };
     if (cancelSignal) {
       if (cancelSignal.aborted) cancel();
@@ -256,8 +272,8 @@ async function readState() {
     $('#browser-retry').hidden = !browserError;
     $('#browser-retry').disabled = !!(browser && browser.opening);
     $('#browser-control-note').textContent = browser && browser.accessibilityAllowed === false
-      ? `Allow Mac TV in Privacy & Security > ${browser.permissionPane || 'Accessibility'} to open, place and send input to ${browser.name || 'the browser'}.` : '';
-    $('#browser-return').textContent = `Return to ${browser && browser.name ? browser.name : 'Browser'}`;
+      ? t('Allow Mac TV in Privacy & Security > {0} to open, place and send input to {1}.', browser.permissionPane || t('Accessibility'), browser.name || t('the browser')) : '';
+    $('#browser-return').textContent = t('Return to {0}', browser && browser.name ? browser.name : t('Browser'));
     const sig = JSON.stringify(s.apps);
     if (sig !== appsShown) {
       appsShown = sig;
@@ -290,20 +306,20 @@ function updateDisplays(setup) {
   const list = $('#display-select');
   availableDisplays = Array.isArray(setup?.displays) ? setup.displays : [];
   const selected = availableDisplays.find(display => display.preferred) || availableDisplays.find(display => display.current);
-  $('#display-value').textContent = selected ? selected.name : 'None';
+  $('#display-value').textContent = selected ? selected.name : t('None');
   list.replaceChildren(...(availableDisplays.length
-    ? availableDisplays.map(display => choiceRow(display.name, display.current ? 'Showing now' : '', display === selected,
+    ? availableDisplays.map(display => choiceRow(display.name, display.current ? t('Showing now') : '', display === selected,
         displayChanging, () => chooseDisplay(display)))
-    : [choiceRow('No displays available', '', false, true, () => {})]));
+    : [choiceRow(t('No displays available'), '', false, true, () => {})]));
 }
 
 // The browsers on this Mac, as the Mac lists them; an older Mac TV sends no list, so offer Built-in and Brave.
 function renderPlayerChoices(current, braveInstalled, players) {
   if (!Array.isArray(players) || !players.length) {
-    $('#website-player-value').textContent = current === 'brave' ? 'Brave' : 'Built-in';
+    $('#website-player-value').textContent = current === 'brave' ? 'Brave' : t('Built-in');
     $('#website-player').replaceChildren(
-      choiceRow('Built-in', '', current !== 'brave', false, () => choosePlayer('embedded')),
-      choiceRow('Brave', braveInstalled ? '' : 'Not installed', current === 'brave', !braveInstalled && current !== 'brave', () => choosePlayer('brave')));
+      choiceRow(t('Built-in'), '', current !== 'brave', false, () => choosePlayer('embedded')),
+      choiceRow('Brave', braveInstalled ? '' : t('Not installed'), current === 'brave', !braveInstalled && current !== 'brave', () => choosePlayer('brave')));
     return;
   }
   const selected = players.find(player => player.id === current) || players[0];
@@ -354,15 +370,15 @@ async function changeApp(path, body, message) {
   $('#apps').setAttribute('aria-busy', 'true');
   $('#apps').querySelectorAll('button').forEach(button => { button.disabled = true; });
   $('#edit-apps').disabled = true;
-  appMessage('Saving…');
+  appMessage(t('Saving…'));
   haptic('tap');
   try {
     await api(path, body);
     const updated = await refresh(true);
-    appMessage(updated ? message : 'Saved on the TV. Reconnect to refresh the app list.', !updated);
+    appMessage(updated ? message : t('Saved on the TV. Reconnect to refresh the app list.'), !updated);
   } catch (e) {
     haptic('error');
-    appMessage(e.message === 'unpaired' ? 'Pair with the TV first.' : e.message, true);
+    appMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true);
     // Another remote may have changed the app or its position.
     await refresh(true);
   } finally {
@@ -407,15 +423,15 @@ function renderApps(focused = appFocus()) {
         actions.appendChild(button);
         return button;
       };
-      const pin = action('pin', app.pinned ? '★ Unpin' : '☆ Pin favourite',
-        `${app.pinned ? 'Unpin' : 'Pin'} ${app.name}`, true, '/apps/pin', { id: app.id, pinned: !app.pinned },
-        `${app.name} ${app.pinned ? 'unpinned' : 'pinned as a favourite'}.`);
+      const pin = action('pin', app.pinned ? t('★ Unpin') : t('☆ Pin favourite'),
+        app.pinned ? t('Unpin {0}', app.name) : t('Pin {0}', app.name), true, '/apps/pin', { id: app.id, pinned: !app.pinned },
+        app.pinned ? t('{0} unpinned.', app.name) : t('{0} pinned as a favourite.', app.name));
       pin.setAttribute('aria-pressed', String(!!app.pinned));
-      action('remove', 'Remove', `Remove ${app.name}`, true, '/apps/remove', { id: app.id }, `Removed ${app.name}.`);
-      action('earlier', '↑ Earlier', `Move ${app.name} earlier`, !!app.canMoveEarlier,
-        '/apps/move', { id: app.id, offset: -1 }, `Moved ${app.name} earlier.`);
-      action('later', '↓ Later', `Move ${app.name} later`, !!app.canMoveLater,
-        '/apps/move', { id: app.id, offset: 1 }, `Moved ${app.name} later.`);
+      action('remove', t('Remove'), t('Remove {0}', app.name), true, '/apps/remove', { id: app.id }, t('Removed {0}.', app.name));
+      action('earlier', t('↑ Earlier'), t('Move {0} earlier', app.name), !!app.canMoveEarlier,
+        '/apps/move', { id: app.id, offset: -1 }, t('Moved {0} earlier.', app.name));
+      action('later', t('↓ Later'), t('Move {0} later', app.name), !!app.canMoveLater,
+        '/apps/move', { id: app.id, offset: 1 }, t('Moved {0} later.', app.name));
       card.append(head, actions);
       box.appendChild(card);
       continue;
@@ -428,7 +444,7 @@ function renderApps(focused = appFocus()) {
     name.textContent = app.name;
     b.append(appArt(app), name);
     if (app.pinned) b.appendChild(favouriteBadge());
-    b.setAttribute('aria-label', `Open ${app.name}${app.pinned ? ', favourite' : ''}`);
+    b.setAttribute('aria-label', app.pinned ? t('Open {0}, favourite', app.name) : t('Open {0}', app.name));
     b.onclick = () => {
       closeSheets();
       send('launch', { id: app.id }, 'tap');
@@ -437,14 +453,14 @@ function renderApps(focused = appFocus()) {
   }
   const add = document.createElement('button');
   add.className = 'app add';
-  add.innerHTML = '<span class="art">+</span><span>Add app</span>';
+  add.innerHTML = `<span class="art">+</span><span>${t('Add app')}</span>`;
   add.onclick = () => { haptic('tick'); openAdd(); };
   box.appendChild(add);
-  $('#edit-apps').textContent = editing ? 'Finish' : 'Edit';
+  $('#edit-apps').textContent = editing ? t('Finish') : t('Edit');
   $('#edit-apps').classList.toggle('on', editing);
   $('#edit-apps').disabled = appMutationPending;
   $('#edit-note').hidden = !editing;
-  $('#apps-title').textContent = editing ? 'Edit apps' : 'Open on TV';
+  $('#apps-title').textContent = editing ? t('Edit apps') : t('Open on TV');
   if (focused && $('#apps-sheet').classList.contains('show') && !$('#pair').classList.contains('show')) {
     const buttons = [...box.querySelectorAll('button[data-app-id]')];
     const sameApp = buttons.filter(button => button.dataset.appId === focused.id && !button.disabled);
@@ -465,14 +481,14 @@ function fileMessage(message, error = false) {
 }
 function updateMovieOptions() {
   $('#play-iina').disabled = !iinaInstalled;
-  $('#play-iina').textContent = iinaInstalled ? 'Play in IINA' : 'IINA not installed';
+  $('#play-iina').textContent = iinaInstalled ? t('Play in IINA') : t('IINA not installed');
   $('#subtitle-search-iina').disabled = !iinaInstalled;
 }
 async function loadFiles(more = false) {
   const generation = ++fileGeneration;
   const folder = fileTrail[fileTrail.length - 1];
   const offset = more ? fileNext : 0;
-  fileMessage('Loading…');
+  fileMessage(t('Loading…'));
   try {
     const data = await api(folder ? `/files?folder=${encodeURIComponent(folder.id)}&offset=${encodeURIComponent(offset)}&limit=100` : '/files/roots');
     if (generation !== fileGeneration) return;
@@ -483,11 +499,11 @@ async function loadFiles(more = false) {
     renderFiles();
   } catch (e) {
     if (generation !== fileGeneration) return;
-    fileMessage(e.message === 'unpaired' ? 'Pair with the TV first.' : e.message, true);
+    fileMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true);
   }
 }
 function renderFiles() {
-  $('#files-path').textContent = ['Locations', ...fileTrail.map(item => item.name)].join(' › ');
+  $('#files-path').textContent = [t('Locations'), ...fileTrail.map(item => item.name)].join(' › ');
   $('#files-back').disabled = !fileTrail.length;
   $('#files-more').hidden = fileNext == null;
   const list = $('#files-list'); list.textContent = '';
@@ -497,7 +513,7 @@ function renderFiles() {
     const button = document.createElement('button');
     const name = document.createElement('span'); name.textContent = item.name;
     const tag = document.createElement('span');
-    tag.textContent = item.kind === 'directory' ? 'Folder ›' : item.kind === 'subtitle' ? 'Subtitle' : 'Video';
+    tag.textContent = item.kind === 'directory' ? t('Folder ›') : item.kind === 'subtitle' ? t('Subtitle') : t('Video');
     button.append(name, tag);
     button.onclick = () => {
       if (item.kind === 'directory') {
@@ -508,18 +524,18 @@ function renderFiles() {
         $('#movie-name').textContent = item.name;
         $('#movie-options').hidden = false;
         $('#subtitle-panel').hidden = true;
-        fileMessage('Choose a player or subtitle option.');
+        fileMessage(t('Choose a player or subtitle option.'));
       } else if (item.kind === 'subtitle' && selectedMovie) {
         applySubtitle(item.id);
       } else {
-        fileMessage('Select a video first, then choose a subtitle.');
+        fileMessage(t('Select a video first, then choose a subtitle.'));
       }
     };
     list.appendChild(button);
   }
   if (!matches.length) {
     const empty = document.createElement('p'); empty.className = 'note';
-    empty.textContent = filter ? 'No loaded filenames match.' : 'No playable files or folders here.';
+    empty.textContent = filter ? t('No loaded filenames match.') : t('No playable files or folders here.');
     list.appendChild(empty);
   }
 }
@@ -537,18 +553,18 @@ $('#files-more').onclick = () => { if (fileNext != null) loadFiles(true); };
 async function playFile(player) {
   if (!selectedMovie) return;
   try {
-    fileMessage('Opening video…');
+    fileMessage(t('Opening video…'));
     await api('/files/play', { id:selectedMovie.id, player });
-    fileMessage(player === 'iina' ? 'Playback requested in IINA on the Mac.' : 'Playback requested on Mac TV.');
+    fileMessage(player === 'iina' ? t('Playback requested in IINA on the Mac.') : t('Playback requested on Mac TV.'));
     refresh();
-  } catch (e) { fileMessage(e.message === 'unpaired' ? 'Pair with the TV first.' : e.message, true); }
+  } catch (e) { fileMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true); }
 }
 $('#play-native').onclick = () => playFile('native');
 $('#play-iina').onclick = () => playFile('iina');
 async function applySubtitle(id) {
   if (!selectedMovie) return;
-  try { await api('/files/subtitle', { movie:selectedMovie.id, subtitle:id }); fileMessage('Opening the video with subtitles in IINA.'); }
-  catch (e) { fileMessage(e.message === 'unpaired' ? 'Pair with the TV first.' : e.message, true); }
+  try { await api('/files/subtitle', { movie:selectedMovie.id, subtitle:id }); fileMessage(t('Opening the video with subtitles in IINA.')); }
+  catch (e) { fileMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true); }
 }
 $('#subtitle-options').onclick = async () => {
   if (!selectedMovie) return;
@@ -560,29 +576,29 @@ $('#subtitle-options').onclick = async () => {
       const button = document.createElement('button'); button.textContent = item.name;
       button.onclick = () => applySubtitle(item.id); list.appendChild(button);
     }
-    if (!list.childElementCount) { const note = document.createElement('p'); note.className = 'note'; note.textContent = 'No subtitles found beside this video.'; list.appendChild(note); }
-  } catch (e) { fileMessage(e.message === 'unpaired' ? 'Pair with the TV first.' : e.message, true); }
+    if (!list.childElementCount) { const note = document.createElement('p'); note.className = 'note'; note.textContent = t('No subtitles found beside this video.'); list.appendChild(note); }
+  } catch (e) { fileMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true); }
 };
 $('#subtitle-upload').onchange = async e => {
   const input = e.target, file = input.files[0];
   if (!file || !selectedMovie) return;
   try {
-    if (!/\.srt$/i.test(file.name) || !file.size || file.size > 256 * 1024) throw new Error('Choose a non-empty .srt file up to 256 KB.');
+    if (!/\.srt$/i.test(file.name) || !file.size || file.size > 256 * 1024) throw new Error(t('Choose a non-empty .srt file up to 256 KB.'));
     const content = new TextDecoder('utf-8', { fatal:true }).decode(await file.arrayBuffer());
     await api('/files/subtitle-upload', { movie:selectedMovie.id, name:file.name, content });
-    fileMessage('Subtitle uploaded; opening the video in IINA.');
-  } catch (err) { fileMessage(err.message === 'unpaired' ? 'Pair with the TV first.' : err.message, true); }
+    fileMessage(t('Subtitle uploaded; opening the video in IINA.'));
+  } catch (err) { fileMessage(err.message === 'unpaired' ? t('Pair with the TV first.') : t(err.message), true); }
   finally { input.value = ''; }
 };
 $('#subtitle-search-iina').onclick = async () => {
   if (!selectedMovie) return;
-  try { await api('/files/subtitle-search', { movie:selectedMovie.id }); fileMessage('Requested subtitle search in IINA.'); }
-  catch (e) { fileMessage(e.message === 'unpaired' ? 'Pair with the TV first.' : e.message, true); }
+  try { await api('/files/subtitle-search', { movie:selectedMovie.id }); fileMessage(t('Requested subtitle search in IINA.')); }
+  catch (e) { fileMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true); }
 };
 $('#subtitle-search-web').onclick = () => {
   if (!selectedMovie) return;
   window.open('https://www.opensubtitles.org/en/search/sublanguageid-all/moviename-' + encodeURIComponent(selectedMovie.title.replace(/\.(mp4|m4v|mov|mkv|webm|avi|wmv|flv|ts|m2ts|mts|mpg|mpeg|3gp)$/i, '')), '_blank', 'noopener,noreferrer');
-  fileMessage('Download a subtitle on your phone, then upload the .srt here.');
+  fileMessage(t('Download a subtitle on your phone, then upload the .srt here.'));
 };
 
 function openAdd() {
@@ -606,7 +622,7 @@ function added(result) {
   haptic('tap');
   const msg = $('#add-msg');
   msg.className = 'note ok';
-  msg.textContent = `Added ${result.name}. It's on the TV now.`;
+  msg.textContent = t("Added {0}. It's on the TV now.", result.name);
   refresh();
   setTimeout(() => { closeSheets(); }, 1400);
 }
@@ -614,14 +630,14 @@ function failed(e) {
   haptic('error');
   const msg = $('#add-msg');
   msg.className = 'note err';
-  msg.textContent = e.message === 'unpaired' ? 'Pair with the TV first.' : e.message;
+  msg.textContent = e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message);
 }
 $('#web-form').onsubmit = e => {
   e.preventDefault();
   const url = $('#web-url').value.trim();
-  if (!url) { failed(new Error('Enter a website address.')); return; }
+  if (!url) { failed(new Error(t('Enter a website address.'))); return; }
   $('#add-msg').className = 'note';
-  $('#add-msg').textContent = 'Adding…';
+  $('#add-msg').textContent = t('Adding…');
   api('/apps/add', { url, name: $('#web-name').value.trim() }).then(r => {
     $('#web-url').value = ''; $('#web-name').value = '';
     added(r);
@@ -640,13 +656,13 @@ async function searchMac() {
       const name = document.createElement('span');
       name.textContent = app.name;
       const tag = document.createElement('span');
-      tag.textContent = app.added ? 'On TV' : 'Add';
+      tag.textContent = app.added ? t('On TV') : t('Add');
       b.append(name, tag);
       b.disabled = app.added;
       b.onclick = () => api('/apps/add', { bundleID: app.bundleID }).then(added).catch(failed);
       box.appendChild(b);
     }
-    if (!list.length) box.innerHTML = '<p class="note">No apps match.</p>';
+    if (!list.length) box.innerHTML = `<p class="note">${t('No apps match.')}</p>`;
   } catch (e) { failed(e); }
 }
 
@@ -685,22 +701,22 @@ function linkButton(label, onClick, danger = false, aria = '') {
   button.onclick = onClick;
   return button;
 }
-const countLabel = count => count ? String(count) : 'None';
+const countLabel = count => count ? String(count) : t('None');
 
 async function loadDevices() {
   const box = $('#devices');
   try {
     const devices = await api('/devices');
-    box.replaceChildren(...devices.map(device => itemRow(device.name + (device.current ? ' · this phone' : ''),
-      device.guest ? `Guest until ${new Date(device.expiresAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : '',
-      [linkButton('Remove', async () => {
-        if (!confirm(`Remove ${device.name}?`)) return;
+    box.replaceChildren(...devices.map(device => itemRow(device.name + (device.current ? t(' · this phone') : ''),
+      device.guest ? t('Guest until {0}', new Date(device.expiresAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })) : '',
+      [linkButton(t('Remove'), async () => {
+        if (!confirm(t('Remove {0}?', device.name))) return;
         try {
           await api('/devices/revoke', { id: device.id });
           if (device.current) { key = ''; store.set(''); closeSheets(); showPair(); }
           else await loadDevices();
         } catch (e) { $('#devices-msg').textContent = e.message; }
-      }, true, `Remove ${device.name}`)])));
+      }, true, t('Remove {0}', device.name))])));
     box.hidden = devices.length === 0;
     $('#devices-count').textContent = countLabel(devices.length);
     $('#revoke-all').hidden = false;
@@ -708,7 +724,7 @@ async function loadDevices() {
   } catch (e) {
     box.replaceChildren();
     $('#revoke-all').hidden = true;
-    $('#devices-msg').textContent = e.message === 'Guests cannot manage devices' ? 'Guest devices cannot manage pairing.' : e.message;
+    $('#devices-msg').textContent = e.message === 'Guests cannot manage devices' ? t('Guest devices cannot manage pairing.') : e.message;
   }
 }
 let sharesPoll = 0;
@@ -719,13 +735,13 @@ async function loadShares() {
   box.replaceChildren(...list.map(share => {
     const buttons = [];
     if (!share.connected && !share.connecting) {
-      buttons.push(linkButton('Connect', async () => { try { await api('/shares/connect', { id: share.id }); } catch {} watchShares(); }));
+      buttons.push(linkButton(t('Connect'), async () => { try { await api('/shares/connect', { id: share.id }); } catch {} watchShares(); }));
     }
-    buttons.push(linkButton('Remove', async () => {
-      if (!confirm(`Remove ${share.name} from Mac TV?`)) return;
+    buttons.push(linkButton(t('Remove'), async () => {
+      if (!confirm(t('Remove {0} from Mac TV?', share.name))) return;
       try { await api('/shares/remove', { id: share.id }); } catch (e) { $('#shares-msg').textContent = e.message; }
       loadShares();
-    }, true, `Remove ${share.name}`));
+    }, true, t('Remove {0}', share.name)));
     const row = itemRow(share.name, share.status, buttons);
     row.title = share.address || '';
     return row;
@@ -747,33 +763,33 @@ function watchShares() {
 $('#share-form').onsubmit = async e => {
   e.preventDefault();
   const address = $('#share-address').value.trim();
-  if (!address) { $('#shares-msg').textContent = 'Enter a shared folder, e.g. nas.local/Movies.'; return; }
+  if (!address) { $('#shares-msg').textContent = t('Enter a shared folder, e.g. nas.local/Movies.'); return; }
   try {
     await api('/shares/add', { address, user: $('#share-user').value.trim(), password: $('#share-password').value });
     $('#share-address').value = ''; $('#share-password').value = '';
-    $('#shares-msg').textContent = 'Its movies appear in Movies on the TV.';
+    $('#shares-msg').textContent = t('Its movies appear in Movies on the TV.');
     haptic('tap');
   } catch (err) { $('#shares-msg').textContent = err.message; haptic('error'); }
   watchShares();
 };
 let jellyfinPoll = 0;
-const jellyfinNote = 'Its movies appear in Movies on the TV.';
+const jellyfinNote = t('Its movies appear in Movies on the TV.');
 async function loadJellyfin() {
   const box = $('#jellyfin');
   let reply;
   try { reply = await api('/jellyfin'); } catch (e) { $('#jellyfin-msg').textContent = e.message; return; }
   box.replaceChildren(...reply.servers.map(server => {
-    const row = itemRow(server.name, server.status, [linkButton('Remove', async () => {
-      if (!confirm(`Sign out of ${server.name} and remove it from Mac TV?`)) return;
+    const row = itemRow(server.name, server.status, [linkButton(t('Remove'), async () => {
+      if (!confirm(t('Sign out of {0} and remove it from Mac TV?', server.name))) return;
       try { await api('/jellyfin/remove', { id: server.id }); } catch (e) { $('#jellyfin-msg').textContent = e.message; }
       loadJellyfin();
-    }, true, `Remove ${server.name}`)]);
-    row.title = `${server.user} on ${server.address}`;
+    }, true, t('Remove {0}', server.name))]);
+    row.title = t('{0} on {1}', server.user, server.address);
     return row;
   }));
   box.hidden = reply.servers.length === 0;
   $('#jellyfin-count').textContent = countLabel(reply.servers.length);
-  if (reply.signingIn) $('#jellyfin-msg').textContent = 'Signing in…';
+  if (reply.signingIn) $('#jellyfin-msg').textContent = t('Signing in…');
   return reply;
 }
 // Signing in takes a moment: check until it's done, then say how it went.
@@ -793,7 +809,7 @@ $('#jellyfin-form').onsubmit = async e => {
   e.preventDefault();
   const address = $('#jellyfin-address').value.trim();
   const user = $('#jellyfin-user').value.trim();
-  if (!address || !user) { $('#jellyfin-msg').textContent = 'Enter the server and your user name.'; return; }
+  if (!address || !user) { $('#jellyfin-msg').textContent = t('Enter the server and your user name.'); return; }
   try {
     await api('/jellyfin/add', { address, user, password: $('#jellyfin-password').value });
     haptic('tap');
@@ -801,7 +817,7 @@ $('#jellyfin-form').onsubmit = async e => {
   watchJellyfin();
 };
 $('#revoke-all').onclick = async () => {
-  if (!confirm('Remove all paired devices, including this one?')) return;
+  if (!confirm(t('Remove all paired devices, including this one?'))) return;
   try { await api('/devices/revoke-all', {}); key = ''; store.set(''); closeSheets(); showPair(); }
   catch (e) { $('#devices-msg').textContent = e.message; }
 };
@@ -815,7 +831,7 @@ $('#open-website').onsubmit = async e => {
   if (websiteOpening) return;
   const input = $('#website-address'), note = $('#website-open-error');
   const url = input.value.trim();
-  if (!url) { note.textContent = 'Enter a website address.'; note.hidden = false; return; }
+  if (!url) { note.textContent = t('Enter a website address.'); note.hidden = false; return; }
   websiteOpening = true;
   $('#website-go').disabled = true;
   note.hidden = true;
@@ -826,7 +842,7 @@ $('#open-website').onsubmit = async e => {
     await refresh();
   } catch (error) {
     if (error.message !== 'unpaired') {
-      note.textContent = error.message || 'Could not open website.';
+      note.textContent = error.message || t('Could not open website.');
       note.hidden = false;
       haptic('error');
     }
@@ -854,14 +870,14 @@ function updateWakeInfo(info) {
     try { stored = JSON.parse(localStorage.getItem('mactvNetworkWake') || 'null'); } catch { stored = null; }
   }
   const parts = [
-    'Use Screen off with Keep Mac awake to wake from this phone.',
-    'To wake without a password prompt, set Require password after display turns off to Never in Lock Screen settings.'
+    t('Use Screen off with Keep Mac awake to wake from this phone.'),
+    t('To wake without a password prompt, set Require password after display turns off to Never in Lock Screen settings.')
   ];
   if (stored && typeof stored === 'object') {
     const details = [];
-    if (typeof stored.enabled === 'boolean') details.push(`Wake for network access: ${stored.enabled ? 'on' : 'off'}`);
-    if (stored.macAddress) details.push(`MAC: ${stored.macAddress}`);
-    if (stored.bonjourName) details.push(`Host: ${stored.bonjourName}`);
+    if (typeof stored.enabled === 'boolean') details.push(stored.enabled ? t('Wake for network access: on') : t('Wake for network access: off'));
+    if (stored.macAddress) details.push(t('MAC: {0}', stored.macAddress));
+    if (stored.bonjourName) details.push(t('Host: {0}', stored.bonjourName));
     if (details.length) parts.push(details.join(' · ') + '.');
   }
   note.textContent = parts.join(' ');
@@ -872,13 +888,13 @@ async function wakeScreen(fromSettings = false) {
   const button = fromSettings ? $('#screen-on') : $('#status-wake');
   const note = $('#wake-status');
   if (button) button.disabled = true;
-  if (fromSettings && note) { note.className = 'footnote'; note.textContent = 'Waking display…'; note.hidden = false; }
+  if (fromSettings && note) { note.className = 'footnote'; note.textContent = t('Waking display…'); note.hidden = false; }
   try {
     const reply = await api('/wake', {});
     haptic('tap');
     if (fromSettings && note) {
       note.className = reply.screenLocked ? 'footnote' : 'footnote ok';
-      note.textContent = reply.message || 'Display wake requested.';
+      note.textContent = reply.message || t('Display wake requested.');
       note.hidden = false;
     }
     if (fromSettings && !reply.screenLocked) closeSheets();
@@ -888,9 +904,9 @@ async function wakeScreen(fromSettings = false) {
       haptic('error');
       if (fromSettings && note) {
         note.className = 'footnote err';
-        note.textContent = error.message || 'Could not wake the display.';
+        note.textContent = error.message || t('Could not wake the display.');
         note.hidden = false;
-      } else if (error.message === 'Request timed out.' || error instanceof TypeError) {
+      } else if (error.message === timedOut || error instanceof TypeError) {
         // Only a request that never got an answer means the Mac is out of reach.
         online(false);
       }
@@ -905,13 +921,13 @@ async function openLockScreenSettings() {
   openingLockSettings = true;
   const button = $('#open-lock-settings'), note = $('#lock-settings-msg');
   if (button) button.disabled = true;
-  if (note) { note.className = 'footnote'; note.textContent = 'Opening Lock Screen settings…'; note.hidden = false; }
+  if (note) { note.className = 'footnote'; note.textContent = t('Opening Lock Screen settings…'); note.hidden = false; }
   try {
     const reply = await api('/system/lock-screen-settings', {});
     haptic('tap');
     if (note) {
       note.className = 'footnote ok';
-      note.textContent = reply.message || 'Opened Lock Screen settings on the Mac.';
+      note.textContent = reply.message || t('Opened Lock Screen settings on the Mac.');
       note.hidden = false;
     }
     await refresh();
@@ -920,7 +936,7 @@ async function openLockScreenSettings() {
       haptic('error');
       if (note) {
         note.className = 'footnote err';
-        note.textContent = error.message || 'Could not open Lock Screen settings.';
+        note.textContent = error.message || t('Could not open Lock Screen settings.');
         note.hidden = false;
       }
     }
@@ -968,7 +984,7 @@ async function chooseDisplay(display) {
     haptic('tap');
   } catch (error) {
     if (error.message !== 'unpaired') {
-      note.textContent = error.message || 'Could not change display.';
+      note.textContent = error.message || t('Could not change display.');
       note.className = 'footnote err';
       note.hidden = false;
       haptic('error');
@@ -986,7 +1002,7 @@ async function choosePlayer(player) {
     haptic('tap');
   } catch (error) {
     if (error.message !== 'unpaired') {
-      note.textContent = error.message || 'Could not change website player.';
+      note.textContent = error.message || t('Could not change website player.');
       note.hidden = false;
       haptic('error');
     }
@@ -1000,7 +1016,7 @@ $('#keep-awake').onchange = e => send('setting', { k: 'keepMacAwake', v: e.targe
 $('#lid-override').onchange = e => send('setting', { k: 'lidOverride', v: e.target.checked });
 function showSleep(minutes) {
   document.querySelectorAll('#sleep-chips button').forEach(b => b.classList.toggle('on', Number(b.dataset.m) === (minutes ? -1 : 0)));
-  $('#sleep-left').textContent = minutes ? `Playback stops and the screen turns off in ${minutes} min.` : '';
+  $('#sleep-left').textContent = minutes ? t('Playback stops and the screen turns off in {0} min.', minutes) : '';
   $('#sleep-left').hidden = !minutes;
   if (minutes) document.querySelectorAll('#sleep-chips button').forEach(b => b.classList.toggle('on', b.dataset.m !== '0' && Number(b.dataset.m) >= minutes && Number(b.dataset.m) - minutes < 15));
 }
@@ -1008,9 +1024,9 @@ $('#screen-on').onclick = () => wakeScreen(true);
 $('#screen-off').onclick = () => { closeSheets(); send('screenoff', {}, 'tap'); };
 
 let sleepArmed = false;
-function resetSleep() { sleepArmed = false; $('#sleep').classList.remove('armed'); $('#sleep').textContent = 'Sleep Mac'; }
+function resetSleep() { sleepArmed = false; $('#sleep').classList.remove('armed'); $('#sleep').textContent = t('Sleep Mac'); }
 $('#sleep').onclick = () => {
-  if (!sleepArmed) { sleepArmed = true; haptic('tick'); $('#sleep').classList.add('armed'); $('#sleep').textContent = 'Tap again to sleep the Mac'; return; }
+  if (!sleepArmed) { sleepArmed = true; haptic('tick'); $('#sleep').classList.add('armed'); $('#sleep').textContent = t('Tap again to sleep the Mac'); return; }
   closeSheets(); send('sleep', {}, 'tap');
   // Stop asking for state until the next touch: with Wake for network access on, each request
   // through a Bonjour Sleep Proxy would wake the Mac straight back up.
@@ -1112,8 +1128,8 @@ function updateTouchpadPermission(state) {
   $('#touchpad-hint').hidden = !systemPointerAllowed;
   $('#touchpad-permission').hidden = systemPointerAllowed || state.guest === true;
   if (!systemPointerAllowed && state.guest !== true) {
-    const pane = state.pointerPermissionPane || 'Accessibility';
-    $('#touchpad-permission-note').textContent = `Works in Mac TV. To use it in other apps too, allow Mac TV in Privacy & Security → ${pane}.`;
+    const pane = state.pointerPermissionPane || t('Accessibility');
+    $('#touchpad-permission-note').textContent = t('Works in Mac TV. To use it in other apps too, allow Mac TV in Privacy & Security → {0}.', pane);
   }
 }
 $('#touchpad-settings').onclick = async () => {

@@ -267,7 +267,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Usage analytics sends nothing unless the user has said yes (Analytics.swift).
         Analytics.start(context: tv.analyticsContext)
         tv.updater.onAvailable = { [weak self] version in
-            self?.tv.showToast("Mac TV \(version) is available in Settings › About")
+            self?.tv.showToast(String(localized: "Mac TV \(version) is available in Settings › About"))
         }
         tv.updater.isIdle = { [weak self] in self?.tv.idleForUpdate ?? false }
         tv.updater.start()
@@ -475,39 +475,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
 
         let app = NSMenu()
-        app.addItem(withTitle: "Home", action: #selector(goHome(_:)), keyEquivalent: "H")
+        app.addItem(withTitle: String(localized: "Home"), action: #selector(goHome(_:)), keyEquivalent: "H")
         app.addItem(.separator())
-        app.addItem(withTitle: "Hide Mac TV", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        app.addItem(withTitle: "Quit Mac TV", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: String(localized: "Hide Mac TV"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: String(localized: "Quit Mac TV"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         main.addItem(submenu: app, title: "Mac TV")
 
         // Standard editing so ⌘V works in sign-in fields.
-        let edit = NSMenu(title: "Edit")
-        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        let edit = NSMenu(title: String(localized: "Edit"))
+        edit.addItem(withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: String(localized: "Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
         edit.addItem(.separator())
-        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        main.addItem(submenu: edit, title: "Edit")
+        edit.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        main.addItem(submenu: edit, title: String(localized: "Edit"))
 
-        let view = NSMenu(title: "View")
-        let fullScreen = view.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        let view = NSMenu(title: String(localized: "View"))
+        let fullScreen = view.addItem(withTitle: String(localized: "Enter Full Screen"), action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
         fullScreen.keyEquivalentModifierMask = [.control, .command]
-        view.addItem(withTitle: "Reload Page", action: #selector(reloadPage(_:)), keyEquivalent: "r")
-        main.addItem(submenu: view, title: "View")
+        view.addItem(withTitle: String(localized: "Reload Page"), action: #selector(reloadPage(_:)), keyEquivalent: "r")
+        main.addItem(submenu: view, title: String(localized: "View"))
 
-        let window = NSMenu(title: "Window")
-        window.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        window.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
-        main.addItem(submenu: window, title: "Window")
+        let window = NSMenu(title: String(localized: "Window"))
+        window.addItem(withTitle: String(localized: "Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        window.addItem(withTitle: String(localized: "Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        main.addItem(submenu: window, title: String(localized: "Window"))
         NSApp.windowsMenu = window
 
-        let help = NSMenu(title: "Help")
-        help.addItem(withTitle: "Copy Diagnostics Report", action: #selector(copyReport(_:)), keyEquivalent: "")
-        help.addItem(withTitle: "Report a Bug…", action: #selector(reportBug(_:)), keyEquivalent: "")
-        main.addItem(submenu: help, title: "Help")
+        let help = NSMenu(title: String(localized: "Help"))
+        help.addItem(withTitle: String(localized: "Copy Diagnostics Report"), action: #selector(copyReport(_:)), keyEquivalent: "")
+        help.addItem(withTitle: String(localized: "Report a Bug…"), action: #selector(reportBug(_:)), keyEquivalent: "")
+        main.addItem(submenu: help, title: String(localized: "Help"))
         NSApp.helpMenu = help
 
         return main

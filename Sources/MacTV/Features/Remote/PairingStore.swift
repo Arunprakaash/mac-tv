@@ -46,7 +46,7 @@ final class PairingStore {
         let token = bytes.map { String(format: "%02x", $0) }.joined()
         let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
         let date = now()
-        let device = Device(id: UUID().uuidString, name: trimmed.isEmpty ? (guest ? "Guest" : "Phone") : trimmed,
+        let device = Device(id: UUID().uuidString, name: trimmed.isEmpty ? (guest ? String(localized: "Guest") : String(localized: "Phone")) : trimmed,
                             digest: digest(token), createdAt: date, expiresAt: guest ? date.addingTimeInterval(24 * 60 * 60) : nil)
         try save(devices.filter { $0.expiresAt.map { $0 > date } ?? true } + [device])
         return token

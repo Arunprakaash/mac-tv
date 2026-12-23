@@ -92,11 +92,11 @@ enum Catalog {
                 accent: "#16C6B0", deep: "#06312D", regions: ["GB"]),
         Service(id: "channel4", name: "Channel 4", kind: .web(URL(string: "https://www.channel4.com/")!),
                 accent: "#ED1664", deep: "#320B1A", regions: ["GB"]),
-        Service(id: "movies", name: "Movies", kind: .movies, accent: "#5E5CE6", deep: "#14133A"),
+        Service(id: "movies", name: String(localized: "Movies"), kind: .movies, accent: "#5E5CE6", deep: "#14133A"),
         Service(id: "iina", name: "IINA", kind: .app(bundleID: "com.colliderli.iina"),
                 icon: "iina.png"),
-        Service(id: "add-app", name: "Add App", kind: .addApp, accent: "#636366", deep: "#1C1C1E"),
-        Service(id: "settings", name: "Settings", kind: .settings, accent: "#8E8E93", deep: "#2C2C2E"),
+        Service(id: "add-app", name: String(localized: "Add App"), kind: .addApp, accent: "#636366", deep: "#1C1C1E"),
+        Service(id: "settings", name: String(localized: "Settings"), kind: .settings, accent: "#8E8E93", deep: "#2C2C2E"),
     ]
 
     /// Extra streaming sites under Add App › Suggested (not on the home screen by default).

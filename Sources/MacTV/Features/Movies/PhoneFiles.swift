@@ -100,10 +100,10 @@ extension TVController {
         // The whole home folder, with the usual video folders as shortcuts. Only the owner's paired phones
         // get here (RemoteServer turns guests away), and only folders, videos and subtitles are listed.
         var roots: [PhoneFiles.Root] = [
-            .init(name: "Home", url: home),
-            .init(name: "Movies", url: home.appendingPathComponent("Movies", isDirectory: true)),
-            .init(name: "Downloads", url: home.appendingPathComponent("Downloads", isDirectory: true)),
-            .init(name: "Desktop", url: home.appendingPathComponent("Desktop", isDirectory: true))
+            .init(name: String(localized: "files.home", defaultValue: "Home", comment: "The home folder, in the phone's list of places."), url: home),
+            .init(name: String(localized: "Movies"), url: home.appendingPathComponent("Movies", isDirectory: true)),
+            .init(name: String(localized: "Downloads"), url: home.appendingPathComponent("Downloads", isDirectory: true)),
+            .init(name: String(localized: "Desktop"), url: home.appendingPathComponent("Desktop", isDirectory: true))
         ]
         let volumes = (try? fm.contentsOfDirectory(at: URL(fileURLWithPath: "/Volumes"),
             includingPropertiesForKeys: [.volumeIsInternalKey], options: .skipsHiddenFiles)) ?? []
@@ -126,15 +126,15 @@ extension TVController {
             let folder: String
             if isSubtitles {
                 guard let id = request.query["movie"], let movie = files.movie(for: id) else {
-                    return .json(["error": "Choose a valid movie."], status: "400 Bad Request")
+                    return .json(["error": String(localized: "Choose a valid movie.")], status: "400 Bad Request")
                 }
                 folder = PhoneFiles.id(for: movie.url.deletingLastPathComponent())
             } else {
-                guard let id = request.query["folder"] else { return .json(["error": "Choose a folder."], status: "400 Bad Request") }
+                guard let id = request.query["folder"] else { return .json(["error": String(localized: "Choose a folder.")], status: "400 Bad Request") }
                 folder = id
             }
             do {
-                guard var entries = try files.entries(in: folder) else { return .json(["error": "Folder unavailable."], status: "400 Bad Request") }
+                guard var entries = try files.entries(in: folder) else { return .json(["error": String(localized: "Folder unavailable.")], status: "400 Bad Request") }
                 if isSubtitles { entries = entries.filter { $0.kind == "subtitle" } }
                 let offset = max(0, Int(request.query["offset"] ?? "0") ?? 0)
                 let limit = min(200, max(1, Int(request.query["limit"] ?? "100") ?? 100))
@@ -142,19 +142,19 @@ extension TVController {
                 var result: [String: Any] = ["entries": entries[start..<end].map(\.json), "offset": start]
                 if end < entries.count { result["nextOffset"] = end }
                 return .json(result)
-            } catch { return .json(["error": "Could not read this folder."], status: "403 Forbidden") }
+            } catch { return .json(["error": String(localized: "Could not read this folder.")], status: "403 Forbidden") }
         case ("POST", "/files/play"):
             guard let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
                   let id = body["id"] as? String, let player = body["player"] as? String,
                   let movie = files.movie(for: id), player == "native" || player == "iina" else {
-                return .json(["error": "Choose a valid video and player."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Choose a valid video and player.")], status: "400 Bad Request")
             }
             if player == "iina" {
-                guard playInIINA(movie, subtitle: nil) else { return .json(["error": "IINA is not available."], status: "409 Conflict") }
+                guard playInIINA(movie, subtitle: nil) else { return .json(["error": String(localized: "IINA is not available.")], status: "409 Conflict") }
             } else { playMovie(movie, from: 0) }
             return .json(["ok": true])
         default:
-            return .json(["error": "Not found"], status: "404 Not Found")
+            return .json(["error": String(localized: "Not found")], status: "404 Not Found")
         }
     }
 }

@@ -53,7 +53,7 @@ final class TVMode {
             self.manualRestoreFullscreen = false
             self.manualDedicatedEntry = false
             self.relocationPending = false
-            self.tv?.showToast("Fullscreen transition did not finish. Try choosing the display again.")
+            self.tv?.showToast(String(localized: "Fullscreen transition did not finish. Try choosing the display again."))
             self.tv?.objectWillChange.send()
         }
     }
@@ -173,7 +173,7 @@ final class TVMode {
     private func performManualMove() {
         guard let targetID = manualTargetID, !transitioning, !movingWindow else { return }
         guard let target = NSScreen.screens.first(where: { id($0) == targetID }) else {
-            finishManualMoveFailure("The selected display disconnected.")
+            finishManualMoveFailure(String(localized: "The selected display disconnected."))
             return
         }
         if window.styleMask.contains(.fullScreen) {
@@ -197,7 +197,7 @@ final class TVMode {
                 return
             }
             guard let target = NSScreen.screens.first(where: { self.id($0) == targetID }) else {
-                self.finishManualMoveFailure("The selected display disconnected.")
+                self.finishManualMoveFailure(String(localized: "The selected display disconnected."))
                 return
             }
             if self.window.screen?.displayID == target.displayID {
@@ -218,7 +218,7 @@ final class TVMode {
                 self.moveWindow(to: target)
                 self.confirmManualMove(targetID: targetID, attempt: attempt + 1)
             } else {
-                self.finishManualMoveFailure("Could not move Mac TV to the selected display.")
+                self.finishManualMoveFailure(String(localized: "Could not move Mac TV to the selected display."))
             }
         }
     }
@@ -296,10 +296,10 @@ final class TVMode {
             if value { try SMAppService.mainApp.register() }
             else { try SMAppService.mainApp.unregister() }
             if SMAppService.mainApp.status == .requiresApproval {
-                tv?.showToast("Allow Mac TV in System Settings › General › Login Items")
+                tv?.showToast(String(localized: "Allow Mac TV in System Settings › General › Login Items"))
             }
         } catch {
-            tv?.showToast("Could not change login item: \(error.localizedDescription)")
+            tv?.showToast(String(localized: "Could not change login item: \(error.localizedDescription)"))
         }
         tv?.objectWillChange.send()
     }
@@ -382,7 +382,7 @@ final class TVMode {
                     self.performManualMove()
                 } else {
                     self.fullscreenMoveRetries = 0
-                    self.tv?.showToast("Could not move fullscreen Mac TV to the selected display.")
+                    self.tv?.showToast(String(localized: "Could not move fullscreen Mac TV to the selected display."))
                 }
                 return
             }

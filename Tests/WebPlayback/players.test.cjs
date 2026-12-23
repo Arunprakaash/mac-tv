@@ -1,7 +1,7 @@
 // The phone remote lists the website players the Mac sends, or Built-in and Brave when an older Mac sends none.
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { script } = require('./page.cjs');
+const { script, text } = require('./page.cjs');
 const start = script.indexOf('// The browsers on this Mac, as the Mac lists them');
 const end = script.indexOf('// Apps sheet: launch tiles');
 assert.ok(start >= 0 && end > start);
@@ -10,7 +10,7 @@ function render(...args) {
   const value = { textContent: '' };
   const list = { rows: [], replaceChildren(...rows) { this.rows = rows; } };
   const picked = [];
-  const context = {
+  const context = { ...text,
     Array,
     $: selector => (selector === '#website-player-value' ? value : list),
     choiceRow: (title, detail, selected, disabled, onPick) => ({ title, detail, selected, disabled, onPick }),

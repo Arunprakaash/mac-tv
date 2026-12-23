@@ -269,11 +269,11 @@ struct AppOrganizerSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            actionButton(.pin, title: pinned ? "Unpin" : "Pin", symbol: pinned ? "star.slash" : "star",
+            actionButton(.pin, title: pinned ? String(localized: "Unpin") : String(localized: "Pin"), symbol: pinned ? "star.slash" : "star",
                          service: service, enabled: true)
-            actionButton(.earlier, title: "Earlier", symbol: "arrow.up", service: service,
+            actionButton(.earlier, title: String(localized: "Earlier"), symbol: "arrow.up", service: service,
                          enabled: tv.canMoveApp(service.id, by: -1))
-            actionButton(.later, title: "Later", symbol: "arrow.down", service: service,
+            actionButton(.later, title: String(localized: "Later"), symbol: "arrow.down", service: service,
                          enabled: tv.canMoveApp(service.id, by: 1))
             removeButton(service)
         }

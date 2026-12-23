@@ -192,9 +192,9 @@ struct SetupScreen: View {
                 .resizable()
                 .frame(width: 200, height: 200)
                 .shadow(color: .black.opacity(0.5), radius: 30, y: 16)
-            title("Welcome to Mac TV")
-            subtitle("Your streaming apps on the big screen, with your phone as the remote. Setting up takes about a minute.")
-            ShelfButton(title: "Get Started", focused: true, glass: false) { tv.activateSetup(0) }
+            title(String(localized: "Welcome to Mac TV"))
+            subtitle(String(localized: "Your streaming apps on the big screen, with your phone as the remote. Setting up takes about a minute."))
+            ShelfButton(title: String(localized: "Get Started"), focused: true, glass: false) { tv.activateSetup(0) }
                 .padding(.top, 20)
         }
     }
@@ -203,8 +203,8 @@ struct SetupScreen: View {
         let choices = tv.setupChoices
         let rows = stride(from: 0, to: choices.count, by: SetupFlow.columns).map { Array($0..<min($0 + SetupFlow.columns, choices.count)) }
         return VStack(spacing: 28) {
-            title("Choose your apps")
-            subtitle("Pick what goes on your home screen. You can add any website, Mac app or Steam game later with Add App.")
+            title(String(localized: "Choose your apps"))
+            subtitle(String(localized: "Pick what goes on your home screen. You can add any website, Mac app or Steam game later with Add App."))
             VStack(spacing: 34) {
                 ForEach(rows, id: \.self) { row in
                     HStack(spacing: 40) {
@@ -215,15 +215,15 @@ struct SetupScreen: View {
                 }
             }
             .padding(.top, 20)
-            ShelfButton(title: "Continue", focused: flow.index == choices.count, glass: false) { tv.advanceSetup() }
+            ShelfButton(title: String(localized: "Continue"), focused: flow.index == choices.count, glass: false) { tv.advanceSetup() }
                 .padding(.top, 16)
         }
     }
 
     private func remote(_ flow: SetupFlow) -> some View {
         VStack(spacing: 28) {
-            title("Use your phone as the remote")
-            subtitle("Scan a code with your phone's camera. It opens a remote in the browser, with nothing to install. Add it to your home screen to keep it handy.")
+            title(String(localized: "Use your phone as the remote"))
+            subtitle(String(localized: "Scan a code with your phone's camera. It opens a remote in the browser, with nothing to install. Add it to your home screen to keep it handy."))
             HStack(alignment: .top, spacing: 36) {
                 if tv.remoteLinks.isEmpty {
                     RoundedRectangle(cornerRadius: 28, style: .continuous).fill(.white.opacity(0.1))
@@ -260,7 +260,7 @@ struct SetupScreen: View {
             .animation(Motion.appear, value: flow.phoneConnected)
             Text("Away from home, or on Wi-Fi that keeps devices apart? Use the Tailscale code.")
                 .font(.tv(.caption2)).opacity(0.55)
-            ShelfButton(title: flow.phoneConnected ? "Continue" : "Skip for Now", focused: true, glass: false) { tv.advanceSetup() }
+            ShelfButton(title: flow.phoneConnected ? String(localized: "Continue") : String(localized: "Skip for Now"), focused: true, glass: false) { tv.advanceSetup() }
                 .padding(.top, 8)
         }
     }
@@ -270,11 +270,11 @@ struct SetupScreen: View {
         VStack(spacing: 28) {
             Image(systemName: "chart.bar.xaxis")
                 .font(.system(size: 92, weight: .regular))
-            title("Help improve Mac TV?")
-            subtitle("Share which features you use, anonymously. Never what you watch.")
+            title(String(localized: "Help improve Mac TV?"))
+            subtitle(String(localized: "Share which features you use, anonymously. Never what you watch."))
             HStack(spacing: 24) {
-                ShelfButton(title: "Share", focused: flow.index == 0, glass: false) { tv.activateSetup(0) }
-                ShelfButton(title: "Don't Share", focused: flow.index == 1, glass: false) { tv.activateSetup(1) }
+                ShelfButton(title: String(localized: "Share"), focused: flow.index == 0, glass: false) { tv.activateSetup(0) }
+                ShelfButton(title: String(localized: "Don't Share"), focused: flow.index == 1, glass: false) { tv.activateSetup(1) }
             }
             .padding(.top, 20)
         }
@@ -285,16 +285,16 @@ struct SetupScreen: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 110))
                 .foregroundStyle(Color(hex: "#3DDC84"))
-            title("You're all set")
+            title(String(localized: "You're all set"))
             VStack(alignment: .leading, spacing: 22) {
-                tip("person.crop.circle", "Sign in to each app once", "Mac TV remembers it, like Safari. Type with your keyboard or the phone remote's keys.")
-                tip("house", "Come home any time", "Home on the phone remote, the Menu button on a controller, or ⌘⇧H.")
-                tip("arrow.up.left.and.arrow.down.right", "Fill the TV", "The green button or ⌃⌘F switches to full screen.")
-                tip("gearshape", "Change things later", "Settings has the remote's QR code, the sleep timer and power options.")
+                tip("person.crop.circle", String(localized: "Sign in to each app once"), String(localized: "Mac TV remembers it, like Safari. Type with your keyboard or the phone remote's keys."))
+                tip("house", String(localized: "Come home any time"), String(localized: "Home on the phone remote, the Menu button on a controller, or ⌘⇧H."))
+                tip("arrow.up.left.and.arrow.down.right", String(localized: "Fill the TV"), String(localized: "The green button or ⌃⌘F switches to full screen."))
+                tip("gearshape", String(localized: "Change things later"), String(localized: "Settings has the remote's QR code, the sleep timer and power options."))
             }
             .frame(width: 900, alignment: .leading)
             .padding(.top, 8)
-            ShelfButton(title: "Start Watching", focused: true, glass: false) { tv.advanceSetup() }
+            ShelfButton(title: String(localized: "Start Watching"), focused: true, glass: false) { tv.advanceSetup() }
                 .padding(.top, 20)
         }
     }

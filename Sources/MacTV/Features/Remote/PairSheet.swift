@@ -35,14 +35,14 @@ struct PairSheet: View {
                 Text("Scan with your phone's camera. Code \(tv.pairingGuest ? tv.remoteGuestToken : tv.remoteToken)")
                     .font(.tv(.caption2)).monospacedDigit().foregroundStyle(.white.opacity(0.7))
                 VStack(spacing: 10) {
-                    pairRow("Phone access", value: tv.pairingGuest ? "Guest, 24 hours" : "Full",
+                    pairRow(String(localized: "Phone access"), value: tv.pairingGuest ? String(localized: "Guest, 24 hours") : String(localized: "Full"),
                             focused: tv.pairingFocusedRow == .access) { tv.pairingGuest.toggle() }
                     if tv.pairingRows.contains(.display) {
                         let displays = tv.availableTVDisplays
-                        pairRow("Display", value: (displays.first(where: \.current) ?? displays.first)?.name,
+                        pairRow(String(localized: "Display"), value: (displays.first(where: \.current) ?? displays.first)?.name,
                                 focused: tv.pairingFocusedRow == .display) { tv.stepPairingDisplay() }
                     }
-                    pairRow("Show this at launch", value: tv.preferences.showPairingAtLaunch ? "On" : "Off",
+                    pairRow(String(localized: "Show this at launch"), value: tv.preferences.showPairingAtLaunch ? String(localized: "On") : String(localized: "Off"),
                             focused: tv.pairingFocusedRow == .showAtLaunch) {
                         tv.preferences.showPairingAtLaunch.toggle()
                     }

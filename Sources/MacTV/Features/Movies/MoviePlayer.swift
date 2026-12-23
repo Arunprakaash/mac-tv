@@ -49,7 +49,7 @@ struct MediaOption: Hashable {
             if let languageName, !name.localizedCaseInsensitiveContains(languageName) { return "\(languageName) – \(name)" }
             return name
         }
-        return languageName ?? (language == "und" ? "Unknown" : language)
+        return languageName ?? (language == "und" ? String(localized: "Unknown") : language)
     }
 
     var subtitle: String? { detail }
@@ -369,7 +369,7 @@ final class MoviePlayer: ObservableObject {
     var menuColumns: [[String]] {
         var columns: [[String]] = []
         if audioOptions.count > 1 { columns.append(audioOptions.map(\.title)) }
-        columns.append(["Off"] + subtitleOptions.map(\.title))
+        columns.append([String(localized: "Off")] + subtitleOptions.map(\.title))
         return columns
     }
 
@@ -453,7 +453,7 @@ final class MoviePlayer: ObservableObject {
                 let cues = SubtitleCue.parse(file: file)
                 guard !cues.isEmpty else { return nil }
                 let known = MediaOption.languageCode(language).flatMap { Locale.current.localizedString(forLanguageCode: $0) } != nil
-                return (MediaOption(language: known ? language : "und", name: known ? nil : "Subtitles file", detail: nil), cues)
+                return (MediaOption(language: known ? language : "und", name: known ? nil : String(localized: "Subtitles file"), detail: nil), cues)
             }
     }
 }

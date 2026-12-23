@@ -40,8 +40,8 @@ final class NetworkShares: ObservableObject {
 
         var text: String {
             switch self {
-            case .connecting: "Connecting…"
-            case .connected: "Connected"
+            case .connecting: String(localized: "Connecting…")
+            case .connected: String(localized: "Connected")
             case .offline(let reason): reason
             }
         }
@@ -162,7 +162,7 @@ final class NetworkShares: ObservableObject {
     }
 
     func connect(_ share: Share, addToMovies: Bool) {
-        guard let url = share.mountURL else { status[share.id] = .offline("Check the address"); return }
+        guard let url = share.mountURL else { status[share.id] = .offline(String(localized: "Check the address")); return }
         // Already connected, by Mac TV earlier or in Finder: nothing to do but note where.
         if let mounted = Self.mountedPath(host: share.host, share: share.share) {
             connected(share.id, at: mounted, addToMovies: addToMovies)
@@ -230,10 +230,10 @@ final class NetworkShares: ObservableObject {
 
     nonisolated static func message(for error: Int32) -> String {
         switch error {
-        case 80, -6003, -5045, 13, 1: "Wrong user name or password"
-        case 2: "Shared folder not found"
-        case 60, 64, 65, 51, -6600, -5998: "Server not reachable"
-        default: "Couldn't connect (\(error))"
+        case 80, -6003, -5045, 13, 1: String(localized: "Wrong user name or password")
+        case 2: String(localized: "Shared folder not found")
+        case 60, 64, 65, 51, -6600, -5998: String(localized: "Server not reachable")
+        default: String(localized: "Couldn't connect (\(error))")
         }
     }
 }
@@ -287,21 +287,21 @@ extension TVController {
         case ("POST", "/shares/add"):
             guard let address = body["address"] as? String,
                   shares.add(address: address, user: body["user"] as? String ?? "", password: body["password"] as? String ?? "") != nil else {
-                return .json(["error": "Enter a shared folder like nas.local/Movies."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Enter a shared folder like nas.local/Movies.")], status: "400 Bad Request")
             }
             return .json(["ok": true])
         case ("POST", "/shares/remove"):
-            guard let id = body["id"] as? String else { return .json(["error": "Choose a share."], status: "400 Bad Request") }
+            guard let id = body["id"] as? String else { return .json(["error": String(localized: "Choose a share.")], status: "400 Bad Request") }
             shares.remove(id)
             return .json(["ok": true])
         case ("POST", "/shares/connect"):
             guard let id = body["id"] as? String, let share = shares.shares.first(where: { $0.id == id }) else {
-                return .json(["error": "Choose a share."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Choose a share.")], status: "400 Bad Request")
             }
             shares.connect(share, addToMovies: false)
             return .json(["ok": true])
         default:
-            return .json(["error": "Not found"], status: "404 Not Found")
+            return .json(["error": String(localized: "Not found")], status: "404 Not Found")
         }
     }
 }

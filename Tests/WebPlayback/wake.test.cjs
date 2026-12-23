@@ -2,7 +2,7 @@
 // Exercise the phone remote's wake status, Lock Screen notice, network-wake details and Lock Screen settings row.
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { script } = require('./page.cjs');
+const { script, text } = require('./page.cjs');
 
 const onlineStart = script.indexOf('// Keep a reachable sleeping display distinct');
 const onlineEnd = script.indexOf('// A timed-out POST', onlineStart);
@@ -27,7 +27,7 @@ const calls = [];
 let nextApi = async () => ({ ok: true });
 let refreshes = 0, closed = 0, haptics = [];
 
-const context = vm.createContext({
+const context = vm.createContext({ ...text,
   $: s => elements[s],
   localStorage: {
     getItem: k => storage.get(k) ?? null,

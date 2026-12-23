@@ -48,12 +48,12 @@ extension TVController {
         var rows: [MovieRow] = []
         let started = library.continueWatching.prefix(Self.movieColumns)
         if !started.isEmpty {
-            rows.append(MovieRow(title: "Continue Watching", items: started.map { .movie($0.path) }, progress: true))
+            rows.append(MovieRow(title: String(localized: "Continue Watching"), items: started.map { .movie($0.path) }, progress: true))
         }
         let all = library.movies.map { MovieItem.movie($0.path) } + [.folders]
         for start in stride(from: 0, to: all.count, by: Self.movieColumns) {
             let chunk = Array(all[start..<min(start + Self.movieColumns, all.count)])
-            rows.append(MovieRow(title: start == 0 && !library.movies.isEmpty ? "Library" : nil, items: chunk))
+            rows.append(MovieRow(title: start == 0 && !library.movies.isEmpty ? String(localized: "Library") : nil, items: chunk))
         }
         return rows
     }
@@ -231,13 +231,13 @@ extension TVController {
         guard var form = movies?.shareForm else { return }
         let shares = networkShares
         guard let share = shares.add(address: form.address, user: form.user, password: form.password) else {
-            form.message = form.address.isEmpty ? "Type the shared folder's address first." : "Use an address like nas.local/Movies."
+            form.message = form.address.isEmpty ? String(localized: "Type the shared folder's address first.") : String(localized: "Use an address like nas.local/Movies.")
             form.failed = true
             movies?.shareForm = form
             return
         }
         form.connecting = true
-        form.message = "Connecting to \(share.host)…"
+        form.message = String(localized: "Connecting to \(share.host)…")
         movies?.shareForm = form
         Task { @MainActor [weak self] in
             // macOS gives up on an unreachable server after about a minute.
@@ -248,7 +248,7 @@ extension TVController {
                 case .connected:
                     self.movies?.shareForm = nil
                     self.closeOnScreenKeyboard()
-                    self.showToast("Connected to \(share.name). Its movies are on the way.")
+                    self.showToast(String(localized: "Connected to \(share.name). Its movies are on the way."))
                     return
                 case .offline(let reason):
                     self.movies?.shareForm?.connecting = false
@@ -265,7 +265,7 @@ extension TVController {
     private func submitJellyfinForm() {
         guard var form = movies?.shareForm else { return }
         form.connecting = true
-        form.message = "Signing in…"
+        form.message = String(localized: "Signing in…")
         movies?.shareForm = form
         let jellyfin = jellyfin
         Task { @MainActor [weak self] in
@@ -278,8 +278,8 @@ extension TVController {
             } else {
                 self.movies?.shareForm = nil
                 self.closeOnScreenKeyboard()
-                let name = jellyfin.servers.last?.name ?? "the server"
-                self.showToast("Signed in to \(name). Its movies are on the way.")
+                let name = jellyfin.servers.last?.name ?? String(localized: "the server")
+                self.showToast(String(localized: "Signed in to \(name). Its movies are on the way."))
             }
         }
     }
@@ -290,8 +290,8 @@ extension TVController {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "Add"
-        panel.message = "Choose folders with movies for Mac TV"
+        panel.prompt = String(localized: "Add")
+        panel.message = String(localized: "Choose folders with movies for Mac TV")
         guard let window else { return }
         panel.beginSheetModal(for: window) { response in
             guard response == .OK else { return }
@@ -399,7 +399,7 @@ struct MoviesScreen: View {
             case .folders:
                 Text(library.movies.isEmpty ? "No movies yet" : "Folders")
                     .font(.tv(.title2, emphasized: true))
-                Text(library.scanning ? "Looking for movies…" : foldersLine)
+                Text(library.scanning ? String(localized: "Looking for movies…") : foldersLine)
                     .font(.tv(.body)).foregroundStyle(.white.opacity(0.7))
                     .frame(maxWidth: 1100, alignment: .leading)
             case .movie:
@@ -418,10 +418,10 @@ struct MoviesScreen: View {
 
     private var foldersLine: String {
         let names = library.folders.map { FileManager.default.displayName(atPath: $0.path) }
-        let place = names.isEmpty ? "no folders" : ListFormatter.localizedString(byJoining: names)
+        let place = names.isEmpty ? String(localized: "no folders") : ListFormatter.localizedString(byJoining: names)
         return library.movies.isEmpty
-            ? "Mac TV shows the video files in \(place). Put movies there, or choose more folders."
-            : "Looking in \(place). Choose more folders, or drives."
+            ? String(localized: "Mac TV shows the video files in \(place). Put movies there, or choose more folders.")
+            : String(localized: "Looking in \(place). Choose more folders, or drives.")
     }
 
     private func details(of movie: Movie) -> String {
@@ -429,7 +429,7 @@ struct MoviesScreen: View {
         if let year = movie.year { parts.append(String(year)) }
         if let duration = movie.duration { parts.append(Self.length(duration)) }
         if movie.inProgress, let position = movie.position, let duration = movie.duration {
-            parts.append("\(Self.length(duration - position)) left")
+            parts.append(String(localized: "\(Self.length(duration - position)) left"))
         }
         parts.append(movie.server ?? movie.url.pathExtension.uppercased())
         return parts.joined(separator: "  ·  ")
@@ -437,7 +437,7 @@ struct MoviesScreen: View {
 
     static func length(_ seconds: Double) -> String {
         let minutes = Int(seconds / 60)
-        return minutes >= 60 ? "\(minutes / 60) hr \(minutes % 60) min" : "\(max(minutes, 1)) min"
+        return minutes >= 60 ? String(localized: "\(minutes / 60) hr \(minutes % 60) min") : String(localized: "\(max(minutes, 1)) min")
     }
 }
 
@@ -591,13 +591,13 @@ struct FoldersSheet: View {
                 }
             }
             let extras = folders.count + jellyfin.servers.count
-            row(extras, systemImage: "plus", title: "Add Network Share…") {
+            row(extras, systemImage: "plus", title: String(localized: "Add Network Share…")) {
                 Image(systemName: "chevron.right").font(.system(size: 22, weight: .semibold)).opacity(0.6)
             }
-            row(extras + 1, systemImage: "plus", title: "Add Jellyfin Server…") {
+            row(extras + 1, systemImage: "plus", title: String(localized: "Add Jellyfin Server…")) {
                 Image(systemName: "chevron.right").font(.system(size: 22, weight: .semibold)).opacity(0.6)
             }
-            row(extras + 2, systemImage: "folder.badge.plus", title: "Choose Another Folder…") {
+            row(extras + 2, systemImage: "folder.badge.plus", title: String(localized: "Choose Another Folder…")) {
                 Image(systemName: "chevron.right").font(.system(size: 22, weight: .semibold)).opacity(0.6)
             }
             InputHintsBar(tv: tv, set: folderHints)
@@ -661,10 +661,10 @@ struct ResumeSheet: View {
         VStack(spacing: 18) {
             Text(movie.displayTitle).font(.tv(.callout, emphasized: true)).lineLimit(2).multilineTextAlignment(.center)
                 .padding(.bottom, 10)
-            button("Resume from \(MoviePlayerView.clock(position))", systemImage: "play.fill", focused: row == 0) {
+            button(String(localized: "Resume from \(MoviePlayerView.clock(position))"), systemImage: "play.fill", focused: row == 0) {
                 choose(max(0, position - 5))
             }
-            button("Start from the Beginning", systemImage: "arrow.counterclockwise", focused: row == 1) { choose(0) }
+            button(String(localized: "Start from the Beginning"), systemImage: "arrow.counterclockwise", focused: row == 1) { choose(0) }
             InputHintsBar(tv: tv, set: .chooser)
                 .padding(.top, 8)
         }
@@ -834,7 +834,7 @@ struct MoviePlayerView: View {
 
     private func menuView(_ menu: MoviePlayer.Menu) -> some View {
         let columns = player.menuColumns
-        let titles = columns.count == 2 ? ["Audio", "Subtitles"] : ["Subtitles"]
+        let titles = columns.count == 2 ? [String(localized: "Audio"), String(localized: "Subtitles")] : [String(localized: "Subtitles")]
         return HStack(alignment: .top, spacing: 40) {
             ForEach(Array(columns.enumerated()), id: \.offset) { column, options in
                 VStack(alignment: .leading, spacing: 8) {
@@ -971,11 +971,11 @@ struct ShareFormSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             Text(form.jellyfin ? "Add Jellyfin Server" : "Add Network Share").font(.tv(.title3, emphasized: true))
-            AdderField(label: form.jellyfin ? "Server" : "Shared folder", text: form.address,
+            AdderField(label: form.jellyfin ? String(localized: "Server") : String(localized: "Shared folder"), text: form.address,
                        placeholder: form.jellyfin ? "e.g. 192.168.1.5:8096" : "e.g. nas.local/Movies", focused: form.row == 0) { set(0) }
-            AdderField(label: "User name", text: form.user, placeholder: form.jellyfin ? "Your Jellyfin user" : "Leave empty for guest",
+            AdderField(label: String(localized: "User name"), text: form.user, placeholder: form.jellyfin ? String(localized: "Your Jellyfin user") : String(localized: "Leave empty for guest"),
                        focused: form.row == 1) { set(1) }
-            AdderField(label: "Password", text: String(repeating: "•", count: form.password.count), placeholder: "Password",
+            AdderField(label: String(localized: "Password"), text: String(repeating: "•", count: form.password.count), placeholder: String(localized: "Password"),
                        focused: form.row == 2) { set(2) }
             ShelfButton(title: buttonTitle, systemImage: form.jellyfin ? "tv.and.mediabox" : "server.rack",
                         focused: form.row == 3, glass: false) {
@@ -983,8 +983,8 @@ struct ShareFormSheet: View {
                 tv.handle(.select)
             }
             Text(form.message ?? (form.jellyfin
-                ? "Use the user the server's owner made for you. Only a sign-in key is kept, in this Mac's Keychain."
-                : "Type with the keyboard or the remote's typing box. The password stays in this Mac's Keychain."))
+                ? String(localized: "Use the user the server's owner made for you. Only a sign-in key is kept, in this Mac's Keychain.")
+                : String(localized: "Type with the keyboard or the remote's typing box. The password stays in this Mac's Keychain.")))
                 .font(.tv(.caption2, emphasized: form.message != nil))
                 .foregroundStyle(form.failed ? Color(hex: "#FF8A80") : .white.opacity(form.message == nil ? 0.55 : 0.9))
                 .lineLimit(2)
@@ -1004,10 +1004,10 @@ struct ShareFormSheet: View {
 
     private var buttonTitle: String {
         switch (form.jellyfin, form.connecting) {
-        case (true, true): "Signing In…"
-        case (true, false): "Sign In"
-        case (false, true): "Connecting…"
-        case (false, false): "Connect"
+        case (true, true): String(localized: "Signing In…")
+        case (true, false): String(localized: "Sign In")
+        case (false, true): String(localized: "Connecting…")
+        case (false, false): String(localized: "Connect")
         }
     }
 

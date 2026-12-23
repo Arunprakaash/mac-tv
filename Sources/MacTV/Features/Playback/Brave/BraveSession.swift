@@ -11,14 +11,14 @@ final class BrowserSession {
         case invalidURL, unavailable, noWindow, permission, placement, focus, closing, eventCreation
         var errorDescription: String? {
             switch self {
-            case .invalidURL: return "Only HTTP and HTTPS addresses can be opened in a browser."
-            case .unavailable: return "The browser is unavailable or has quit."
-            case .noWindow: return "Mac TV's browser window is no longer open."
-            case .permission: return "Allow Mac TV in Privacy & Security > \(BrowserSession.permissionPane) to open and control the browser window."
-            case .placement: return "Could not place the browser window on the selected display. Check \(BrowserSession.permissionPane) in Privacy & Security and try again."
-            case .focus: return "Could not bring the browser window to the front. Try again."
-            case .closing: return "Could not close Mac TV's browser window."
-            case .eventCreation: return "The remote input event could not be created."
+            case .invalidURL: return String(localized: "Only HTTP and HTTPS addresses can be opened in a browser.")
+            case .unavailable: return String(localized: "The browser is unavailable or has quit.")
+            case .noWindow: return String(localized: "Mac TV's browser window is no longer open.")
+            case .permission: return String(localized: "Allow Mac TV in Privacy & Security > \(BrowserSession.permissionPane) to open and control the browser window.")
+            case .placement: return String(localized: "Could not place the browser window on the selected display. Check \(BrowserSession.permissionPane) in Privacy & Security and try again.")
+            case .focus: return String(localized: "Could not bring the browser window to the front. Try again.")
+            case .closing: return String(localized: "Could not close Mac TV's browser window.")
+            case .eventCreation: return String(localized: "The remote input event could not be created.")
             }
         }
     }
@@ -29,7 +29,7 @@ final class BrowserSession {
     }
 
     nonisolated static func paneName(for version: OperatingSystemVersion) -> String {
-        version.majorVersion >= 27 ? "Device Control and Data Access" : "Accessibility"
+        version.majorVersion >= 27 ? String(localized: "Device Control and Data Access") : String(localized: "Accessibility")
     }
 
     struct KeyStroke: Equatable {

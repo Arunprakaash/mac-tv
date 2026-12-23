@@ -59,45 +59,45 @@ extension TVController {
         if request.method == "GET", request.path == "/files/subtitle-search-url" {
             guard let id = request.query["movie"], let movie = files.movie(for: id),
                   let url = SubtitleSupport.searchURL(title: movie.title) else {
-                return .json(["error": "Choose a valid movie."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Choose a valid movie.")], status: "400 Bad Request")
             }
             return .json(["url": url.absoluteString])
         }
         guard request.method == "POST",
               let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
               let id = body["movie"] as? String, let movie = files.movie(for: id) else {
-            return .json(["error": "Choose a valid movie."], status: "400 Bad Request")
+            return .json(["error": String(localized: "Choose a valid movie.")], status: "400 Bad Request")
         }
         switch request.path {
         case "/files/subtitle":
             guard let subtitleID = body["subtitle"] as? String, let subtitle = files.resolve(subtitleID),
                   SubtitleSupport.validExtension(subtitle.lastPathComponent) != nil,
                   (try? subtitle.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
-                return .json(["error": "Choose a valid subtitle file."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Choose a valid subtitle file.")], status: "400 Bad Request")
             }
             guard playInIINA(movie, subtitle: subtitle) else {
-                return .json(["error": "Could not open IINA with this subtitle."], status: "409 Conflict")
+                return .json(["error": String(localized: "Could not open IINA with this subtitle.")], status: "409 Conflict")
             }
         case "/files/subtitle-upload":
             guard let name = body["name"] as? String, let content = body["content"] as? String else {
-                return .json(["error": "Choose a UTF-8 subtitle file."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Choose a UTF-8 subtitle file.")], status: "400 Bad Request")
             }
             do {
                 let subtitle = try SubtitleSupport().store(movieID: id, name: name, content: content)
                 guard playInIINA(movie, subtitle: subtitle) else {
-                    return .json(["error": "Subtitle saved, but could not open IINA."], status: "409 Conflict")
+                    return .json(["error": String(localized: "Subtitle saved, but could not open IINA.")], status: "409 Conflict")
                 }
             } catch SubtitleError.invalidUpload {
-                return .json(["error": "Use a non-empty .srt, .vtt or .ass file up to 256 KB."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Use a non-empty .srt, .vtt or .ass file up to 256 KB.")], status: "400 Bad Request")
             } catch {
-                return .json(["error": "Could not save subtitle."], status: "500 Internal Server Error")
+                return .json(["error": String(localized: "Could not save subtitle.")], status: "500 Internal Server Error")
             }
         case "/files/subtitle-search":
             guard playInIINA(movie, subtitle: nil), searchIINASubtitles() else {
-                return .json(["error": "Could not open IINA subtitle search."], status: "409 Conflict")
+                return .json(["error": String(localized: "Could not open IINA subtitle search.")], status: "409 Conflict")
             }
         default:
-            return .json(["error": "Not found"], status: "404 Not Found")
+            return .json(["error": String(localized: "Not found")], status: "404 Not Found")
         }
         if request.path == "/files/subtitle-search" { return .json(["ok": true, "requested": true]) }
         return .json(["ok": true])

@@ -78,7 +78,7 @@ final class RemoteCoordinator: ObservableObject {
         // On the home network the QR code uses the Mac's name, which survives the IP changing while it
         // sleeps; the IP is shown to type instead. Tailscale addresses don't change.
         var found: [(label: String, address: String, fallback: String?)] = []
-        if let ip { found.append(("Same Wi-Fi", "http://\(name ?? ip):\(remotePort)", name == nil ? nil : "\(ip):\(remotePort)")) }
+        if let ip { found.append((String(localized: "Same Wi-Fi"), "http://\(name ?? ip):\(remotePort)", name == nil ? nil : "\(ip):\(remotePort)")) }
         if let tailscale { found.append(("Tailscale", "http://\(tailscale):\(remotePort)", nil)) }
         origins = ([name, ip, tailscale].compactMap { $0 }).map { "http://\($0):\(remotePort)" }
         homeOrigin = name.map { "http://\($0):\(remotePort)" }
@@ -174,8 +174,8 @@ final class RemoteCoordinator: ObservableObject {
 
         if tv.externalBrowser != nil {
             state["externalBrowser"] = [
-                "name": tv.externalBrowser?.name ?? "Browser",
-                "service": tv.externalBrowserService?.name ?? "Website",
+                "name": tv.externalBrowser?.name ?? String(localized: "Browser"),
+                "service": tv.externalBrowserService?.name ?? String(localized: "Website"),
                 "accessibilityAllowed": AXIsProcessTrusted(),
                 "permissionPane": BrowserSession.permissionPane,
                 "error": tv.externalBrowserError ?? "",
@@ -225,11 +225,11 @@ final class RemoteCoordinator: ObservableObject {
             let sleeping = tv.effectiveDisplaysSleeping
             let message: String
             if !woke {
-                message = "The display wake request failed. Try Wake screen again or wake the Mac with its keyboard."
+                message = String(localized: "The display wake request failed. Try Wake screen again or wake the Mac with its keyboard.")
             } else if locked {
-                message = "Woke the display. The Mac is locked; unlock it on the Mac, or turn off Require password after display turns off in Lock Screen settings."
+                message = String(localized: "Woke the display. The Mac is locked; unlock it on the Mac, or turn off Require password after display turns off in Lock Screen settings.")
             } else {
-                message = "Display wake requested."
+                message = String(localized: "Display wake requested.")
             }
             var payload: [String: Any] = [
                 "ok": woke,
@@ -244,7 +244,7 @@ final class RemoteCoordinator: ObservableObject {
         }
         if request.method == "POST", request.path == "/system/pointer-settings" {
             if SystemPointer.openPermissionSettings() { return .json(["ok": true]) }
-            return .json(["error": "Open Privacy & Security on the Mac and allow Mac TV."],
+            return .json(["error": String(localized: "Open Privacy & Security on the Mac and allow Mac TV.")],
                          status: "503 Service Unavailable")
         }
         if request.method == "POST", request.path == "/system/lock-screen-settings" {
@@ -252,33 +252,33 @@ final class RemoteCoordinator: ObservableObject {
                 return .json([
                     "ok": false,
                     "screenLocked": true,
-                    "error": "Unlock the Mac first, then open Lock Screen settings to turn off password protection on wake.",
+                    "error": String(localized: "Unlock the Mac first, then open Lock Screen settings to turn off password protection on wake."),
                 ], status: "409 Conflict")
             }
             let opened = tv.openLockScreenSettings()
             guard opened else {
-                return .json(["ok": false, "error": "Could not open Lock Screen settings on the Mac."], status: "500 Internal Server Error")
+                return .json(["ok": false, "error": String(localized: "Could not open Lock Screen settings on the Mac.")], status: "500 Internal Server Error")
             }
             return .json([
                 "ok": true,
                 "lockScreenPolicy": tv.screenLockPolicy.label,
-                "message": "Opened Lock Screen settings on the Mac. Set Require password after display turns off to Never to wake without a password.",
+                "message": String(localized: "Opened Lock Screen settings on the Mac. Set Require password after display turns off to Never to wake without a password."),
             ])
         }
         if request.method == "POST", request.path == "/display/select" {
             guard let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
                   let id = body["id"] as? String, tv.selectTVDisplay(id: id) else {
-                return .json(["error": "Choose a connected display."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Choose a connected display.")], status: "400 Bad Request")
             }
             return .json(["ok": true])
         }
         if request.method == "POST", request.path == "/browser/open" {
             guard let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
                   let address = body["url"] as? String, let url = WebsiteAddress.url(from: address) else {
-                return .json(["error": "Enter an HTTP or HTTPS website address, such as youtube.com."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Enter an HTTP or HTTPS website address, such as youtube.com.")], status: "400 Bad Request")
             }
             guard !tv.externalBrowserOpening else {
-                return .json(["error": "Wait for the website to open, then try again."], status: "409 Conflict")
+                return .json(["error": String(localized: "Wait for the website to open, then try again.")], status: "409 Conflict")
             }
             if tv.castYouTube(url: url) {
                 return .json(["ok": true])
@@ -292,23 +292,23 @@ final class RemoteCoordinator: ObservableObject {
             guard let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
                   let raw = body["url"] as? String,
                   tv.isYouTubeLink(raw) else {
-                return .json(["error": "Enter a YouTube video link or 11-character video ID."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Enter a YouTube video link or 11-character video ID.")], status: "400 Bad Request")
             }
             guard !tv.externalBrowserOpening else {
-                return .json(["error": "Wait for the website to open, then try again."], status: "409 Conflict")
+                return .json(["error": String(localized: "Wait for the website to open, then try again.")], status: "409 Conflict")
             }
             let start = (body["startSeconds"] as? NSNumber).flatMap {
                 CFGetTypeID($0) == CFBooleanGetTypeID() ? nil : $0.intValue
             }
             guard let videoID = tv.castYouTube(raw: raw, startSeconds: start) else {
-                return .json(["error": "Enter a YouTube video link or 11-character video ID."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Enter a YouTube video link or 11-character video ID.")], status: "400 Bad Request")
             }
             return .json(["ok": true, "videoID": videoID])
         }
         if request.method == "POST", request.path == "/browser/preference" {
             guard let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
                   let raw = body["player"] as? String, tv.setWebsitePlayer(raw) else {
-                return .json(["error": "That website player isn't installed on this Mac."], status: "400 Bad Request")
+                return .json(["error": String(localized: "That website player isn't installed on this Mac.")], status: "400 Bad Request")
             }
             return .json(["ok": true])
         }
@@ -332,28 +332,28 @@ final class RemoteCoordinator: ObservableObject {
             } else {
                 app = nil
             }
-            guard let app else { return .json(["error": "Couldn't add that. Check the address."], status: "400 Bad Request") }
+            guard let app else { return .json(["error": String(localized: "Couldn't add that. Check the address.")], status: "400 Bad Request") }
             return .json(["ok": true, "id": app.id, "name": app.name])
         case ("POST", "/apps/remove"):
             guard let id = body["id"] as? String, tv.arrangedServices.contains(where: { $0.id == id }) else {
-                return .json(["error": "Choose an app on the home screen."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Choose an app on the home screen.")], status: "400 Bad Request")
             }
-            guard tv.removeApp(id) else { return .json(["error": "Couldn't remove that app. Check storage and folder permissions on the Mac."], status: "500 Internal Server Error") }
+            guard tv.removeApp(id) else { return .json(["error": String(localized: "Couldn't remove that app. Check storage and folder permissions on the Mac.")], status: "500 Internal Server Error") }
             return .json(["ok": true])
         case ("POST", "/apps/pin"):
             guard let id = body["id"] as? String, let value = body["pinned"] as? NSNumber,
                   CFGetTypeID(value) == CFBooleanGetTypeID(), tv.arrangedServices.contains(where: { $0.id == id }) else {
-                return .json(["error": "Choose an app and whether to pin it."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Choose an app and whether to pin it.")], status: "400 Bad Request")
             }
-            guard tv.setPinned(id, value.boolValue) else { return .json(["error": "Couldn't save favourites. Check storage and folder permissions on the Mac."], status: "500 Internal Server Error") }
+            guard tv.setPinned(id, value.boolValue) else { return .json(["error": String(localized: "Couldn't save favourites. Check storage and folder permissions on the Mac.")], status: "500 Internal Server Error") }
             return .json(["ok": true])
         case ("POST", "/apps/move"):
             guard let id = body["id"] as? String, let value = body["offset"] as? NSNumber,
                   CFGetTypeID(value) != CFBooleanGetTypeID(), value == -1 || value == 1,
                   tv.canMoveApp(id, by: value.intValue) else {
-                return .json(["error": "That app can't move further in this group."], status: "400 Bad Request")
+                return .json(["error": String(localized: "That app can't move further in this group.")], status: "400 Bad Request")
             }
-            guard tv.moveApp(id, by: value.intValue) else { return .json(["error": "Couldn't save that app's position. Check storage on the Mac."], status: "500 Internal Server Error") }
+            guard tv.moveApp(id, by: value.intValue) else { return .json(["error": String(localized: "Couldn't save that app's position. Check storage on the Mac.")], status: "500 Internal Server Error") }
             return .json(["ok": true])
         default:
             return nil
