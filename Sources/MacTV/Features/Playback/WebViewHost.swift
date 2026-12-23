@@ -14,13 +14,15 @@ struct WebViewHost: NSViewRepresentable {
         private weak var activePage: WKWebView?
 
         func show(_ pages: [WKWebView]) {
-            for subview in subviews where !pages.contains(where: { $0 === subview }) {
+            // While a site is full screen WebKit keeps the page in its own window and leaves a
+            // placeholder here to put it back into; both are WebKit's until it's done.
+            for subview in subviews where subview is WKWebView && !pages.contains(where: { $0 === subview }) {
                 subview.removeFromSuperview()
             }
             let active = pages.last
             for page in pages {
                 page.isHidden = page !== active
-                if page.superview !== self {
+                if page.superview !== self, page.fullscreenState == .notInFullscreen {
                     page.frame = bounds
                     page.autoresizingMask = [.width, .height]
                     addSubview(page)

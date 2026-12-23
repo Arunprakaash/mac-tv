@@ -390,8 +390,18 @@ enum IconFinder {
 enum InstalledApps {
     struct App: Hashable {
         let name: String
+        /// The app's bundle identifier, or `path:` and where it is: apps saved from a script often have none.
         let bundleID: String
         let path: String
+    }
+
+    nonisolated static let pathPrefix = "path:"
+
+    /// Where an app saved on the home screen is now; nil once it's gone.
+    nonisolated static func url(for id: String) -> URL? {
+        guard id.hasPrefix(pathPrefix) else { return NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) }
+        let path = String(id.dropFirst(pathPrefix.count))
+        return FileManager.default.fileExists(atPath: path) ? URL(fileURLWithPath: path) : nil
     }
 
     static let folders = ["/Applications", "/Applications/Utilities", "/System/Applications",
@@ -415,8 +425,10 @@ enum InstalledApps {
     nonisolated static func scan(_ folders: [String]) -> [App] {
         var found: [String: App] = [:]
         func add(_ path: String) {
-            guard let bundle = Bundle(path: path), let id = bundle.bundleIdentifier,
-                  id != Bundle.main.bundleIdentifier, found[id] == nil else { return }
+            // Without an executable it isn't an app, only a folder named like one.
+            guard let bundle = Bundle(path: path), bundle.bundleIdentifier != nil || bundle.executableURL != nil else { return }
+            let id = bundle.bundleIdentifier ?? pathPrefix + path
+            guard id != Bundle.main.bundleIdentifier, found[id] == nil else { return }
             let display = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
                 ?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
                 ?? URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent

@@ -152,6 +152,8 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     }
 
     private func stopPage(_ web: WKWebView) {
+        // Leaving while a site is full screen closes WebKit's full-screen window with the page.
+        if web.fullscreenState != .notInFullscreen { web.closeAllMediaPresentations(completionHandler: nil) }
         web.uiDelegate = nil
         web.navigationDelegate = nil
         web.pauseAllMediaPlayback(completionHandler: nil)
@@ -180,6 +182,8 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.allowsAirPlayForMediaPlayback = true
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
+        // Off by default in WebKit: without it a site's own full-screen button does nothing.
+        config.preferences.isElementFullscreenEnabled = true
         config.userContentController.add(self, name: TypingProbe.messageName)
         if service.id == "youtube", let tv {
             let handlerName = tv.youtubeDialMessageHandlerName
@@ -226,7 +230,8 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     }
 
     func sendKey(_ key: Key, to web: WKWebView) {
-        guard let window = tv?.window else { return }
+        // A page in full screen is in WebKit's own window, not Mac TV's.
+        guard let window = web.window ?? tv?.window else { return }
         if window.firstResponder !== web { window.makeFirstResponder(web) }
         for type in [NSEvent.EventType.keyDown, .keyUp] {
             guard let event = NSEvent.keyEvent(
@@ -292,9 +297,16 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         }
     }
 
+    /// Asks the page to leave full screen, which puts it back in Mac TV's window.
+    /// `closeAllMediaPresentations` closes WebKit's window with the page still out of ours: a black
+    /// screen. It's only right for a page that's going away (`stopPage`).
+    private func leaveSiteFullScreen(_ web: WKWebView) {
+        web.evaluateJavaScript("(document.exitFullscreen || document.webkitExitFullscreen).call(document); true")
+    }
+
     private func goBack(in web: WKWebView, service: Service) {
         if web.fullscreenState != .notInFullscreen {
-            if web.fullscreenState != .exitingFullscreen { web.closeAllMediaPresentations(completionHandler: nil) }
+            if web.fullscreenState != .exitingFullscreen { leaveSiteFullScreen(web) }
             return
         }
         if !service.dpadNavigation, webPages.count == 1 {
@@ -714,6 +726,7 @@ extension PlaybackCoordinator: WKUIDelegate {
         child.navigationDelegate = self
         child.underPageBackgroundColor = .black
         child.isInspectable = webView.isInspectable
+        if webView.fullscreenState != .notInFullscreen { leaveSiteFullScreen(webView) }
         webView.pauseAllMediaPlayback(completionHandler: nil)
         tv?.setWebTyping(false)
         tv?.playerFailure = nil
