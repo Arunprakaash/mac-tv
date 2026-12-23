@@ -117,11 +117,11 @@ extension TVController {
 
         var rows: [AdderSuggestionRow] = []
         if !included.isEmpty {
-            rows.append(.header("Included"))
+            rows.append(.header(String(localized: "Included")))
             rows += included.map { .item($0) }
         }
         if !forYou.isEmpty {
-            rows.append(.header("Suggested for you"))
+            rows.append(.header(String(localized: "Suggested for you")))
             rows += forYou.map { .item($0) }
         }
         if !more.isEmpty {
@@ -308,12 +308,12 @@ extension TVController {
     func submitAdder() {
         guard var a = adder else { return }
         guard let app = addWebsite(name: a.name, address: a.address) else {
-            a.message = a.address.isEmpty ? "Type a website address first." : "That doesn't look like a website address."
+            a.message = a.address.isEmpty ? String(localized: "Type a website address first.") : String(localized: "That doesn't look like a website address.")
             a.failed = true
             adder = a
             return
         }
-        finishSheet(focusID: app.id, message: "Added \(app.name). Finding its icon…")
+        finishSheet(focusID: app.id, message: String(localized: "Added \(app.name). Finding its icon…"))
     }
 
     func addSelectedMacApp() {
@@ -375,7 +375,7 @@ extension TVController {
                 if service.isAvailable {
                     library.setHidden(service.id, false)
                     reloadServices()
-                    showToast("Added \(service.name)")
+                    showToast(String(localized: "Added \(service.name)"))
                 } else if case .web(let url) = service.kind {
                     guard addWebsite(name: service.name, address: url.absoluteString) != nil else { return }
                 } else {

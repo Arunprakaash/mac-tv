@@ -3,13 +3,13 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { script: source } = require('./page.cjs');
+const { script: source, text } = require('./page.cjs');
 const transport = source.slice(source.indexOf('// A timed-out POST'), source.indexOf('// State: connection'));
 const refresh = source.slice(source.indexOf('let stateInFlight = null;'), source.indexOf('async function readState()'));
 assert.ok(transport.includes('function request') && refresh.includes('function refresh'));
 const requests = [], calls = [], errors = [], storage = [];
 let readCount = 0, finishRead, finishFetch;
-const context = vm.createContext({
+const context = vm.createContext({ ...text,
   AbortController, Promise, Error,
   setTimeout: (fn, ms) => setTimeout(fn, ms === 9000 ? 30 : ms), clearTimeout,
   fetch: (path, options) => {

@@ -13,9 +13,9 @@ struct AddAppSheet: View {
             Text("Add an app").font(.tv(.title3, emphasized: true))
 
             HStack(spacing: 6) {
-                tab("Website", .website, a)
-                tab("Suggested", .suggested, a)
-                tab("Mac app", .macApp, a)
+                tab(String(localized: "Website"), .website, a)
+                tab(String(localized: "Suggested"), .suggested, a)
+                tab(String(localized: "Mac app"), .macApp, a)
                 if tv.adderTabs.contains(.steam) { tab("Steam", .steam, a) }
             }
             .padding(6)
@@ -25,16 +25,16 @@ struct AddAppSheet: View {
             .animation(Motion.focus, value: a.row)
 
             if a.tab == .website {
-                AdderField(label: "Website", text: a.address, placeholder: "e.g. crunchyroll.com", focused: a.row == 1) { set(row: 1) }
-                AdderField(label: "Name (optional)", text: a.name, placeholder: "Taken from the website", focused: a.row == 2) { set(row: 2) }
-                ShelfButton(title: "Add to Home Screen", systemImage: "plus", focused: a.row == 3, glass: false) {
+                AdderField(label: String(localized: "Website"), text: a.address, placeholder: "e.g. crunchyroll.com", focused: a.row == 1) { set(row: 1) }
+                AdderField(label: String(localized: "Name (optional)"), text: a.name, placeholder: String(localized: "Taken from the website"), focused: a.row == 2) { set(row: 2) }
+                ShelfButton(title: String(localized: "Add to Home Screen"), systemImage: "plus", focused: a.row == 3, glass: false) {
                     set(row: 3)
                     tv.submitAdder()
                 }
             } else if a.tab == .suggested {
                 suggestedList(a)
             } else if a.tab == .macApp {
-                AdderField(label: "Search apps on this Mac", text: a.query, placeholder: "Type to filter", focused: a.row == 1) { set(row: 1) }
+                AdderField(label: String(localized: "Search apps on this Mac"), text: a.query, placeholder: String(localized: "Type to filter"), focused: a.row == 1) { set(row: 1) }
                 macList(a)
             } else {
                 steamList(a)
@@ -67,13 +67,13 @@ struct AddAppSheet: View {
     private func footer(for a: AppAdder) -> String {
         switch a.tab {
         case .suggested:
-            "Select adds or removes."
+            String(localized: "Select adds or removes.")
         case .steam:
-            "Select adds or removes. Games open through Steam; Mac TV returns when you quit."
+            String(localized: "Select adds or removes. Games open through Steam; Mac TV returns when you quit.")
         case .macApp:
-            "Select adds or removes. Type to filter."
+            String(localized: "Select adds or removes. Type to filter.")
         case .website:
-            "Type with the keyboard or the remote's typing box."
+            String(localized: "Type with the keyboard or the remote's typing box.")
         }
     }
 
@@ -82,7 +82,7 @@ struct AddAppSheet: View {
         .custom([.moveVertical("Choose"), .select(adderSelectVerb(a)), .back("Close")])
     }
 
-    private func adderSelectVerb(_ a: AppAdder) -> String {
+    private func adderSelectVerb(_ a: AppAdder) -> LocalizedStringResource {
         switch a.tab {
         case .website:
             return a.row == 3 ? "Add" : "Select"
@@ -276,7 +276,7 @@ struct AddAppSheet: View {
     }
 
     @ViewBuilder private func adderBadge(onHome: Bool, removed: Bool, onPlate: Bool) -> some View {
-        let label = removed ? "Removed" : onHome ? "On TV" : nil
+        let label = removed ? String(localized: "Removed") : onHome ? String(localized: "On TV") : nil
         if let label {
             Text(label)
                 .font(.tv(.caption2, emphasized: true))

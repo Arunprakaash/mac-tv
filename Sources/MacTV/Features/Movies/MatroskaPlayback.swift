@@ -84,7 +84,7 @@ final class MatroskaPlayback: NSObject, @unchecked Sendable {
         subtitleTracks = subtitles
         duration = Double(reader.duration) / 1e9
         audioOptions = audio.map { MediaOption(language: $0.0.language, name: $0.0.name, detail: Self.audioDetail($0.0)) }
-        subtitleOptions = subtitles.map { MediaOption(language: $0.language, name: $0.name, detail: $0.isForced ? "Forced" : nil) }
+        subtitleOptions = subtitles.map { MediaOption(language: $0.language, name: $0.name, detail: $0.isForced ? String(localized: "Forced") : nil) }
         let preferred = audio.firstIndex { MediaOption.prefers($0.0.language) } ?? audio.firstIndex { $0.0.isDefault } ?? 0
         selectedAudio = audio.isEmpty ? nil : preferred
         self.audio = audio.isEmpty ? nil : audio[preferred]
@@ -443,11 +443,11 @@ final class MatroskaPlayback: NSObject, @unchecked Sendable {
         default: "MP3"
         }
         let channels = switch track.channels {
-        case 1: "Mono"
-        case 2: "Stereo"
+        case 1: String(localized: "Mono")
+        case 2: String(localized: "Stereo")
         case 6: "5.1"
         case 8: "7.1"
-        default: "\(track.channels) channels"
+        default: String(localized: "\(track.channels) channels")
         }
         return "\(codec) \(channels)"
     }

@@ -122,7 +122,7 @@ final class Updater: ObservableObject {
             Task { @MainActor in
                 guard let shared = self else { return }
                 guard let release, let tag = release["tag_name"] as? String else {
-                    shared.state = .failed(error == nil ? "Couldn't read the latest release." : "Couldn't reach GitHub.")
+                    shared.state = .failed(error == nil ? String(localized: "Couldn't read the latest release.") : String(localized: "Couldn't reach GitHub."))
                     return
                 }
                 let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
@@ -163,11 +163,11 @@ final class Updater: ObservableObject {
         let version = availableVersion ?? ""
         let bundle = Bundle.main.bundleURL
         guard !bundle.path.contains("/AppTranslocation/"), !bundle.path.hasPrefix("/Volumes/") else {
-            state = .failed("Move Mac TV to Applications first.")
+            state = .failed(String(localized: "Move Mac TV to Applications first."))
             return
         }
         guard FileManager.default.isWritableFile(atPath: bundle.deletingLastPathComponent().path) else {
-            state = .failed("Mac TV can't write to its folder. Download the update from GitHub.")
+            state = .failed(String(localized: "Mac TV can't write to its folder. Download the update from GitHub."))
             return
         }
         state = .downloading(0)
@@ -188,7 +188,7 @@ final class Updater: ObservableObject {
                 guard let self else { return }
                 self.progress = nil
                 guard let kept else {
-                    self.state = .failed(error == nil ? "The download didn't finish." : "Couldn't download the update.")
+                    self.state = .failed(error == nil ? String(localized: "The download didn't finish.") : String(localized: "Couldn't download the update."))
                     return
                 }
                 if now {
@@ -239,28 +239,28 @@ final class Updater: ObservableObject {
             try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
         }
         guard run("/usr/bin/hdiutil", ["attach", image.path, "-nobrowse", "-readonly", "-quiet", "-mountpoint", mount.path]) else {
-            return .failure(InstallError(message: "Couldn't open the update."))
+            return .failure(InstallError(message: String(localized: "Couldn't open the update.")))
         }
         defer { _ = run("/usr/bin/hdiutil", ["detach", mount.path, "-quiet", "-force"]) }
         guard let found = (try? FileManager.default.contentsOfDirectory(at: mount, includingPropertiesForKeys: nil))?
                 .first(where: { $0.pathExtension == "app" }) else {
-            return .failure(InstallError(message: "The update has no app in it."))
+            return .failure(InstallError(message: String(localized: "The update has no app in it.")))
         }
         guard let requirement, isSigned(found, satisfying: requirement) else {
-            return .failure(InstallError(message: "The update isn't signed like this copy of Mac TV. Download it from GitHub."))
+            return .failure(InstallError(message: String(localized: "The update isn't signed like this copy of Mac TV. Download it from GitHub.")))
         }
         // Copy next to the current app first, so the swap itself is a quick rename on the same disk.
         let staged = bundle.deletingLastPathComponent().appendingPathComponent(".Mac TV update.app")
         try? FileManager.default.removeItem(at: staged)
         guard run("/usr/bin/ditto", [found.path, staged.path]) else {
-            return .failure(InstallError(message: "Couldn't copy the update."))
+            return .failure(InstallError(message: String(localized: "Couldn't copy the update.")))
         }
         do {
             _ = try FileManager.default.replaceItemAt(bundle, withItemAt: staged)
             return .success(())
         } catch {
             try? FileManager.default.removeItem(at: staged)
-            return .failure(InstallError(message: "Couldn't replace Mac TV. Download the update from GitHub."))
+            return .failure(InstallError(message: String(localized: "Couldn't replace Mac TV. Download the update from GitHub.")))
         }
     }
 

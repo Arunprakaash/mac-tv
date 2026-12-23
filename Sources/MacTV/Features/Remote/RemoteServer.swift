@@ -335,7 +335,7 @@ final class RemoteServer {
         // App icons are public artwork; the phone shows them before pairing too.
         if request.method == "GET", request.path.hasPrefix("/icon/") {
             guard let png = icon(String(request.path.dropFirst("/icon/".count))) else {
-                return .json(["error": "No icon"], status: "404 Not Found")
+                return .json(["error": String(localized: "No icon")], status: "404 Not Found")
             }
             return HTTPResponse(contentType: "image/png", body: png)
         }
@@ -343,12 +343,12 @@ final class RemoteServer {
         if request.method == "POST", request.path == "/pair" {
             failedAttempts.removeAll { now().timeIntervalSince($0) >= 60 }
             guard failedAttempts.count < 20 else {
-                return .json(["error": "Too many wrong codes. Try again in a minute."], status: "429 Too Many Requests")
+                return .json(["error": String(localized: "Too many wrong codes. Try again in a minute.")], status: "429 Too Many Requests")
             }
             guard let object = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any],
                   let code = object["code"] as? String else {
                 failedAttempts.append(now())
-                return .json(["error": "Wrong or expired pairing code"], status: "401 Unauthorized")
+                return .json(["error": String(localized: "Wrong or expired pairing code")], status: "401 Unauthorized")
             }
             let timestamp = now()
             let ownerCode = Self.pairingCode(now: timestamp)
@@ -361,22 +361,22 @@ final class RemoteServer {
             } else {
                 Log.remote.notice("Pairing refused: wrong or expired code")
                 failedAttempts.append(timestamp)
-                return .json(["error": "Wrong or expired pairing code"], status: "401 Unauthorized")
+                return .json(["error": String(localized: "Wrong or expired pairing code")], status: "401 Unauthorized")
             }
             do {
-                let token = try pairing.issue(name: object["name"] as? String ?? "Phone", guest: guest)
+                let token = try pairing.issue(name: object["name"] as? String ?? String(localized: "Phone"), guest: guest)
                 Log.remote.notice("Paired a \(guest ? "guest" : "trusted", privacy: .public) phone")
                 return .json(["token": token])
             } catch {
                 Log.remote.failure("Saving a paired phone", error)
-                return .json(["error": "Could not save paired device"], status: "500 Internal Server Error") }
+                return .json(["error": String(localized: "Could not save paired device")], status: "500 Internal Server Error") }
         }
         guard let device = pairing.authenticate(request.headers["x-couch-key"]) else {
-            return .json(["error": "Pair with the TV first"], status: "401 Unauthorized")
+            return .json(["error": String(localized: "Pair with the TV first")], status: "401 Unauthorized")
         }
         if device.isGuest && !(request.method == "GET" && request.path == "/state") &&
             !(request.method == "POST" && request.path == "/cmd") {
-            return .json(["error": "This action requires a trusted remote."], status: "403 Forbidden")
+            return .json(["error": String(localized: "This action requires a trusted remote.")], status: "403 Forbidden")
         }
         if request.path == "/devices" || request.path.hasPrefix("/devices/") {
             guard !device.isGuest else { return .json(["error": "Guests cannot manage devices"], status: "403 Forbidden") }
@@ -388,13 +388,13 @@ final class RemoteServer {
                 })
             case ("POST", "/devices/revoke"):
                 guard let object = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any],
-                      let id = object["id"] as? String else { return .json(["error": "Missing device"], status: "400 Bad Request") }
+                      let id = object["id"] as? String else { return .json(["error": String(localized: "Missing device")], status: "400 Bad Request") }
                 do { try pairing.revoke(id: id); return .json(["ok": true]) }
-                catch { return .json(["error": "Could not save changes"], status: "500 Internal Server Error") }
+                catch { return .json(["error": String(localized: "Could not save changes")], status: "500 Internal Server Error") }
             case ("POST", "/devices/revoke-all"):
                 do { try pairing.revokeAll(); legacyCode = nil; return .json(["ok": true]) }
-                catch { return .json(["error": "Could not save changes"], status: "500 Internal Server Error") }
-            default: return .json(["error": "Not found"], status: "404 Not Found")
+                catch { return .json(["error": String(localized: "Could not save changes")], status: "500 Internal Server Error") }
+            default: return .json(["error": String(localized: "Not found")], status: "404 Not Found")
             }
         }
 
@@ -407,25 +407,25 @@ final class RemoteServer {
                 snapshot.removeValue(forKey: "networkWake")
                 snapshot.removeValue(forKey: "lockScreenPolicy")
                 if let current = snapshot["current"] as? [String: Any], current["id"] as? String == "movies" {
-                    snapshot["current"] = ["id": "movies", "name": "Movie"]
+                    snapshot["current"] = ["id": "movies", "name": String(localized: "Movie")]
                 }
             }
             return .json(snapshot)
         case ("POST", "/cmd"):
             guard let object = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any],
                   let command = RemoteCommand(json: object)
-            else { return .json(["error": "Unknown command"], status: "400 Bad Request") }
+            else { return .json(["error": String(localized: "Unknown command")], status: "400 Bad Request") }
             if device.isGuest {
                 guard Self.guestAllows(command) else {
-                    return .json(["error": "This action requires a trusted remote."], status: "403 Forbidden")
+                    return .json(["error": String(localized: "This action requires a trusted remote.")], status: "403 Forbidden")
                 }
                 if let onGuestCommand {
                     guard onGuestCommand(command) else {
-                        return .json(["error": "This action requires a trusted remote here."], status: "403 Forbidden")
+                        return .json(["error": String(localized: "This action requires a trusted remote here.")], status: "403 Forbidden")
                     }
                 } else {
                     guard Self.guestAllowsWithoutContext(command) else {
-                        return .json(["error": "This action requires a trusted remote."], status: "403 Forbidden")
+                        return .json(["error": String(localized: "This action requires a trusted remote.")], status: "403 Forbidden")
                     }
                     onCommand(command)
                 }
@@ -434,7 +434,7 @@ final class RemoteServer {
             }
             return .json(["ok": true])
         default:
-            return routes(request) ?? .json(["error": "Not found"], status: "404 Not Found")
+            return routes(request) ?? .json(["error": String(localized: "Not found")], status: "404 Not Found")
         }
     }
     private static func guestAllowsWithoutContext(_ command: RemoteCommand) -> Bool {

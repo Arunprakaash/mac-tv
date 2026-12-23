@@ -11,7 +11,7 @@ const candidates = [process.env.BROWSER_BIN, '/Applications/Google Chrome.app/Co
 const browser = candidates.find(file => file && fs.existsSync(file));
 if (!browser) { console.log('SKIP remote layout: set BROWSER_BIN or install Chrome/Brave'); process.exit(0); }
 if (!globalThis.WebSocket) { console.error('Remote layout test requires Node 22 or newer'); process.exit(1); }
-const { html } = require('./page.cjs');
+const { html, text } = require('./page.cjs');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 assert.equal(new Set(ids).size, ids.length, 'remote controls have unique IDs');
 const screenshotDir = process.env.MACTV_LAYOUT_SCREENSHOTS;
@@ -101,7 +101,7 @@ async function run() {
         return { label: button.textContent.trim(), width: rect.width, height: rect.height,
           displayed: getComputedStyle(button).display !== 'none', action: sentCommands[before] };
       })()`);
-      assert.equal(home.label, 'Home', `${label}: Home is visibly labeled`);
+      assert.equal(home.label, text.t('Home'), `${label}: Home is visibly labeled`);
       assert.ok(home.displayed && home.width >= 44 && home.height >= 44, `${label}: Home stays available`);
       assert.equal(home.action, 'home', `${label}: Home sends its command`);
       if (width === 320 && height === 568 && (mode === 'none' || mode === 'brave')) await screenshot(`320x568-${mode}.png`);
@@ -121,6 +121,13 @@ async function run() {
     assert.ok(sheet.width <= sheet.viewport + 1, `${width}x${height}: sheet does not overflow`);
     if (width === 390 && height === 844) await screenshot('390x844-text-sheet.png');
     await evaluate(`document.querySelector('#text-sheet [data-close]').click()`);
+    if (width === 390 && height === 844) {
+      await evaluate(`document.querySelector('#open-power').click()`);
+      await delay(400);
+      await screenshot('390x844-settings.png');
+      await evaluate(`document.querySelector('#power-sheet [data-close]').click()`);
+      await delay(400);
+    }
     const touchpad = await evaluate(`(async () => {
       tab('touch');
       testState.systemPointerAllowed = false;

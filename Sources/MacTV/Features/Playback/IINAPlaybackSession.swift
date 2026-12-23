@@ -9,13 +9,13 @@ final class IINAPlaybackSession {
         case unavailable, invalidFile, noDisplay, accessibility, socketDirectory, launch(String), control(String)
         var errorDescription: String? {
             switch self {
-            case .unavailable: return "IINA is not installed."
-            case .invalidFile: return "The movie file is not available."
-            case .noDisplay: return "The selected display is no longer available."
-            case .accessibility: return "Allow Mac TV in Privacy & Security > Accessibility to place IINA on your TV."
-            case .socketDirectory: return "Mac TV could not create its private IINA control socket."
-            case .launch(let detail): return "IINA could not be launched: \(detail)"
-            case .control(let detail): return "IINA did not accept the remote command: \(detail)"
+            case .unavailable: return String(localized: "IINA is not installed.")
+            case .invalidFile: return String(localized: "The movie file is not available.")
+            case .noDisplay: return String(localized: "The selected display is no longer available.")
+            case .accessibility: return String(localized: "Allow Mac TV in Privacy & Security > Accessibility to place IINA on your TV.")
+            case .socketDirectory: return String(localized: "Mac TV could not create its private IINA control socket.")
+            case .launch(let detail): return String(localized: "IINA could not be launched: \(detail)")
+            case .control(let detail): return String(localized: "IINA did not accept the remote command: \(detail)")
             }
         }
     }
@@ -75,7 +75,7 @@ final class IINAPlaybackSession {
                 self.closed = true
                 self.cancellation.cancel()
                 try? FileManager.default.removeItem(atPath: self.directory)
-                self.onError?(PlaybackError.control("IINA closed before playback finished. Open the movie again."))
+                self.onError?(PlaybackError.control(String(localized: "IINA closed before playback finished. Open the movie again.")))
             }
         }
         startupDeadline = Date().addingTimeInterval(6)
@@ -136,7 +136,7 @@ final class IINAPlaybackSession {
             try? await Task.sleep(for: .milliseconds(150))
         }
         if !closed {
-            onError?(PlaybackError.control("Could not place the IINA window on the selected display."))
+            onError?(PlaybackError.control(String(localized: "Could not place the IINA window on the selected display.")))
             enqueue(["set_property", "fullscreen", true])
         }
     }
@@ -171,12 +171,12 @@ final class IINAPlaybackSession {
             }
             try? await Task.sleep(for: .milliseconds(100))
         }
-        if !closed { onError?(PlaybackError.control("IINA fullscreen could not be verified on the selected display.")) }
+        if !closed { onError?(PlaybackError.control(String(localized: "IINA fullscreen could not be verified on the selected display."))) }
     }
 
     func loadSubtitle(_ url: URL) throws {
         guard !closed, url.isFileURL, FileManager.default.isReadableFile(atPath: url.path) else { throw PlaybackError.invalidFile }
-        guard pendingCommands < 16 else { throw PlaybackError.control("Too many remote commands are pending.") }
+        guard pendingCommands < 16 else { throw PlaybackError.control(String(localized: "Too many remote commands are pending.")) }
         enqueue(["sub-add", url.path, "select"])
     }
 
@@ -204,7 +204,7 @@ final class IINAPlaybackSession {
     func handle(_ command: RemoteCommand) -> Bool {
         guard !closed, let action = Self.action(for: command) else { return false }
         guard pendingCommands < 16 else {
-            onError?(PlaybackError.control("Too many remote commands are pending."))
+            onError?(PlaybackError.control(String(localized: "Too many remote commands are pending.")))
             return true
         }
         enqueue(action)
@@ -274,7 +274,7 @@ final class IINAPlaybackSession {
         repeat {
             if cancellation?.isCancelled == true { throw CancellationError() }
             fd = socket(AF_UNIX, SOCK_STREAM, 0)
-            guard fd >= 0 else { throw PlaybackError.control("Could not create a connection.") }
+            guard fd >= 0 else { throw PlaybackError.control(String(localized: "Could not create a connection.")) }
             let connected = withUnsafePointer(to: &address) {
                 $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                     Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) == 0
@@ -284,7 +284,7 @@ final class IINAPlaybackSession {
             Darwin.close(fd); fd = -1
             Thread.sleep(forTimeInterval: 0.15)
         } while Date() < deadline
-        guard fd >= 0 else { throw PlaybackError.control("The private player connection did not become available.") }
+        guard fd >= 0 else { throw PlaybackError.control(String(localized: "The private player connection did not become available.")) }
         defer { Darwin.close(fd) }
         var timeout = timeval(tv_sec: 2, tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
@@ -301,12 +301,12 @@ final class IINAPlaybackSession {
             }
             return true
         }
-        guard wrote else { throw PlaybackError.control("The player connection closed.") }
+        guard wrote else { throw PlaybackError.control(String(localized: "The player connection closed.")) }
         var response = Data(), buffer = [UInt8](repeating: 0, count: 1024)
         let responseDeadline = Date().addingTimeInterval(2)
         while response.count < 65536, Date() < responseDeadline {
             let count = Darwin.read(fd, &buffer, buffer.count)
-            guard count > 0 else { throw PlaybackError.control("The player did not respond.") }
+            guard count > 0 else { throw PlaybackError.control(String(localized: "The player did not respond.")) }
             response.append(contentsOf: buffer.prefix(count))
             while let end = response.firstIndex(of: 10) {
                 let line = response.prefix(upTo: end)
@@ -317,6 +317,6 @@ final class IINAPlaybackSession {
                 return
             }
         }
-        throw PlaybackError.control("The player sent an invalid response.")
+        throw PlaybackError.control(String(localized: "The player sent an invalid response."))
     }
 }

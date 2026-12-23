@@ -41,7 +41,7 @@ final class ProfileStore {
            !decoded.profiles.isEmpty {
             saved = decoded
         } else {
-            let first = NSFullUserName().split(separator: " ").first.map(String.init) ?? "Me"
+            let first = NSFullUserName().split(separator: " ").first.map(String.init) ?? String(localized: "Me")
             saved = Saved(profiles: [Profile(id: Profile.mainID, name: first, color: Self.colors[0])], current: Profile.mainID)
         }
     }
@@ -116,7 +116,7 @@ extension TVController {
         library = AppLibrary(profileID: profile.id, folder: library.storageFolder)
         reloadServices()
         setFocus(.app(0))
-        showToast("Hi, \(profile.name)")
+        showToast(String(localized: "Hi, \(profile.name)"))
     }
 
     func handleProfiles(_ command: RemoteCommand) {
@@ -202,7 +202,7 @@ extension TVController {
                 let removed = all[index]
                 profiles.remove(removed.id)
                 if removed.id == profile.id { profile = profiles.current; library = AppLibrary(profileID: profile.id, folder: library.storageFolder); reloadServices() }
-                showToast("Removed \(removed.name)")
+                showToast(String(localized: "Removed \(removed.name)"))
                 picker = ProfilePicker(index: max(0, index - 1))
             } else {
                 picker.confirmingRemove = true
@@ -289,7 +289,7 @@ struct ProfilesScreen: View {
             ])
         }
         if picker.onRemove {
-            let ok = picker.confirmingRemove ? "Confirm" : "Remove"
+            let ok: LocalizedStringResource = picker.confirmingRemove ? "Confirm" : "Remove"
             return .custom([.select(ok), .back("Close")])
         }
         return .custom([.moveHorizontal("Choose"), .select("Select"), .back("Close")])
@@ -334,7 +334,7 @@ struct ProfilesScreen: View {
             ProfileAvatar(profile: Profile(id: "new", name: name.isEmpty ? "?" : name,
                                            color: ProfileStore.colors[tv.profiles.all.count % ProfileStore.colors.count]))
             HStack(spacing: 0) {
-                Text(name.isEmpty ? "Name" : name)
+                Text(name.isEmpty ? String(localized: "Name") : name)
                     .foregroundStyle(fieldFocused ? .black : .white)
                     .opacity(name.isEmpty ? 0.4 : 1)
                 Rectangle().frame(width: 3, height: 40)
@@ -354,7 +354,7 @@ struct ProfilesScreen: View {
             Text("Type a name with the keyboard or the phone remote. Each profile has its own apps and stays signed in separately.")
                 .font(.tv(.caption2)).foregroundStyle(.white.opacity(0.65))
                 .multilineTextAlignment(.center).frame(maxWidth: 820)
-            ShelfButton(title: "Create Profile", focused: onCreate && !name.isEmpty, glass: false) {
+            ShelfButton(title: String(localized: "Create Profile"), focused: onCreate && !name.isEmpty, glass: false) {
                 tv.profilePicker?.namingOnCreate = true
                 tv.handle(.select)
             }

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { script: source } = require('./page.cjs');
+const { script: source, text } = require('./page.cjs');
 const start = source.indexOf('let websiteOpening = false;');
 const end = source.indexOf("$('#type').onsubmit", start);
 assert.ok(start >= 0 && end > start);
@@ -14,7 +14,7 @@ const api = (path, body) => {
   requests.push({ path, body });
   return new Promise((resolve, reject) => { resolveRequest = resolve; rejectRequest = reject; });
 };
-vm.runInNewContext(source.slice(start, end), {
+vm.runInNewContext(source.slice(start, end), { ...text,
   $: selector => elements[selector.slice(1)], api, haptic() {}, refresh: async () => { refreshes++; },
 });
 const submit = () => elements['open-website'].onsubmit({ preventDefault() {} });

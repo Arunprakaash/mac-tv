@@ -11,10 +11,10 @@ enum ScreenSaverSettings {
 
         var title: String {
             switch self {
-            case .aerials: "Aerials"
-            case .topShelf: "Top Shelf"
-            case .photos: "Your Photos"
-            case .colour: "Drifting Colour"
+            case .aerials: String(localized: "Aerials")
+            case .topShelf: String(localized: "Top Shelf")
+            case .photos: String(localized: "Your Photos")
+            case .colour: String(localized: "Drifting Colour")
             }
         }
     }
@@ -80,8 +80,8 @@ enum ScreenSaverSettings {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.directoryURL = photosFolder
-        panel.prompt = "Use Folder"
-        panel.message = "Choose a folder of photos for the screen saver."
+        panel.prompt = String(localized: "Use Folder")
+        panel.message = String(localized: "Choose a folder of photos for the screen saver.")
         if panel.runModal() == .OK, let url = panel.url {
             photosFolder = url
             wallpaper = .photos
@@ -218,12 +218,17 @@ enum Aerials {
     private static func localizedStrings() -> [String: String] {
         let file = folder.appendingPathComponent("manifest/TVIdleScreenStrings.bundle/Contents/Resources/Localizable.nocache.loctable")
         guard let data = try? Data(contentsOf: file),
-              let table = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: [String: String]]
+              let entries = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else { return [:] }
+        // Not every entry is a language: some hold other data, so each is checked on its own.
+        let table = entries.compactMapValues { $0 as? [String: String] }
         for language in Locale.preferredLanguages {
             let code = language.replacingOccurrences(of: "-", with: "_")
             let base = String(code.split(separator: "_").first ?? "")
-            if let strings = table[code] ?? table[base] { return strings }
+            // Chinese is listed by place (zh_CN), not script (zh-Hans).
+            let full = Locale.Language(identifier: Locale.Language(identifier: language).maximalIdentifier)
+            let place = full.region.map { "\(base)_\($0.identifier)" } ?? code
+            if let strings = table[code] ?? table[place] ?? table[base] { return strings }
         }
         return table["en"] ?? [:]
     }

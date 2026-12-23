@@ -39,7 +39,7 @@ struct OnScreenKeyboardState: Equatable {
             case .qwertz: "QWERTZ"
             case .azerty: "AZERTY"
             case .spanish: "ES"
-            case .nordic: "Nordic"
+            case .nordic: String(localized: "Nordic")
             }
         }
 
@@ -165,7 +165,7 @@ struct OnScreenKeyboardState: Equatable {
             case .shift: return "⇧"
             case .space: return "space"
             case .delete: return "⌫"
-            case .done: return "Done"
+            case .done: return String(localized: "Done")
             }
         }
     }

@@ -32,7 +32,7 @@ struct SettingsPanel: Equatable {
         }
 
         /// Verb for the OK / Select hint on this row.
-        var okVerb: String {
+        var okVerb: LocalizedStringResource? {
             switch self {
             case .autoSkip, .autoNext, .youtubeCasting, .saverClock, .feedback, .keepMacAwake, .lidOverride,
                  .analytics, .autoUpdate, .dedicatedTV, .launchAtLogin, .autoShowKeyboard,
@@ -51,7 +51,7 @@ struct SettingsPanel: Equatable {
             case .update: "Update"
             case .controller: "Select"
             // OK does nothing on these, so there's no OK hint.
-            case .pairingCode, .version, .source: ""
+            case .pairingCode, .version, .source: nil
             }
         }
     }
@@ -67,16 +67,16 @@ struct SettingsPanel: Equatable {
 extension SettingsPanel.Section {
     var title: String {
         switch self {
-        case .profiles: "Profiles"
-        case .remotes: "Remotes and Devices"
-        case .watching: "Watching"
-        case .screenSaver: "Screen Saver"
-        case .sounds: "Sounds and Haptics"
-        case .apps: "Apps"
-        case .movies: "Movies"
-        case .dedicatedTV: "Dedicated TV"
-        case .power: "Power"
-        case .about: "About"
+        case .profiles: String(localized: "Profiles")
+        case .remotes: String(localized: "Remotes and Devices")
+        case .watching: String(localized: "Watching")
+        case .screenSaver: String(localized: "Screen Saver")
+        case .sounds: String(localized: "Sounds and Haptics")
+        case .apps: String(localized: "Apps")
+        case .movies: String(localized: "Movies")
+        case .dedicatedTV: String(localized: "Dedicated TV")
+        case .power: String(localized: "Power")
+        case .about: String(localized: "About")
         }
     }
 
@@ -97,16 +97,16 @@ extension SettingsPanel.Section {
 
     var blurb: String {
         switch self {
-        case .profiles: "Everyone gets their own apps and stays signed in separately."
-        case .remotes: "Phone remote, game controllers, and the on-screen keyboard (Y on a text field)."
-        case .watching: "Skip intros and recaps, play the next episode, and set a sleep timer."
-        case .screenSaver: "Shown after a few idle minutes on the home screen. Any press brings you back."
-        case .sounds: "Quiet clicks as you move around, and a tap on the trackpad or controller."
-        case .apps: "Add any website, Mac app or Steam game to the home screen."
-        case .movies: "Play the video files in your folders, MKV included."
-        case .dedicatedTV: "Choose a display and start Mac TV automatically."
-        case .power: "Keep the Mac awake for the remote, and choose what closing the lid does."
-        case .about: "Mac TV is free and open source."
+        case .profiles: String(localized: "Everyone gets their own apps and stays signed in separately.")
+        case .remotes: String(localized: "Phone remote, game controllers, and the on-screen keyboard (Y on a text field).")
+        case .watching: String(localized: "Skip intros and recaps, play the next episode, and set a sleep timer.")
+        case .screenSaver: String(localized: "Shown after a few idle minutes on the home screen. Any press brings you back.")
+        case .sounds: String(localized: "Quiet clicks as you move around, and a tap on the trackpad or controller.")
+        case .apps: String(localized: "Add any website, Mac app or Steam game to the home screen.")
+        case .movies: String(localized: "Play the video files in your folders, MKV included.")
+        case .dedicatedTV: String(localized: "Choose a display and start Mac TV automatically.")
+        case .power: String(localized: "Keep the Mac awake for the remote, and choose what closing the lid does.")
+        case .about: String(localized: "Mac TV is free and open source.")
         }
     }
 
@@ -248,7 +248,8 @@ extension TVController {
         case .phoneRemote: pairing = true
         case .pairingCode: break
         case .controller:
-            showToast(controller == nil ? "Pair a controller in System Settings › Bluetooth" : "Press its Menu button any time to come home")
+            showToast(controller == nil ? String(localized: "Pair a controller in System Settings › Bluetooth")
+                      : String(localized: "Press its Menu button any time to come home"))
         case .addApp:
             settings = nil
             openAddApp()
@@ -314,22 +315,22 @@ extension TVController {
         switch section {
         case .profiles: return profiles.all.map(\.name).joined(separator: ", ")
         case .remotes:
-            let parts = [phonePaired ? "Phone" : nil, controller?.name].compactMap { $0 }
-            return parts.isEmpty ? "Set up" : parts.joined(separator: " · ")
-        case .watching: return autoSkip ? "Skips intros" : "Intros play"
-        case .screenSaver: return "\(ScreenSaverSettings.wallpaper.title) · \(ScreenSaverSettings.delayMinutes) min"
-        case .sounds: return feedback.enabled ? "On" : "Off"
+            let parts = [phonePaired ? String(localized: "Phone") : nil, controller?.name].compactMap { $0 }
+            return parts.isEmpty ? String(localized: "Set up") : parts.joined(separator: " · ")
+        case .watching: return autoSkip ? String(localized: "Skips intros") : String(localized: "Intros play")
+        case .screenSaver: return String(localized: "\(ScreenSaverSettings.wallpaper.title) · \(ScreenSaverSettings.delayMinutes) min")
+        case .sounds: return feedback.enabled ? String(localized: "On") : String(localized: "Off")
         case .apps:
             let count = services.filter { $0.kind != .settings && $0.kind != .addApp }.count
-            return "\(count) on Home · \(homeLayout.title)"
+            return String(localized: "\(count) on Home · \(homeLayout.title)")
         case .movies:
             let count = movieLibrary.folders.count
-            return "\(count) folder\(count == 1 ? "" : "s")"
-        case .dedicatedTV: return dedicatedTVMode ? "On · \(preferredTVDisplayName)" : "Off"
-        case .power: return keepMacAwake ? "Keeps Mac awake" : "Sleeps as usual"
+            return String(localized: "\(count) folders")
+        case .dedicatedTV: return dedicatedTVMode ? String(localized: "On · \(preferredTVDisplayName)") : String(localized: "Off")
+        case .power: return keepMacAwake ? String(localized: "Keeps Mac awake") : String(localized: "Sleeps as usual")
         case .about:
-            if let version = updater.availableVersion { return "Update to \(version)" }
-            return "Version \(Updater.currentVersion)"
+            if let version = updater.availableVersion { return String(localized: "Update to \(version)") }
+            return String(localized: "Version \(Updater.currentVersion)")
         }
     }
 }
@@ -383,14 +384,14 @@ struct SettingsSheet: View {
         guard rows.indices.contains(panel.row) else { return .list }
         let row = rows[panel.row]
         var actions: [HintAction] = [.moveVertical("Choose")]
-        let ok = (row == .sleepMac && panel.confirmingSleep) ? "Confirm" : row.okVerb
-        if row.adjustsWithArrows, ok == "Toggle" {
+        let ok: LocalizedStringResource? = (row == .sleepMac && panel.confirmingSleep) ? "Confirm" : row.okVerb
+        if row.adjustsWithArrows, ok?.key == "Toggle" {
             // ←→ and OK both flip the switch — show Toggle only.
             actions.append(.select("Toggle"))
         } else if row.adjustsWithArrows {
             // Multi-value steppers: ←→ is the real control; OK also advances.
             actions.append(.moveHorizontal("Change"))
-        } else if !ok.isEmpty {
+        } else if let ok {
             actions.append(.select(ok))
         }
         actions.append(.back("Close"))
@@ -471,11 +472,11 @@ struct SettingsSheet: View {
             chevron
         case .pairingCode:
             title("Pairing code")
-            value(tv.remoteToken)
+            value(verbatim: tv.remoteToken)
         case .controller:
             if let controller = tv.controller {
-                title(controller.name)
-                value(controller.battery.map { "Battery \(Int($0 * 100))%" } ?? "Connected")
+                title(verbatim: controller.name)
+                if let battery = controller.battery { value("Battery \(Int(battery * 100))%") } else { value("Connected") }
                 Image(systemName: controller.batterySymbol).font(.system(size: 26))
             } else {
                 title("Game controller")
@@ -519,7 +520,7 @@ struct SettingsSheet: View {
         case .sleepTimer:
             title("Sleep timer")
             let minutes = tv.sleepMinutesLeft
-            stepper(minutes == 0 ? "Off" : "\(minutes) min left", active: panel.row == 0)
+            stepper(minutes == 0 ? String(localized: "Off") : String(localized: "\(minutes) min left"), active: panel.row == 0)
         case .websitePlayer:
             title("Website player")
             stepper(tv.websitePlayerName, active: panel.section.rows[panel.row] == .websitePlayer)
@@ -537,7 +538,7 @@ struct SettingsSheet: View {
             SettingSwitch(on: tv.autoNext)
         case .saverDelay:
             title("Start after")
-            stepper("\(ScreenSaverSettings.delayMinutes) minutes", active: tv.settings?.section.rows[panel.row] == .saverDelay)
+            stepper(String(localized: "\(ScreenSaverSettings.delayMinutes) minutes"), active: tv.settings?.section.rows[panel.row] == .saverDelay)
         case .saverClock:
             title("Show clock")
             SettingSwitch(on: ScreenSaverSettings.showClock)
@@ -546,7 +547,7 @@ struct SettingsSheet: View {
             chevron
         case .audioOutput:
             title("Audio output")
-            value(tv.currentAudioDevice?.name ?? "Speakers")
+            value(verbatim: tv.currentAudioDevice?.name ?? String(localized: "Speakers"))
             chevron
         case .feedback:
             title("Sounds and haptics")
@@ -559,7 +560,7 @@ struct SettingsSheet: View {
             SettingSwitch(on: tv.lidOverride)
         case .lockScreen:
             title("Lock Screen password")
-            value(tv.screenLockPolicy.label)
+            value(verbatim: tv.screenLockPolicy.label)
             chevron
         case .screenOff:
             title("Turn screen off")
@@ -567,12 +568,12 @@ struct SettingsSheet: View {
             title(panel.confirmingSleep ? "Press again to sleep the Mac" : "Sleep Mac")
         case .version:
             title("Version")
-            value(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+            value(verbatim: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
         case .update:
             switch updater.state {
             case .failed(let message):
                 title("Software update")
-                value(message)
+                value(verbatim: message)
             case .available(let version, _):
                 title("Software update")
                 value("Install \(version)")
@@ -600,7 +601,7 @@ struct SettingsSheet: View {
             SettingSwitch(on: updater.automatic)
         case .source:
             title("Source code")
-            value("github.com/Arunprakaash/mac-tv")
+            value(verbatim: "github.com/Arunprakaash/mac-tv")
         case .report:
             title("Copy diagnostics report")
             value("Copy")
@@ -657,7 +658,7 @@ struct SettingsSheet: View {
     /// Apple's live wallpaper categories, the same as System Settings › Wallpaper; left and right choose one.
     private func aerialCategories(focused: Bool) -> some View {
         let chosen = ScreenSaverSettings.aerialCategory
-        let choices: [(id: String?, name: String)] = [(nil, "Shuffle All")] + Aerials.categories.map { ($0.id, $0.name) }
+        let choices: [(id: String?, name: String)] = [(nil, String(localized: "Shuffle All"))] + Aerials.categories.map { ($0.id, $0.name) }
         // Two rows of four, so every name fits.
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 4), spacing: 14) {
             ForEach(choices, id: \.name) { choice in
@@ -676,7 +677,7 @@ struct SettingsSheet: View {
                                 .strokeBorder(.white.opacity(selected ? (focused ? 1 : 0.6) : 0.12), lineWidth: selected ? 3 : 1)
                         }
                         .scaleEffect(selected && focused ? 1.06 : 1)
-                    Text(choice.name).font(.tv(.caption2)).lineLimit(1)
+                    Text(verbatim: choice.name).font(.tv(.caption2)).lineLimit(1).minimumScaleFactor(0.85)
                         .opacity(selected ? 1 : 0.6).padding(.leading, 2)
                 }
                 .frame(maxWidth: .infinity)
@@ -697,12 +698,17 @@ struct SettingsSheet: View {
     }
 
     /// A row's title: one line, never a second line under it.
-    private func title(_ text: String) -> some View {
-        Text(text).font(.tv(.body)).frame(maxWidth: .infinity, alignment: .leading)
+    private func title(_ text: LocalizedStringResource) -> some View { title(verbatim: String(localized: text)) }
+
+    /// A name from somewhere else, like a controller's.
+    private func title(verbatim text: String) -> some View {
+        Text(verbatim: text).font(.tv(.body)).frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func value(_ text: String) -> some View {
-        Text(text).font(.tv(.caption1)).monospacedDigit().opacity(0.55)
+    private func value(_ text: LocalizedStringResource) -> some View { value(verbatim: String(localized: text)) }
+
+    private func value(verbatim text: String) -> some View {
+        Text(verbatim: text).font(.tv(.caption1)).monospacedDigit().opacity(0.55)
     }
 
     private func stepper(_ text: String, active: Bool) -> some View {

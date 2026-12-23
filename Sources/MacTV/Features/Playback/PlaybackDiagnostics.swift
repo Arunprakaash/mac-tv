@@ -9,7 +9,7 @@ struct PlayerFailure: Equatable {
 
 @MainActor
 final class PlaybackDiagnostics: NSObject, ObservableObject, WKNavigationDelegate {
-    @Published var result = "Checking WebKit capabilities…"
+    @Published var result = String(localized: "Checking WebKit capabilities…")
     private var web: WKWebView?
     let displays: String = NSScreen.screens.map { screen in
         let mode = CGDisplayCopyDisplayMode(screen.displayID)
@@ -30,12 +30,12 @@ final class PlaybackDiagnostics: NSObject, ObservableObject, WKNavigationDelegat
         Task { @MainActor [weak self] in
             do {
                 let value = try await webView.callAsyncJavaScript(DRMSelfTest.script, contentWorld: .page)
-                self?.result = value as? String ?? "No capability report available."
-            } catch { self?.result = "Capability check failed: \(error.localizedDescription)" }
+                self?.result = value as? String ?? String(localized: "No capability report available.")
+            } catch { self?.result = String(localized: "Capability check failed: \(error.localizedDescription)") }
         }
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        result = "Capability check could not start: \(error.localizedDescription)"
+        result = String(localized: "Capability check could not start: \(error.localizedDescription)")
     }
 }
 
@@ -51,8 +51,8 @@ extension TVController {
         if let error { Log.playback.failure("Streaming page didn't load", error) }
         else { Log.playback.error("Streaming page stopped responding") }
         playerFailure = PlayerFailure(message: error == nil
-            ? "The streaming page stopped responding."
-            : "The streaming page couldn't load. Check the connection, then try again.")
+            ? String(localized: "The streaming page stopped responding.")
+            : String(localized: "The streaming page couldn't load. Check the connection, then try again."))
     }
     func handlePlayerFailure(_ command: RemoteCommand) {
         guard var panel = playerFailure else { return }
@@ -78,7 +78,7 @@ extension TVController {
             else if case .web(let original) = service.kind { url = original }
             else { url = nil }
             guard let url, let safari = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Safari") else {
-                showToast("Safari isn't available. Retry or return Home."); return
+                showToast(String(localized: "Safari isn't available. Retry or return Home.")); return
             }
             NSWorkspace.shared.open([url], withApplicationAt: safari, configuration: NSWorkspace.OpenConfiguration())
             goHome()
@@ -94,7 +94,7 @@ struct PlaybackFailureView: View {
             Text("Playback needs attention").font(.system(size: 42, weight: .bold))
             Text(tv.playerFailure?.message ?? "").font(.system(size: 26)).multilineTextAlignment(.center)
             HStack(spacing: 24) {
-                ForEach(Array(["Retry", "Open in Safari", "Home"].enumerated()), id: \.offset) { index, label in
+                ForEach(Array([String(localized: "Retry"), String(localized: "Open in Safari"), String(localized: "Home")].enumerated()), id: \.offset) { index, label in
                     Button(label) { tv.performPlayerRecovery(index) }
                         .buttonStyle(.plain).font(.system(size: 26, weight: .semibold)).padding(24)
                         .foregroundStyle(tv.playerFailure?.selected == index ? .black : .white)

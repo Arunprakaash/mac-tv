@@ -76,17 +76,17 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     // MARK: - Web Playback
 
     func playWeb(_ service: Service, url: URL) {
-        var notice = "Home on your phone remote, or ⌘⇧H, comes back here"
+        var notice = String(localized: "Home on your phone remote, or ⌘⇧H, comes back here")
         switch tv?.browserPreferences.choice(for: tv?.profile.id ?? "") {
         case .brave:
             playInBrowser(BrowserChoice.braveBundleID, name: "Brave", service: service, url: url)
             return
         case .app(let bundleID):
             if NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil {
-                playInBrowser(bundleID, name: tv?.websitePlayerName ?? "the browser", service: service, url: url)
+                playInBrowser(bundleID, name: tv?.websitePlayerName ?? String(localized: "the browser"), service: service, url: url)
                 return
             }
-            notice = "The chosen browser isn't installed, so Mac TV is playing \(service.name)"
+            notice = String(localized: "The chosen browser isn't installed, so Mac TV is playing \(service.name)")
         default: break
         }
         let targetURL = service.id == "youtube" ? (tv?.decoratedYouTubeLaunchURL(from: url) ?? url) : url
@@ -96,7 +96,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     /// Opens a web service directly in Mac TV's built-in WebView, bypassing external browser choice.
     /// Used by DIAL casting so YouTube's TV interface keeps its `pairingCode` and `additionalDataUrl`.
     func playWebEmbedded(_ service: Service, url: URL,
-                         notice: String = "Home on your phone remote, or ⌘⇧H, comes back here") {
+                         notice: String = String(localized: "Home on your phone remote, or ⌘⇧H, comes back here")) {
         closeIINAPlayback()
         closeExternalBrowser()
         closeWebPlayback()
@@ -222,7 +222,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
                     arguments: ["action": action], contentWorld: .page)
                 guard self?.webView === web else { return }
                 if value as? String == "none" { self?.sendKey(fallback, to: web) }
-                else if value as? String == "unsupported" { self?.tv?.showToast("The website didn't accept this control. Try its on-screen player controls.") }
+                else if value as? String == "unsupported" { self?.tv?.showToast(String(localized: "The website didn't accept this control. Try its on-screen player controls.")) }
             } catch {
                 if self?.webView === web { self?.sendKey(fallback, to: web) }
             }
@@ -438,7 +438,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         guard !movie.isRemote else {
             currentLocalMovie = nil
             Log.movies.error("Server movie doesn't play in Mac TV's player")
-            tv?.showToast("Mac TV couldn't play \(movie.title) from \(movie.server ?? "the server").")
+            tv?.showToast(String(localized: "Mac TV couldn't play \(movie.title) from \(movie.server ?? String(localized: "the server"))."))
             return
         }
         let iina = "com.colliderli.iina", vlc = "org.videolan.vlc"
@@ -447,9 +447,9 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: vlc) {
             NSWorkspace.shared.open([movie.url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
             tv?.setLaunchedAppID(vlc)
-            tv?.showToast("Playing \(movie.title) in VLC. Home comes back here.")
+            tv?.showToast(String(localized: "Playing \(movie.title) in VLC. Home comes back here."))
         } else {
-            tv?.showToast("Mac TV can't play this file. IINA, free from iina.io, can.")
+            tv?.showToast(String(localized: "Mac TV can't play this file. IINA, free from iina.io, can."))
         }
     }
 
@@ -494,7 +494,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
                 return false
             }
         }
-        guard let screen else { tv?.showToast("Connect the display for movie playback."); return false }
+        guard let screen else { tv?.showToast(String(localized: "Connect the display for movie playback.")); return false }
         let pos = position ?? (moviePlayer?.movie.path == movie.path ? moviePlayer?.time : nil)
         var launched: IINAPlaybackSession?
         do {
@@ -505,19 +505,19 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
             currentLocalMovie = movie
             localMoviePlayer = "iina"
             tv?.setLaunchedAppID("com.colliderli.iina")
-            iinaPlaybackStatus = "Opening IINA on \(screen.localizedName)…"
+            iinaPlaybackStatus = String(localized: "Opening IINA on \(screen.localizedName)…")
             session.onError = { [weak self, weak session] error in
                 guard let self, let session, self.iinaSession === session else { return }
-                self.iinaPlaybackError = error.localizedDescription + (session.isRunning ? "" : " Select the movie again in Files.")
+                self.iinaPlaybackError = error.localizedDescription + (session.isRunning ? "" : String(localized: " Select the movie again in Files."))
                 Log.playback.failure("IINA", error)
-                self.iinaPlaybackStatus = "IINA needs attention"
+                self.iinaPlaybackStatus = String(localized: "IINA needs attention")
                 if !session.isRunning { self.tv?.displayCoordinator.releasePlaybackKeepAwake() }
                 self.tv?.showToast(error.localizedDescription)
             }
             session.onReady = { [weak self, weak session] in
                 guard let self, let session, self.iinaSession === session else { return }
                 self.iinaPlaybackError = nil
-                self.iinaPlaybackStatus = "IINA on \(screen.localizedName)"
+                self.iinaPlaybackStatus = String(localized: "IINA on \(screen.localizedName)")
             }
             try session.launch(file: movie.url, subtitle: subtitle, position: pos, screen: screen)
             tv?.displayCoordinator.holdPlaybackKeepAwake(reason: "Watching a movie in IINA")
@@ -557,7 +557,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
 
     func searchIINASubtitles() -> Bool {
         guard AXIsProcessTrusted() else {
-            tv?.showToast("Allow Mac TV in Accessibility settings to control IINA."); return false
+            tv?.showToast(String(localized: "Allow Mac TV in Accessibility settings to control IINA.")); return false
         }
         guard let expected = currentLocalMovie?.path else { return false }
         Task { @MainActor [weak self] in
@@ -575,7 +575,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
                       let bar else { continue }
                 if self.pressIINASubtitleSearch(unsafeBitCast(bar, to: AXUIElement.self), depth: 0) { return }
             }
-            self?.tv?.showToast("IINA search wasn't available. Use the phone's subtitle upload or web search.")
+            self?.tv?.showToast(String(localized: "IINA search wasn't available. Use the phone's subtitle upload or web search."))
         }
         return true
     }
@@ -688,7 +688,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         catch BrowserSession.SessionError.unavailable {}
         catch {
             Log.playback.failure("Closing browser window", error)
-            tv?.showToast("Could not close Mac TV's \(previous?.name ?? "browser") window. Close it there.")
+            tv?.showToast(String(localized: "Could not close Mac TV's \(previous?.name ?? String(localized: "browser")) window. Close it there."))
         }
     }
 

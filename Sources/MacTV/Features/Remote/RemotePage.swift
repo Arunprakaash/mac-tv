@@ -5,12 +5,21 @@ import Foundation
 /// Its markup, styles and script live in `Page/` as ordinary web files. They're served as one
 /// page, with the stylesheet and script put inline, so the phone loads the remote in one request.
 enum RemotePage {
-    static let html: String = load()
+    static let html: String = load(strings: translations(for: AppLanguage.identifier), language: AppLanguage.identifier)
+
+    /// The page's text in the Mac's language (`Localization/Remote.xcstrings`), so the phone matches the TV and
+    /// the messages the Mac sends it. Empty for English, which the page is written in.
+    static func translations(for language: String, in bundle: Bundle = .main) -> [String: String] {
+        guard !language.hasPrefix("en"),
+              let file = bundle.url(forResource: "Remote", withExtension: "strings", subdirectory: nil, localization: language),
+              let strings = NSDictionary(contentsOf: file) as? [String: String] else { return [:] }
+        return strings
+    }
 
     /// The page's files were found, so phones get the real remote.
     static var available: Bool { pageFolder != nil }
 
-    private static func load() -> String {
+    static func load(strings: [String: String] = [:], language: String = "en") -> String {
         guard let folder = pageFolder,
               let page = try? String(contentsOf: folder.appendingPathComponent("remote.html"), encoding: .utf8),
               let style = try? String(contentsOf: folder.appendingPathComponent("remote.css"), encoding: .utf8),
@@ -22,7 +31,16 @@ enum RemotePage {
         }
         return page
             .replacingOccurrences(of: #"<link rel="stylesheet" href="remote.css">"#, with: "<style>\n" + style + "</style>")
-            .replacingOccurrences(of: #"<script src="remote.js"></script>"#, with: "<script>\n" + script + "</script>")
+            .replacingOccurrences(of: #"<script src="remote.js"></script>"#,
+                                  with: stringsScript(strings) + "<script>\n" + script + "</script>")
+            .replacingOccurrences(of: #"<html lang="en">"#, with: strings.isEmpty ? #"<html lang="en">"# : "<html lang=\"\(language)\">")
+    }
+
+    /// JSON is a JavaScript value, apart from `</script>` ending the script early.
+    private static func stringsScript(_ strings: [String: String]) -> String {
+        guard !strings.isEmpty, let data = try? JSONEncoder().encode(strings) else { return "" }
+        let json = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")
+        return "<script>window.macTVStrings = \(json);</script>\n"
     }
 
     /// The package's resource bundle holds `Page/`. It's in the app's Resources folder, or next to

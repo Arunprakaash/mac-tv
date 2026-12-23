@@ -62,11 +62,11 @@ final class DisplayCoordinator: ObservableObject {
     /// One line for the remote about what closing the lid will do.
     var lidStatus: String {
         if lidSleepOff {
-            return power.onAC ? "Stays awake with the lid closed. Keep the Mac ventilated."
-                : "Stays awake with the lid closed until the battery drops below \(Self.lowBattery)%."
+            return power.onAC ? String(localized: "Stays awake with the lid closed. Keep the Mac ventilated.")
+                : String(localized: "Stays awake with the lid closed until the battery drops below \(Self.lowBattery)%.")
         }
-        if power.closedLidModeReady { return "Safe to close the lid: the TV and power are connected." }
-        return "Closing the lid sleeps the Mac."
+        if power.closedLidModeReady { return String(localized: "Safe to close the lid: the TV and power are connected.") }
+        return String(localized: "Closing the lid sleeps the Mac.")
     }
 
     func startPowerManagement() {
@@ -170,7 +170,7 @@ final class DisplayCoordinator: ObservableObject {
                 lidGuard = LidSleep.startGuard()
             } else {
                 preferences.lidOverride = false
-                tv?.showToast("This Mac doesn't allow staying awake with the lid closed")
+                tv?.showToast(String(localized: "This Mac doesn't allow staying awake with the lid closed"))
             }
         } else if !lidOverride, lidSleepOff {
             releaseLid()
@@ -202,10 +202,10 @@ final class DisplayCoordinator: ObservableObject {
     /// its battery flat or overheat in a bag.
     private func lidOverrideStopReason() -> String? {
         if !power.onAC, let battery = power.battery, battery < Self.lowBattery {
-            return "Battery low: closing the lid sleeps the Mac again"
+            return String(localized: "Battery low: closing the lid sleeps the Mac again")
         }
         switch ProcessInfo.processInfo.thermalState {
-        case .serious, .critical: return "Mac is hot: closing the lid sleeps the Mac again"
+        case .serious, .critical: return String(localized: "Mac is hot: closing the lid sleeps the Mac again")
         default: return nil
         }
     }
@@ -253,7 +253,7 @@ final class DisplayCoordinator: ObservableObject {
             lastDisplayWakeRequest = now
             return true
         }
-        tv?.showToast("The display wake request failed. Try Wake screen again.")
+        tv?.showToast(String(localized: "The display wake request failed. Try Wake screen again."))
         return false
     }
 

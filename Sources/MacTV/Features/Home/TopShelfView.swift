@@ -93,11 +93,11 @@ private struct BigPictureBanner: View {
                     let openIndex = feed.searchURL(for: service) == nil ? 0 : 1
                     HStack(spacing: 18) {
                         if feed.searchURL(for: service) != nil {
-                            ShelfButton(title: "Search in \(service.name)", systemImage: "magnifyingglass", focused: tv.focus == .shelf(0)) {
+                            ShelfButton(title: String(localized: "Search in \(service.name)"), systemImage: "magnifyingglass", focused: tv.focus == .shelf(0)) {
                                 tv.setFocus(.shelf(0)); tv.activateShelf(0)
                             }
                         }
-                        ShelfButton(title: "Open \(service.name)", systemImage: "arrow.up.right", focused: tv.focus == .shelf(openIndex)) {
+                        ShelfButton(title: String(localized: "Open \(service.name)"), systemImage: "arrow.up.right", focused: tv.focus == .shelf(openIndex)) {
                             tv.setFocus(.shelf(openIndex)); tv.activateShelf(openIndex)
                         }
                     }
@@ -164,7 +164,7 @@ struct AppBanner: View {
             if !shelf.isEmpty {
                 let pick = shelf[feed.turn % shelf.count]
                 // Posters sit on the right like album covers; frames from the film fill the screen.
-                return (pick.path, movieLibrary.movies.first(where: { $0.path == pick.path })?.displayTitle ?? "Movies",
+                return (pick.path, movieLibrary.movies.first(where: { $0.path == pick.path })?.displayTitle ?? String(localized: "Movies"),
                         pick.image, pick.image.size.height > pick.image.size.width, false)
             }
         }
@@ -235,12 +235,12 @@ struct AppBanner: View {
                 if expanded {
                     HStack(spacing: 18) {
                         if feed.searchURL(for: service) != nil {
-                            ShelfButton(title: "Search in \(service.name)", systemImage: "magnifyingglass", focused: tv.focus == .shelf(0)) {
+                            ShelfButton(title: String(localized: "Search in \(service.name)"), systemImage: "magnifyingglass", focused: tv.focus == .shelf(0)) {
                                 tv.setFocus(.shelf(0)); tv.activateShelf(0)
                             }
                         }
                         let openIndex = feed.searchURL(for: service) == nil ? 0 : 1
-                        ShelfButton(title: "Open \(service.name)", systemImage: "arrow.up.right", focused: tv.focus == .shelf(openIndex)) {
+                        ShelfButton(title: String(localized: "Open \(service.name)"), systemImage: "arrow.up.right", focused: tv.focus == .shelf(openIndex)) {
                             tv.setFocus(.shelf(openIndex)); tv.activateShelf(openIndex)
                         }
                     }

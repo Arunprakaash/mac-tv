@@ -96,8 +96,9 @@ extension TVController {
         case .sleepTimer: stepSleepTimer(by: 1, wrap: true)
         case .skipIntros: autoSkip.toggle()
         case .controller:
-            showToast(controller.map { "\($0.name)\($0.battery.map { ", battery \(Int($0 * 100))%" } ?? "")" }
-                      ?? "Pair a controller in System Settings › Bluetooth")
+            showToast(controller.map { pad in
+                pad.battery.map { String(localized: "\(pad.name), battery \(Int($0 * 100))%") } ?? pad.name
+            } ?? String(localized: "Pair a controller in System Settings › Bluetooth"))
         case .screenOff: SystemControl.displayOff()
         case .lid: lidOverride.toggle()
         case .settings:
@@ -125,17 +126,17 @@ struct ControlCenterView: View {
                         sleepTile(panel)
                         VStack(spacing: Self.gap) {
                             tile(.audio, panel, symbol: tv.currentAudioDevice?.symbol ?? "speaker.wave.2.fill",
-                                 title: "Audio", detail: tv.currentAudioDevice?.name ?? "Speakers", on: true)
+                                 title: "Audio", detail: tv.currentAudioDevice?.name ?? String(localized: "Speakers"), on: true)
                             tile(.phone, panel, symbol: "iphone", title: "Phone",
-                                 detail: tv.phonePaired ? "Connected" : "Set up", on: tv.phonePaired)
+                                 detail: tv.phonePaired ? String(localized: "Connected") : String(localized: "Set up"), on: tv.phonePaired)
                         }
                     }
                     HStack(spacing: Self.gap) {
                         let minutes = tv.sleepMinutesLeft
                         tile(.sleepTimer, panel, symbol: minutes > 0 ? "moon.zzz.fill" : "timer", title: "Sleep Timer",
-                             detail: minutes > 0 ? "\(minutes) min" : "Off", on: minutes > 0)
+                             detail: minutes > 0 ? String(localized: "\(minutes) min") : String(localized: "Off"), on: minutes > 0)
                         tile(.skipIntros, panel, symbol: tv.autoSkip ? "forward.end.fill" : "forward.end", title: "Skip Intros",
-                             detail: tv.autoSkip ? "On" : "Off", on: tv.autoSkip)
+                             detail: tv.autoSkip ? String(localized: "On") : String(localized: "Off"), on: tv.autoSkip)
                     }
                     HStack(spacing: Self.gap) {
                         round(.controller, panel, symbol: "gamecontroller.fill", on: tv.controller != nil)
@@ -168,11 +169,11 @@ struct ControlCenterView: View {
     /// What the focused unlabeled control does (round buttons / sleep confirm).
     private func caption(_ panel: ControlCenterPanel) -> String {
         switch panel.item {
-        case .controller: tv.controller?.name ?? "No controller connected"
-        case .screenOff: "Turn Screen Off"
-        case .lid: tv.lidOverride ? "Stays awake with the lid closed" : "Sleeps when the lid closes"
-        case .settings: "All Settings"
-        case .sleepMac: panel.confirmingSleep ? "Press again to sleep the Mac" : ""
+        case .controller: tv.controller?.name ?? String(localized: "No controller connected")
+        case .screenOff: String(localized: "Turn Screen Off")
+        case .lid: tv.lidOverride ? String(localized: "Stays awake with the lid closed") : String(localized: "Sleeps when the lid closes")
+        case .settings: String(localized: "All Settings")
+        case .sleepMac: panel.confirmingSleep ? String(localized: "Press again to sleep the Mac") : ""
         default: ""
         }
     }
@@ -197,7 +198,7 @@ struct ControlCenterView: View {
     }
 
     private func tile(_ item: ControlCenterPanel.Item, _ panel: ControlCenterPanel, symbol: String,
-                      title: String, detail: String, on: Bool) -> some View {
+                      title: LocalizedStringResource, detail: String, on: Bool) -> some View {
         let focused = panel.item == item
         return HStack(spacing: 16) {
             Image(systemName: symbol)
@@ -207,7 +208,7 @@ struct ControlCenterView: View {
                 .opacity(on ? 1 : 0.7)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.tv(.caption1))
-                Text(detail).font(.tv(.caption2)).opacity(0.7)
+                Text(verbatim: detail).font(.tv(.caption2)).opacity(0.7)
                     .contentTransition(.numericText())
             }
             .lineLimit(1)

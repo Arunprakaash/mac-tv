@@ -156,7 +156,7 @@ final class AudioCoordinator: ObservableObject {
         Log.audio.notice("Audio output switched to a \(DiagnosticReport.transportName(device.transport), privacy: .public) device")
         refreshDevices()
         refreshVolume()
-        tv?.showToast("Audio: \(device.name)")
+        tv?.showToast(String(localized: "Audio: \(device.name)"))
     }
 
     // MARK: - Real-Time CoreAudio Listeners

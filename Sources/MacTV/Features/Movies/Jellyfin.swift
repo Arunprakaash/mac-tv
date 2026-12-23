@@ -91,10 +91,10 @@ final class JellyfinServers: ObservableObject {
     private func attempt(address typed: String, user: String, password: String) async -> String? {
         guard let base = Self.address(typed) else {
             return typed.trimmingCharacters(in: .whitespaces).isEmpty
-                ? "Type the server's address first." : "Use an address like 192.168.1.5:8096."
+                ? String(localized: "Type the server's address first.") : String(localized: "Use an address like 192.168.1.5:8096.")
         }
         let user = user.trimmingCharacters(in: .whitespaces)
-        guard !user.isEmpty else { return "Type your Jellyfin user name." }
+        guard !user.isEmpty else { return String(localized: "Type your Jellyfin user name.") }
         let address = await Self.tailscaleName(for: base).absoluteString
         do {
             guard let info = try await Self.call(Self.request(address, "/System/Info/Public")) as? [String: Any],
@@ -220,7 +220,7 @@ final class JellyfinServers: ObservableObject {
     func stream(for movie: Movie) async -> Result<Stream, Problem> {
         guard let ids = Self.ids(in: movie.path), let server = server(for: movie.path),
               let token = JellyfinKeychain.token(server: server.id) else {
-            return .failure(Problem(message: "Sign in to \(movie.server ?? "the server") again in Movies › Folders."))
+            return .failure(Problem(message: String(localized: "Sign in to \(movie.server ?? String(localized: "the server")) again in Movies › Folders.")))
         }
         let body: [String: Any] = ["UserId": server.userID, "DeviceProfile": Self.profile, "AutoOpenLiveStream": true,
                                    "EnableDirectPlay": true, "EnableDirectStream": true, "EnableTranscoding": true,
@@ -229,7 +229,7 @@ final class JellyfinServers: ObservableObject {
             let reply = try await Self.call(Self.request(server.address, "/Items/\(ids.item)/PlaybackInfo",
                                                          query: ["userId": server.userID], token: token, body: body)) as? [String: Any]
             guard let source = (reply?["MediaSources"] as? [[String: Any]])?.first, let sourceID = source["Id"] as? String else {
-                return .failure(Problem(message: "\(server.name) has no video for \(movie.title)."))
+                return .failure(Problem(message: String(localized: "\(server.name) has no video for \(movie.title).")))
             }
             let session = reply?["PlaySessionId"] as? String ?? UUID().uuidString
             var url: URL?
@@ -241,7 +241,7 @@ final class JellyfinServers: ObservableObject {
                 let separator = path.contains("?") ? "&" : "?"
                 url = URL(string: server.address + path + (path.contains("ApiKey=") ? "" : "\(separator)ApiKey=\(token)"))
             }
-            guard let url else { return .failure(Problem(message: "\(server.name) can't stream \(movie.title).")) }
+            guard let url else { return .failure(Problem(message: String(localized: "\(server.name) can't stream \(movie.title)."))) }
             return .success(Stream(url: url, item: ids.item, source: sourceID, session: session, direct: direct))
         } catch {
             Log.movies.failure("Jellyfin stream", error)
@@ -399,36 +399,36 @@ final class JellyfinServers: ObservableObject {
     nonisolated static func message(for error: Error, signingIn: Bool) -> String {
         switch error {
         case Failure.http(401), Failure.http(403):
-            return signingIn ? "Wrong user name or password" : "Sign in again"
+            return signingIn ? String(localized: "Wrong user name or password") : String(localized: "Sign in again")
         case Failure.notJellyfin, is DecodingError, is CocoaError:
-            return "Not a Jellyfin server"
+            return String(localized: "Not a Jellyfin server")
         case let error as URLError:
             return message(for: error)
         case Failure.http(let code):
-            return "The server answered \(code)"
+            return String(localized: "The server answered \(code)")
         default:
-            return "Couldn't connect"
+            return String(localized: "Couldn't connect")
         }
     }
 
     /// What went wrong on the way to the server, as exactly as the error says.
     nonisolated static func message(for error: URLError) -> String {
-        let place = error.failingURL.flatMap { url in url.host.map { host in url.port.map { "\(host):\($0)" } ?? host } } ?? "the server"
+        let place = error.failingURL.flatMap { url in url.host.map { host in url.port.map { "\(host):\($0)" } ?? host } } ?? String(localized: "the server")
         // macOS reports a refused Local Network permission only in the error's network path.
         if String(describing: error.userInfo).localizedCaseInsensitiveContains("local network prohibited") {
-            return "Allow Mac TV in System Settings › Privacy & Security › Local Network"
+            return String(localized: "Allow Mac TV in System Settings › Privacy & Security › Local Network")
         }
         switch error.code {
-        case .cannotFindHost, .dnsLookupFailed: return "Can't find \(place)"
-        case .cannotConnectToHost: return "Nothing is answering at \(place)"
-        case .timedOut: return "No answer from \(place)"
-        case .notConnectedToInternet, .networkConnectionLost: return "This Mac isn't connected"
+        case .cannotFindHost, .dnsLookupFailed: return String(localized: "Can't find \(place)")
+        case .cannotConnectToHost: return String(localized: "Nothing is answering at \(place)")
+        case .timedOut: return String(localized: "No answer from \(place)")
+        case .notConnectedToInternet, .networkConnectionLost: return String(localized: "This Mac isn't connected")
         case .appTransportSecurityRequiresSecureConnection:
             return error.failingURL?.host.map(isTailscaleAddress) == true
-                ? "Use the server's Tailscale name, like mac.tailnet.ts.net:8096" : "Use the server's IP address, or https://"
+                ? String(localized: "Use the server's Tailscale name, like mac.tailnet.ts.net:8096") : String(localized: "Use the server's IP address, or https://")
         case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
-             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot: return "The server's certificate isn't trusted"
-        default: return "Can't reach \(place) (\(error.code.rawValue))"
+             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot: return String(localized: "The server's certificate isn't trusted")
+        default: return String(localized: "Can't reach \(place) (\(error.code.rawValue))")
         }
     }
 
@@ -482,7 +482,7 @@ extension TVController {
                 "servers": jellyfin.servers.map { server in
                     let status = jellyfin.status[server.id] ?? .connecting
                     return ["id": server.id, "name": server.name, "address": server.address, "user": server.user,
-                            "connected": status == .connected, "status": server.on ? status.text : "Off"] as [String: Any]
+                            "connected": status == .connected, "status": server.on ? status.text : String(localized: "Off")] as [String: Any]
                 },
                 "signingIn": jellyfin.signingIn,
             ]
@@ -491,17 +491,17 @@ extension TVController {
         case ("POST", "/jellyfin/add"):
             let address = body["address"] as? String ?? ""
             guard JellyfinServers.address(address) != nil else {
-                return .json(["error": "Enter the server's address, e.g. 192.168.1.5:8096."], status: "400 Bad Request")
+                return .json(["error": String(localized: "Enter the server's address, e.g. 192.168.1.5:8096.")], status: "400 Bad Request")
             }
             let user = body["user"] as? String ?? "", password = body["password"] as? String ?? ""
             jellyfin.startSignIn(address: address, user: user, password: password)
             return .json(["ok": true])
         case ("POST", "/jellyfin/remove"):
-            guard let id = body["id"] as? String else { return .json(["error": "Choose a server."], status: "400 Bad Request") }
+            guard let id = body["id"] as? String else { return .json(["error": String(localized: "Choose a server.")], status: "400 Bad Request") }
             jellyfin.remove(id)
             return .json(["ok": true])
         default:
-            return .json(["error": "Not found"], status: "404 Not Found")
+            return .json(["error": String(localized: "Not found")], status: "404 Not Found")
         }
     }
 }

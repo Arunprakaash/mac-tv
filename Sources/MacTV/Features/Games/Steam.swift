@@ -319,7 +319,7 @@ extension TVController {
                 self.macAppOpenedAt = nil
                 if launcher { return }
                 self.bringToFront()
-                self.showToast("Welcome back")
+                self.showToast(String(localized: "Welcome back"))
             }
         })
     }

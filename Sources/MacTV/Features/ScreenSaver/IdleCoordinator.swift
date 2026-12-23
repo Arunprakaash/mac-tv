@@ -51,7 +51,7 @@ final class IdleCoordinator: ObservableObject {
         sleepTimer?.invalidate()
         guard minutes > 0 else {
             sleepAt = nil
-            tv?.showToast("Sleep timer off")
+            tv?.showToast(String(localized: "Sleep timer off"))
             return
         }
         sleepAt = Date().addingTimeInterval(TimeInterval(minutes * 60))
@@ -63,6 +63,6 @@ final class IdleCoordinator: ObservableObject {
                 SystemControl.displayOff()
             }
         }
-        tv?.showToast("Sleep timer: \(minutes) minutes")
+        tv?.showToast(String(localized: "Sleep timer: \(minutes) minutes"))
     }
 }

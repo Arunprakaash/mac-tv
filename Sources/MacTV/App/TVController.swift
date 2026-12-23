@@ -272,11 +272,11 @@ final class TVController: NSObject, ObservableObject {
         let opened = openLockScreenSettingsHandler()
         if opened {
             let message = screenLockPolicy == .off
-                ? "Opened Lock Screen settings in System Settings"
-                : "Set Require password after display turns off to Never to wake without a password"
+                ? String(localized: "Opened Lock Screen settings in System Settings")
+                : String(localized: "Set Require password after display turns off to Never to wake without a password")
             showToast(message)
         } else {
-            showToast("Open System Settings > Lock Screen to change password-on-wake")
+            showToast(String(localized: "Open System Settings > Lock Screen to change password-on-wake"))
         }
         return opened
     }
@@ -822,10 +822,10 @@ final class TVController: NSObject, ObservableObject {
             self.markLaunchCoverReady()
             self.steamWatchUntil = nil
             if case .steam = cover.service.kind {
-                self.showToast("\(cover.service.name) is still starting. Steam may need you.")
+                self.showToast(String(localized: "\(cover.service.name) is still starting. Steam may need you."))
                 self.revealSteamAfterStuckLaunch()
             } else {
-                self.showToast("\(cover.service.name) is taking a while.")
+                self.showToast(String(localized: "\(cover.service.name) is taking a while."))
             }
         }
     }
@@ -1024,7 +1024,7 @@ final class TVController: NSObject, ObservableObject {
             return
         }
         guard controller != nil, canShowOnScreenKeyboard, isTypingFieldFocused else {
-            showToast("Focus a text field to use the on-screen keyboard")
+            showToast(String(localized: "Focus a text field to use the on-screen keyboard"))
             return
         }
         openOnScreenKeyboard()
@@ -1105,7 +1105,7 @@ final class TVController: NSObject, ObservableObject {
             browserCache = (browserLookup(), Date())
         }
         let browsers = browserCache!.browsers
-        var players: [(choice: BrowserChoice, name: String)] = [(.embedded, "Built-in")]
+        var players: [(choice: BrowserChoice, name: String)] = [(.embedded, String(localized: "Built-in"))]
         if browsers.contains(where: { $0.bundleID == BrowserChoice.braveBundleID }) { players.append((.brave, "Brave")) }
         players += browsers.filter { $0.bundleID != BrowserChoice.braveBundleID }.map { (.app($0.bundleID), $0.name) }
         return players
@@ -1115,7 +1115,7 @@ final class TVController: NSObject, ObservableObject {
         let choice = browserPreferences.choice(for: profile.id)
         if let player = websitePlayers.first(where: { $0.choice == choice }) { return player.name }
         // A browser that has since been removed: websites play in Mac TV.
-        return choice == .brave ? "Brave" : "Built-in"
+        return choice == .brave ? "Brave" : String(localized: "Built-in")
     }
 
     @discardableResult
@@ -1131,7 +1131,7 @@ final class TVController: NSObject, ObservableObject {
     func stepWebsitePlayer(forward: Bool = true) {
         let players = websitePlayers
         guard players.count > 1 else {
-            showToast("Install a browser such as Brave to choose it.")
+            showToast(String(localized: "Install a browser such as Brave to choose it."))
             return
         }
         let current = players.firstIndex { $0.choice == browserPreferences.choice(for: profile.id) } ?? 0

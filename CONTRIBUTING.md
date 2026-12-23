@@ -39,7 +39,8 @@ node Tests/WebPlayback/transport.test.cjs # phone request deadlines and queues
 node Tests/WebPlayback/reconnect.test.cjs # phone finding the Mac at another address
 node Tests/WebPlayback/wake.test.cjs     # phone display wake and Lock Screen settings
 MACTV_LIVE_REMOTE_TEST=1 swift test --filter RemoteReconnectLive   # the whole move in WebKit; needs a network and Bonjour
-node Tests/WebPlayback/layout.test.cjs    # phone layout (needs Chrome or Brave, or BROWSER_BIN)
+node Tests/WebPlayback/localization.test.cjs # phone text is translated
+node Tests/WebPlayback/layout.test.cjs    # phone layout (needs Chrome or Brave, or BROWSER_BIN); MACTV_LANGUAGE=zh-Hans for Chinese
 ```
 
 Some Swift 6.4 Command Line Tools installs have a [TestingMacros loading issue](https://github.com/swiftlang/swift-build/issues/1870). If the plugin is reported missing:
@@ -73,6 +74,17 @@ The phone remote is ordinary web files in `Features/Remote/Page` (`remote.html`,
 App-wide services (preferences, the movie library, Jellyfin, network shares, updates, Top Shelf, sounds) come in through `AppServices` and are held by `TVController`; feature code uses `tv.movieLibrary` and the like rather than `.shared`, so tests can hand in their own. The package builds in the Swift 6 language mode, so the compiler checks thread safety.
 
 A feature with state of its own keeps it in a coordinator that publishes it (`PlaybackCoordinator`, `RemoteCoordinator`, `DisplayCoordinator`, `AudioCoordinator`, `CastCoordinator`, `IdleCoordinator`), rather than in `TVController`. A feature uses Core and DesignSystem freely, and reaches other features only through `TVController`. New code goes in the folder of the feature it belongs to; something two features need moves to Core or DesignSystem.
+
+## Translations
+
+Mac TV shows the first of the Mac's languages it has, else English. English text stays in the code and is the key into `Localization/Localizable.xcstrings`, which you can edit in Xcode.
+
+- **Text in code:** SwiftUI's `Text("…")` and the key hints translate by themselves. A plain `String` needs `String(localized: "…")`. Use `Text(verbatim:)` for names that aren't ours, like a controller's or a display's. For counts, write `"\(count) folders"` and add the plural in the catalog, not `count == 1 ? "" : "s"`.
+- **After changing any text:** run `scripts/update-strings.sh`. It adds what's new, drops what's gone, keeps the rest, and lists what still needs translating. `LocalizationTests` fails until every language has every string.
+- **A new language:** add it to the catalog in Xcode and translate everything in it.
+- **Checking the fit:** `build/Mac\ TV.app/Contents/MacOS/MacTV --export-home <folder> -AppleLanguages "(zh-Hans)"` renders every Settings page.
+- **Use Apple's words** for things macOS and tvOS already name, such as 程序坞 for the dock.
+- **The phone remote** follows the Mac's language and has its own catalog, `Remote.xcstrings`. Plain text in `remote.html` is picked up by itself; in `remote.js` use `t('Remove {0}?', name)`. Messages from the Mac come from the app's catalog, already translated.
 
 ## How some parts work
 
