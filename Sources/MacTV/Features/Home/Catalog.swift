@@ -41,7 +41,7 @@ struct Service: Identifiable, Hashable {
 
     var isInstalled: Bool {
         switch kind {
-        case .app(let bundleID): return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil
+        case .app(let bundleID): return InstalledApps.url(for: bundleID) != nil
         case .steam: return SteamLibrary.isInstalled
         default: return true
         }

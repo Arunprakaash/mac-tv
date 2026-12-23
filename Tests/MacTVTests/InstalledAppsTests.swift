@@ -29,4 +29,25 @@ import Testing
         try makeApp("Later", id: "test.later", in: root)
         #expect(InstalledApps.scan([root.path]).map(\.bundleID).contains("test.later"))
     }
+
+    /// An app saved from a script has no bundle identifier (issue #44): it's kept by where it is.
+    @Test func findsScriptAppsWithoutABundleIdentifier() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("apps-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let contents = root.appendingPathComponent("Movie Night.app/Contents")
+        try FileManager.default.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleExecutable": "applet", "CFBundleName": "Movie Night"], format: .xml, options: 0)
+            .write(to: contents.appendingPathComponent("Info.plist"))
+        let binary = contents.appendingPathComponent("MacOS/applet")
+        try Data("#!/bin/sh\n".utf8).write(to: binary)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+
+        let app = try #require(InstalledApps.scan([root.path]).first)
+        #expect(app.name == "Movie Night")
+        #expect(app.bundleID == "path:" + app.path)
+        #expect(InstalledApps.url(for: app.bundleID)?.path == app.path)
+        // Gone from the disk, gone from the home screen.
+        try FileManager.default.removeItem(at: root)
+        #expect(InstalledApps.url(for: app.bundleID) == nil)
+    }
 }

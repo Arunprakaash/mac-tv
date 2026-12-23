@@ -104,7 +104,7 @@ extension TVController {
                let size = attrs[.size] as? NSNumber, size.intValue > 0 {
                 continue
             }
-            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { continue }
+            guard let url = InstalledApps.url(for: bundleID) else { continue }
             useIcon(IconFinder.icon(forAppAt: url.path), for: service.id)
         }
         let services = services

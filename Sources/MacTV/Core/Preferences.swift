@@ -28,6 +28,8 @@ final class Preferences: ObservableObject {
         saverPhotos = defaults.string(forKey: Key.saverPhotos)
         dedicatedTVMode = defaults.bool(forKey: Key.dedicatedTVMode)
         preferredTVDisplay = defaults.string(forKey: Key.preferredTVDisplay)
+        startFullScreen = defaults.bool(forKey: Key.startFullScreen)
+        macAppsFullScreen = defaults.bool(forKey: Key.macAppsFullScreen)
         let savedLayout = defaults.string(forKey: Key.keyboardLayout)
         keyboardLayout = savedLayout
             ?? OnScreenKeyboardState.Layout.from(
@@ -88,6 +90,13 @@ final class Preferences: ObservableObject {
     /// The display Mac TV moves to; nil picks one automatically.
     @Published var preferredTVDisplay: String? { didSet { save(preferredTVDisplay, Key.preferredTVDisplay) } }
 
+    // MARK: Full screen
+
+    /// Mac TV's window goes full screen when it opens, without the rest of TV mode.
+    @Published var startFullScreen: Bool { didSet { save(startFullScreen, Key.startFullScreen) } }
+    /// Mac apps opened from the home screen go full screen, like games do.
+    @Published var macAppsFullScreen: Bool { didSet { save(macAppsFullScreen, Key.macAppsFullScreen) } }
+
     // MARK: Controller
 
     /// `OnScreenKeyboardState.Layout` raw value: `qwerty` or `qwertz`.
@@ -120,6 +129,8 @@ final class Preferences: ObservableObject {
         static let saverPhotos = "saverPhotos"
         static let dedicatedTVMode = "dedicatedTVMode"
         static let preferredTVDisplay = "preferredTVDisplay"
+        static let startFullScreen = "startFullScreen"
+        static let macAppsFullScreen = "macAppsFullScreen"
         static let keyboardLayout = "keyboardLayout"
         static let autoShowOnScreenKeyboard = "autoShowOnScreenKeyboard"
         static let showPairingAtLaunch = "showPairingAtLaunch"

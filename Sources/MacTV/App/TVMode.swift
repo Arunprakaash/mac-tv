@@ -276,7 +276,16 @@ final class TVMode {
     }
 
     func start() {
-        guard enabled else { return }
+        guard enabled else {
+            guard preferences.startFullScreen else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !self.transitioning, !self.window.styleMask.contains(.fullScreen) else { return }
+                self.transitioning = true
+                self.trace("start in full screen")
+                self.toggleFullscreenWithWatchdog()
+            }
+            return
+        }
         normalFrame = window.frame
         // Allow the normal window to be presented before requesting a Space transition.
         DispatchQueue.main.async { [weak self] in self?.reconcileScreen() }

@@ -315,6 +315,9 @@ extension TVController {
                 guard let self, let app, app.processIdentifier == self.steamGamePID else { return }
                 self.steamGamePID = nil
                 self.openedSteam = false
+                let launcher = Self.wasOnlyALauncher(openedAt: self.macAppOpenedAt, quitAt: Date())
+                self.macAppOpenedAt = nil
+                if launcher { return }
                 self.bringToFront()
                 self.showToast("Welcome back")
             }
@@ -346,6 +349,7 @@ extension TVController {
         }
 
         steamGamePID = app.processIdentifier
+        macAppOpenedAt = nil
         steamWatchUntil = nil
         suppressSteamUIWhileLaunchingGame()
         handOffExternalLaunch(pid: app.processIdentifier)

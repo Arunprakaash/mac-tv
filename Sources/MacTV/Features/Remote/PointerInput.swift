@@ -70,8 +70,11 @@ enum SystemPointer {
 
 // Without the macOS pointer: the touchpad as a pointer in Mac TV's own window.
 extension TVController {
+    /// The window the player is in: Mac TV's, or WebKit's while a site is full screen.
+    var playerWindow: NSWindow? { webView?.window ?? window }
+
     func movePointer(dx: Double, dy: Double) {
-        guard let window, let bounds = window.contentView?.bounds else { return }
+        guard let window = playerWindow, let bounds = window.contentView?.bounds else { return }
         var point = pointer ?? CGPoint(x: bounds.midX, y: bounds.midY)
         point.x = min(max(point.x + dx, 0), bounds.width - 1)
         point.y = min(max(point.y - dy, 0), bounds.height - 1)
@@ -85,14 +88,14 @@ extension TVController {
     }
 
     func clickPointer() {
-        guard let window, let bounds = window.contentView?.bounds else { return }
+        guard let window = playerWindow, let bounds = window.contentView?.bounds else { return }
         let point = pointer ?? CGPoint(x: bounds.midX, y: bounds.midY)
         postMouse(.leftMouseDown, at: point)
         postMouse(.leftMouseUp, at: point)
     }
 
     private func postMouse(_ type: NSEvent.EventType, at point: CGPoint) {
-        guard let window, let event = NSEvent.mouseEvent(
+        guard let window = playerWindow, let event = NSEvent.mouseEvent(
             with: type, location: point, modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
             context: nil, eventNumber: 0, clickCount: type == .mouseMoved ? 0 : 1,

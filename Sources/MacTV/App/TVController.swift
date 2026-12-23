@@ -335,6 +335,14 @@ final class TVController: NSObject, ObservableObject {
     /// A Steam game just launched from Mac TV: watched so Mac TV comes back when it quits.
     var steamWatchUntil: Date?
     var steamGamePID: pid_t?
+    /// When a Mac app was last opened from the home screen; nil for games.
+    var macAppOpenedAt: Date?
+
+    /// A script or Shortcut app opens something else and quits at once: coming back to Mac TV then
+    /// would cover what it opened.
+    static func wasOnlyALauncher(openedAt: Date?, quitAt: Date) -> Bool {
+        openedAt.map { quitAt.timeIntervalSince($0) < 15 } ?? false
+    }
     /// Mac TV opened Steam or a Steam game, so remote presses may go to it.
     var openedSteam = false
     var steamObservers: [NSObjectProtocol] = []
@@ -682,6 +690,7 @@ final class TVController: NSObject, ObservableObject {
     // MARK: - Opening & Home
 
     func open(_ service: Service) {
+        macAppOpenedAt = nil
         castCoordinator.notePlaybackClosed()
         playbackCoordinator.closeIINAPlayback()
         playbackCoordinator.closeExternalBrowser()
@@ -698,7 +707,7 @@ final class TVController: NSObject, ObservableObject {
         case .web(let url):
             playbackCoordinator.playWeb(service, url: url)
         case .app(let bundleID):
-            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
+            guard let url = InstalledApps.url(for: bundleID) else { return }
             beginExternalLaunchCover(service)
             launchedAppID = bundleID
             let generation = launchCancelGeneration
@@ -718,11 +727,16 @@ final class TVController: NSObject, ObservableObject {
                         self.finishGoingHome()
                         return
                     }
-                    // A Mac app opens its own way (no forced full screen): hand off as soon as it's running.
+                    // A Mac app opens its own way unless Settings asks for full screen: hand off as
+                    // soon as it's running.
                     self.steamGamePID = app.processIdentifier
+                    self.macAppOpenedAt = Date()
                     app.unhide()
                     self.activateExternalApp(pid: app.processIdentifier)
                     self.markLaunchCoverReady()
+                    if self.preferences.macAppsFullScreen {
+                        GameWindow.fillTV(pid: app.processIdentifier, screen: self.window?.screen)
+                    }
                 }
             }
         case .steam(let appID):
@@ -903,6 +917,7 @@ final class TVController: NSObject, ObservableObject {
         openedSteam = false
         steamWatchUntil = nil
         steamGamePID = nil
+        macAppOpenedAt = nil
         displayCoordinator.releasePlaybackKeepAwake()
         if leavingBrowser { takeFocusBack() } else { bringToFront() }
     }
@@ -1152,7 +1167,8 @@ final class TVController: NSObject, ObservableObject {
 
     func bringToFront() {
         NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        // While a site is full screen, that's its window rather than Mac TV's.
+        playerWindow?.makeKeyAndOrderFront(nil)
     }
 
     /// Comes back in front after another app's window closed, onto the Space Mac TV's full-screen window is in.

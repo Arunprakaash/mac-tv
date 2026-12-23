@@ -12,7 +12,7 @@ struct SettingsPanel: Equatable {
         case phoneRemote, pairingCode, controller, keyboardLayout, autoShowKeyboard
         case sleepTimer, autoSkip, autoNext, youtubeCasting, playbackCheck, websitePlayer
         case addApp, arrangeApps, topShelfPreferences, homeLayout
-        case dedicatedTV, preferredDisplay, launchAtLogin
+        case dedicatedTV, preferredDisplay, launchAtLogin, startFullScreen, macAppsFullScreen
         case wallpaper, aerialCategory, saverDelay, saverClock, saverPreview
         case audioOutput, feedback
         case keepMacAwake, lidOverride, lockScreen, screenOff, sleepMac
@@ -23,7 +23,7 @@ struct SettingsPanel: Equatable {
             switch self {
             case .sleepTimer, .wallpaper, .aerialCategory, .saverDelay, .saverClock, .feedback,
                  .autoSkip, .autoNext, .youtubeCasting, .websitePlayer, .homeLayout, .keyboardLayout, .autoShowKeyboard,
-                 .dedicatedTV, .preferredDisplay, .launchAtLogin,
+                 .dedicatedTV, .preferredDisplay, .launchAtLogin, .startFullScreen, .macAppsFullScreen,
                  .keepMacAwake, .lidOverride, .analytics, .autoUpdate:
                 true
             default:
@@ -35,7 +35,8 @@ struct SettingsPanel: Equatable {
         var okVerb: String {
             switch self {
             case .autoSkip, .autoNext, .youtubeCasting, .saverClock, .feedback, .keepMacAwake, .lidOverride,
-                 .analytics, .autoUpdate, .dedicatedTV, .launchAtLogin, .autoShowKeyboard:
+                 .analytics, .autoUpdate, .dedicatedTV, .launchAtLogin, .autoShowKeyboard,
+                 .startFullScreen, .macAppsFullScreen:
                 "Toggle"
             case .sleepTimer, .websitePlayer, .preferredDisplay, .wallpaper, .aerialCategory, .saverDelay,
                  .homeLayout, .keyboardLayout:
@@ -118,8 +119,8 @@ extension SettingsPanel.Section {
             ? [.wallpaper, .aerialCategory, .saverDelay, .saverClock, .saverPreview]
             : [.wallpaper, .saverDelay, .saverClock, .saverPreview]
         case .sounds: [.audioOutput, .feedback]
-        case .apps: [.addApp, .arrangeApps, .topShelfPreferences, .homeLayout]
-        case .dedicatedTV: [.dedicatedTV, .preferredDisplay, .launchAtLogin]
+        case .apps: [.addApp, .arrangeApps, .topShelfPreferences, .homeLayout, .macAppsFullScreen]
+        case .dedicatedTV: [.dedicatedTV, .preferredDisplay, .launchAtLogin, .startFullScreen]
         case .power: [.keepMacAwake, .lidOverride, .lockScreen, .screenOff, .sleepMac]
         case .about: [.version, .update, .autoUpdate, .source, .report] + (Analytics.available ? [.analytics] : [])
         case .profiles, .movies: []
@@ -218,6 +219,8 @@ extension TVController {
         case .dedicatedTV: setDedicatedTVMode(forward)
         case .preferredDisplay: stepTVDisplay(forward ? 1 : -1)
         case .launchAtLogin: setLaunchAtLogin(forward)
+        case .startFullScreen: preferences.startFullScreen = forward
+        case .macAppsFullScreen: preferences.macAppsFullScreen = forward
         case .sleepTimer: stepSleepTimer(by: forward ? 1 : -1, wrap: false)
         case .websitePlayer: stepWebsitePlayer(forward: forward)
         case .keyboardLayout: stepKeyboardLayout(forward: forward)
@@ -257,6 +260,8 @@ extension TVController {
         case .dedicatedTV: setDedicatedTVMode(!dedicatedTVMode)
         case .preferredDisplay: stepTVDisplay(1, wrap: true)
         case .launchAtLogin: setLaunchAtLogin(!launchAtLogin)
+        case .startFullScreen: preferences.startFullScreen.toggle()
+        case .macAppsFullScreen: preferences.macAppsFullScreen.toggle()
         case .sleepTimer: stepSleepTimer(by: 1, wrap: true)
         case .websitePlayer: stepWebsitePlayer()
         case .keyboardLayout: stepKeyboardLayout()
@@ -504,6 +509,13 @@ struct SettingsSheet: View {
             title("Launch at login")
             if tv.loginNeedsApproval { value("Approval needed") }
             else { SettingSwitch(on: tv.launchAtLogin) }
+        case .startFullScreen:
+            title("Start in full screen")
+            // TV mode is always full screen.
+            SettingSwitch(on: tv.preferences.startFullScreen || tv.dedicatedTVMode)
+        case .macAppsFullScreen:
+            title("Open Mac apps in full screen")
+            SettingSwitch(on: tv.preferences.macAppsFullScreen)
         case .sleepTimer:
             title("Sleep timer")
             let minutes = tv.sleepMinutesLeft
