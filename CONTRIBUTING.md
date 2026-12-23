@@ -74,6 +74,18 @@ App-wide services (preferences, the movie library, Jellyfin, network shares, upd
 
 A feature with state of its own keeps it in a coordinator that publishes it (`PlaybackCoordinator`, `RemoteCoordinator`, `DisplayCoordinator`, `AudioCoordinator`, `CastCoordinator`, `IdleCoordinator`), rather than in `TVController`. A feature uses Core and DesignSystem freely, and reaches other features only through `TVController`. New code goes in the folder of the feature it belongs to; something two features need moves to Core or DesignSystem.
 
+## Translations
+
+Mac TV shows the first of the Mac's languages it has, else English. English text stays in the code and is the key into `Localization/Localizable.xcstrings`, which you can edit in Xcode.
+
+- **Text in code:** SwiftUI's `Text("…")` and the key hints translate by themselves. A plain `String` needs `String(localized: "…")`. Use `Text(verbatim:)` for names that aren't ours, like a controller's or a display's. For counts, write `"\(count) folders"` and add the plural in the catalog, not `count == 1 ? "" : "s"`.
+- **After changing any text:** run `scripts/update-strings.sh`. It adds what's new, drops what's gone, keeps the rest, and lists what still needs translating. `LocalizationTests` fails until every language has every string.
+- **A new language:** add it to the catalog in Xcode and translate everything in it.
+- **Checking the fit:** `build/Mac\ TV.app/Contents/MacOS/MacTV --export-home <folder> -AppleLanguages "(zh-Hans)"` renders every Settings page.
+- **Use Apple's words** for things macOS and tvOS already name, such as 程序坞 for the dock.
+
+So far this covers Settings, Control Center, the key hints and parts of other screens. The rest of the TV screens and the phone remote are still English.
+
 ## How some parts work
 
 - **Phone remote:** a web page Mac TV serves only to local and private-network phones (Tailscale included), with limits on connections, request size and time. On the home network its QR code uses the Mac's Bonjour name (`name.local`), which survives the IP changing while the Mac sleeps, with the IP shown to type instead; the server keeps the same port across sleep; and an open remote that stops getting answers moves to another of the Mac's addresses, carrying its key in the URL fragment. Cross-origin requests are allowed only from the Mac's own addresses. Trusted and guest phones scan separate rotating codes, exchanged for a per-device credential stored hashed on the Mac. Guests get playback controls only and expire after 24 hours. On a paired trusted phone, Touchpad uses the macOS pointer and needs Accessibility permission. It's plain HTTP, so use a trusted network or Tailscale, and never expose its port publicly.

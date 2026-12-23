@@ -171,15 +171,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                 }
             }
-            do {
+            // Every Settings page and the list of them, to check each language's text fits.
+            let pages = SettingsPanel.Section.allCases.filter { !$0.rows.isEmpty }.map { ("settings-\($0)", SettingsPanel(section: $0, open: true, row: 1)) }
+            for (name, panel) in [("settings", SettingsPanel())] + pages {
                 let tv = TVController()
-                tv.settings = SettingsPanel(section: .power, open: true, row: 1)
-                let renderer = ImageRenderer(content: ZStack { Wallpaper(); HomeView(tv: tv); Color.black.opacity(0.55); SettingsSheet(tv: tv) }
+                tv.settings = panel
+                let renderer = ImageRenderer(content: ZStack { Color(white: 0.15); SettingsSheet(tv: tv) }
                     .frame(width: 1920, height: 1080).environment(\.colorScheme, .dark))
                 renderer.scale = 1
                 if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
                    let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
-                    try? png.write(to: folder.appendingPathComponent("settings.png"))
+                    try? png.write(to: folder.appendingPathComponent("\(name).png"))
                 }
             }
             for (name, adder) in [("add-website", AppAdder(tab: .website, row: 1, address: "crunchyroll.co")),

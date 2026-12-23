@@ -17,17 +17,17 @@ enum DisplayPower {
 
         var label: String {
             switch self {
-            case .off: return "Off"
-            case .immediate: return "Immediate"
+            case .off: return String(localized: "Off")
+            case .immediate: return String(localized: "Immediate")
             case .delay(let seconds):
                 if seconds >= 3600, seconds % 3600 == 0 {
-                    return "\(seconds / 3600) hr"
+                    return String(localized: "\(seconds / 3600) hr")
                 }
                 if seconds >= 60, seconds % 60 == 0 {
-                    return "\(seconds / 60) min"
+                    return String(localized: "\(seconds / 60) min")
                 }
-                return "\(seconds) sec"
-            case .unknown: return "System Settings"
+                return String(localized: "\(seconds) sec")
+            case .unknown: return String(localized: "System Settings")
             }
         }
 

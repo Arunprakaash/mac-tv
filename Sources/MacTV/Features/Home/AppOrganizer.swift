@@ -237,7 +237,7 @@ struct AppOrganizerSheet: View {
         .onDisappear { tv.cancelRemoveHold() }
     }
 
-    private var selectVerb: String {
+    private var selectVerb: LocalizedStringResource {
         guard let panel = tv.organizer, panel.action == .remove else { return "Apply" }
         return panel.confirmingRemoveID == panel.selectedID && panel.selectedID != nil ? "Press again to remove" : "Hold to remove"
     }

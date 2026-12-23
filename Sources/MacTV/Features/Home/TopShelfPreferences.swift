@@ -16,6 +16,22 @@ struct ShelfPreferences: Codable, Equatable {
     static let languageOptions = ["English", "German", "French", "Dutch", "Italian", "Portuguese",
                                   "Hindi", "Tamil", "Telugu", "Malayalam", "Kannada",
                                   "Bengali", "Marathi", "Japanese", "Korean", "Spanish"]
+    /// The names above are what TVmaze calls them, and what's saved. These are what's shown: the same in
+    /// English, and macOS's own names in other languages.
+    static func regionTitle(_ code: String) -> String {
+        if code.isEmpty { return String(localized: "Worldwide") }
+        let name = regions.first { $0.code == code }?.name ?? code
+        return AppLanguage.isEnglish ? name : AppLanguage.locale.localizedString(forRegionCode: code) ?? name
+    }
+    static func languageTitle(_ name: String) -> String {
+        guard !AppLanguage.isEnglish, let code = languageCodes[name] else { return name }
+        return AppLanguage.locale.localizedString(forLanguageCode: code) ?? name
+    }
+    private static let languageCodes = ["English": "en", "German": "de", "French": "fr", "Dutch": "nl", "Italian": "it",
+                                        "Portuguese": "pt", "Hindi": "hi", "Tamil": "ta", "Telugu": "te",
+                                        "Malayalam": "ml", "Kannada": "kn", "Bengali": "bn", "Marathi": "mr",
+                                        "Japanese": "ja", "Korean": "ko", "Spanish": "es"]
+
     /// Languages added for the Suggested apps' own shows. Older choices get them once, so a language
     /// someone turns off afterwards stays off.
     private static let addedLanguages = ["Dutch", "French", "German", "Italian", "Portuguese"]
@@ -124,10 +140,10 @@ struct TopShelfPreferencesSheet: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 8) {
-                        preferenceRow(0, "Schedule region", ShelfPreferences.regions.first { $0.code == feed.preferences.region }?.name ?? "Worldwide", panel)
-                        preferenceRow(1, "All languages", feed.preferences.languages.isEmpty ? "On" : "Off", panel)
+                        preferenceRow(0, String(localized: "Schedule region"), ShelfPreferences.regionTitle(feed.preferences.region), panel)
+                        preferenceRow(1, String(localized: "All languages"), onOff(feed.preferences.languages.isEmpty), panel)
                         ForEach(Array(ShelfPreferences.languageOptions.enumerated()), id: \.offset) { index, language in
-                            preferenceRow(index + 2, language, feed.preferences.languages.contains(language) ? "On" : "Off", panel)
+                            preferenceRow(index + 2, ShelfPreferences.languageTitle(language), onOff(feed.preferences.languages.contains(language)), panel)
                         }
                     }.padding(8)
                 }
@@ -151,10 +167,12 @@ struct TopShelfPreferencesSheet: View {
         }
     }
 
+    private func onOff(_ on: Bool) -> String { on ? String(localized: "On") : String(localized: "Off") }
+
     private func preferenceRow(_ row: Int, _ title: String, _ detail: String, _ panel: TopShelfPreferencesPanel) -> some View {
         let focused = panel.row == row
         return Button { tv.changeTopShelfPreference(row: row, direction: 1) } label: {
-            HStack { Text(title); Spacer(); Text(detail); if row == 0 { Image(systemName: "chevron.left.chevron.right") } }
+            HStack { Text(verbatim: title); Spacer(); Text(verbatim: detail); if row == 0 { Image(systemName: "chevron.left.chevron.right") } }
                 .font(.system(size: 25, weight: .semibold)).padding(.horizontal, 24).frame(height: 58)
                 .foregroundStyle(focused ? .black : .white)
                 .background(focused ? .white : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))

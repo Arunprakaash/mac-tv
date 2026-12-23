@@ -615,7 +615,7 @@ struct FoldersSheet: View {
     private var folderHints: HintSet {
         let folders = library.suggestedFolders
         let extras = folders.count + jellyfin.servers.count
-        let ok: String
+        let ok: LocalizedStringResource
         if focusedRow < extras { ok = "Toggle" }
         else { ok = "Open" }
         return .custom([.moveVertical("Choose"), .select(ok), .back("Close")])

@@ -40,17 +40,17 @@ enum InputKind: Equatable {
 /// A footer legend entry: stable verb, device-specific glyph.
 enum HintAction: Equatable {
     /// All four directions, for grids.
-    case move(String)
-    case moveVertical(String)
-    case moveHorizontal(String)
-    case select(String)
-    case back(String)
+    case move(LocalizedStringResource)
+    case moveVertical(LocalizedStringResource)
+    case moveHorizontal(LocalizedStringResource)
+    case select(LocalizedStringResource)
+    case back(LocalizedStringResource)
     /// Always an SF Symbol badge (Menu / Home on the controller strip).
-    case symbol(String, String)
+    case symbol(String, LocalizedStringResource)
     /// The Delete key: ⌫ on a keyboard, the phone remote's delete key.
-    case delete(String)
+    case delete(LocalizedStringResource)
 
-    var label: String {
+    var label: LocalizedStringResource {
         switch self {
         case .move(let s), .moveVertical(let s), .moveHorizontal(let s), .select(let s), .back(let s), .symbol(_, let s), .delete(let s): s
         }
@@ -95,18 +95,18 @@ enum HintSet: Equatable {
 struct InputHintsBar: View {
     @ObservedObject var tv: TVController
     var set: HintSet = .info
-    var note: String? = nil
+    var note: LocalizedStringResource? = nil
     /// When set, ignore last-active (rare; prefer following `lastInputKind`).
     var forceKind: InputKind? = nil
 
-    init(tv: TVController, set: HintSet, note: String? = nil, forceKind: InputKind? = nil) {
+    init(tv: TVController, set: HintSet, note: LocalizedStringResource? = nil, forceKind: InputKind? = nil) {
         self.tv = tv
         self.set = set
         self.note = note
         self.forceKind = forceKind
     }
 
-    init(tv: TVController, actions: [HintAction], note: String? = nil, forceKind: InputKind? = nil) {
+    init(tv: TVController, actions: [HintAction], note: LocalizedStringResource? = nil, forceKind: InputKind? = nil) {
         self.tv = tv
         self.set = .custom(actions)
         self.note = note
@@ -127,7 +127,7 @@ struct InputHintsBar: View {
                 }
             }
             if let note {
-                Text("· \(note)")
+                Text(verbatim: "· \(String(localized: note))")
             }
         }
         .font(.tv(.caption2))
@@ -204,7 +204,7 @@ struct InputHint: View {
             // Phone remote: centre OK disc, or the circular Back key with a left chevron.
             if select {
                 remoteCircle {
-                    Text("OK").font(.system(size: 13, weight: .bold, design: .rounded))
+                    Text(verbatim: "OK").font(.system(size: 13, weight: .bold, design: .rounded))
                 }
             } else {
                 remoteCircle {
@@ -224,7 +224,7 @@ struct InputHint: View {
     }
 
     private func framedText(_ text: String) -> some View {
-        Text(text)
+        Text(verbatim: text)
             .font(.system(size: 17, weight: .semibold, design: .rounded))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)

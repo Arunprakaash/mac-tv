@@ -245,8 +245,8 @@ final class TVMode {
     }
 
     var preferredName: String {
-        guard let preferredID else { return "Automatic" }
-        return NSScreen.screens.first(where: { id($0) == preferredID })?.localizedName ?? "Display disconnected"
+        guard let preferredID else { return String(localized: "Automatic") }
+        return NSScreen.screens.first(where: { id($0) == preferredID })?.localizedName ?? String(localized: "Display disconnected")
     }
 
     func stepDisplay(_ step: Int, wrap: Bool) {
@@ -444,7 +444,7 @@ extension TVController {
     func handlePairing(_ command: RemoteCommand) { tvMode?.handlePairing(command) }
     @discardableResult func selectTVDisplay(id: String) -> Bool { tvMode?.chooseDisplay(id: id) ?? false }
     var dedicatedTVMode: Bool { tvMode?.enabled ?? false }
-    var preferredTVDisplayName: String { tvMode?.preferredName ?? "Automatic" }
+    var preferredTVDisplayName: String { tvMode?.preferredName ?? String(localized: "Automatic") }
     var launchAtLogin: Bool { tvMode?.loginEnabled ?? false }
     var loginNeedsApproval: Bool { tvMode?.loginStatus == .requiresApproval }
     func setDedicatedTVMode(_ enabled: Bool) { tvMode?.setEnabled(enabled) }

@@ -1105,7 +1105,7 @@ final class TVController: NSObject, ObservableObject {
             browserCache = (browserLookup(), Date())
         }
         let browsers = browserCache!.browsers
-        var players: [(choice: BrowserChoice, name: String)] = [(.embedded, "Built-in")]
+        var players: [(choice: BrowserChoice, name: String)] = [(.embedded, String(localized: "Built-in"))]
         if browsers.contains(where: { $0.bundleID == BrowserChoice.braveBundleID }) { players.append((.brave, "Brave")) }
         players += browsers.filter { $0.bundleID != BrowserChoice.braveBundleID }.map { (.app($0.bundleID), $0.name) }
         return players
@@ -1115,7 +1115,7 @@ final class TVController: NSObject, ObservableObject {
         let choice = browserPreferences.choice(for: profile.id)
         if let player = websitePlayers.first(where: { $0.choice == choice }) { return player.name }
         // A browser that has since been removed: websites play in Mac TV.
-        return choice == .brave ? "Brave" : "Built-in"
+        return choice == .brave ? "Brave" : String(localized: "Built-in")
     }
 
     @discardableResult

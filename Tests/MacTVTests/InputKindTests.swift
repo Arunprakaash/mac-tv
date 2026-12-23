@@ -27,7 +27,7 @@ struct InputHintBehaviourTests {
     }
 
     @Test func rowsWhereOKDoesNothingHaveNoOKHint() {
-        for row in [SettingsPanel.Row.pairingCode, .version, .source] { #expect(row.okVerb.isEmpty) }
+        for row in [SettingsPanel.Row.pairingCode, .version, .source] { #expect(row.okVerb == nil) }
         #expect(SettingsPanel.Row.autoSkip.okVerb == "Toggle")
         #expect(SettingsPanel.Row.audioOutput.okVerb == "Open")
     }

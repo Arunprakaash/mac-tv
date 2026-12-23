@@ -9,8 +9,8 @@ enum HomeLayout: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .scroll: "Scroll"
-        case .pages: "Pages"
+        case .scroll: String(localized: "Scroll")
+        case .pages: String(localized: "Pages")
         }
     }
 }

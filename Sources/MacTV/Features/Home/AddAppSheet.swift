@@ -82,7 +82,7 @@ struct AddAppSheet: View {
         .custom([.moveVertical("Choose"), .select(adderSelectVerb(a)), .back("Close")])
     }
 
-    private func adderSelectVerb(_ a: AppAdder) -> String {
+    private func adderSelectVerb(_ a: AppAdder) -> LocalizedStringResource {
         switch a.tab {
         case .website:
             return a.row == 3 ? "Add" : "Select"

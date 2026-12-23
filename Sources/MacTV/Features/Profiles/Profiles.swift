@@ -289,7 +289,7 @@ struct ProfilesScreen: View {
             ])
         }
         if picker.onRemove {
-            let ok = picker.confirmingRemove ? "Confirm" : "Remove"
+            let ok: LocalizedStringResource = picker.confirmingRemove ? "Confirm" : "Remove"
             return .custom([.select(ok), .back("Close")])
         }
         return .custom([.moveHorizontal("Choose"), .select("Select"), .back("Close")])
