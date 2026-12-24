@@ -1797,7 +1797,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过片头和前情回顾"
+            "value": "跳过片头和前情提要"
           }
         }
       }
@@ -1808,7 +1808,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使 Mac 睡眠"
+            "value": "让 Mac 睡眠"
           }
         }
       }
@@ -1907,7 +1907,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "再轻点一次使 Mac 睡眠"
+            "value": "再轻点一次让 Mac 睡眠"
           }
         }
       }

@@ -618,7 +618,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电池电量低：合上盖子会再次使 Mac 进入睡眠"
+            "value": "电池电量低：合上盖子会让 Mac 再次进入睡眠。"
           }
         }
       }
@@ -714,7 +714,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "以后再更改"
+            "value": "以后随时能改"
           }
         }
       }
@@ -985,7 +985,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "合上盖子会使 Mac 进入睡眠。"
+            "value": "合上盖子会让 Mac 进入睡眠。"
           }
         }
       }
@@ -1686,7 +1686,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个人都有自己的 App，并各自保持登录。"
+            "value": "每个人都有自己的 App，登录状态各自独立。"
           }
         }
       }
@@ -1736,7 +1736,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选中文本栏后即可使用屏幕键盘"
+            "value": "选中输入框后即可使用屏幕键盘"
           }
         }
       }
@@ -2107,7 +2107,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让 Mac 保持唤醒以响应遥控器，并选取合上盖子时的行为。"
+            "value": "让 Mac 保持唤醒，遥控器随时可用；还能选择合上盖子时的行为。"
           }
         }
       }
@@ -2335,7 +2335,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac 过热：合上盖子会再次使 Mac 进入睡眠"
+            "value": "Mac 过热：合上盖子会让 Mac 再次进入睡眠。"
           }
         }
       }
@@ -2916,7 +2916,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "手机遥控器、游戏控制器和屏幕键盘（在文本栏上按下 Y）。"
+            "value": "手机遥控器、游戏控制器和屏幕键盘（在输入框中按 Y）。"
           }
         }
       }
@@ -3056,7 +3056,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "再按一次使 Mac 睡眠"
+            "value": "再按一次让 Mac 睡眠"
           }
         }
       }
@@ -3697,7 +3697,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过片头和前情回顾"
+            "value": "跳过片头和前情提要"
           }
         }
       }
@@ -3707,7 +3707,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过片头和前情回顾、播放下一集，并设定睡眠定时器。"
+            "value": "跳过片头和前情提要、播放下一集，并设定睡眠定时器。"
           }
         }
       }
@@ -3737,7 +3737,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使 Mac 睡眠"
+            "value": "让 Mac 睡眠"
           }
         }
       }
@@ -4669,7 +4669,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将手机用作遥控器"
+            "value": "用手机当遥控器"
           }
         }
       }
@@ -4679,7 +4679,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将手机用作遥控器"
+            "value": "用手机当遥控器"
           }
         }
       }
