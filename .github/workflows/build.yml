@@ -1,5 +1,9 @@
 name: Build and test
-on: [push, pull_request]
+# Pull requests are tested once, not again for the push to their branch: GitHub is short of Macs.
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
