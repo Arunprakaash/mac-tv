@@ -282,7 +282,9 @@ extension TVController {
             return .json(shares.shares.map { share in
                 let status = shares.status[share.id] ?? .connecting
                 return ["id": share.id, "name": share.name, "address": share.address, "user": share.user,
-                        "connected": status == .connected, "connecting": status == .connecting, "status": status.text]
+                        "connected": status == .connected, "connecting": status == .connecting, "status": status.text,
+                        // NetFS's wrong-password error, so the phone offers to sign in instead of trying again.
+                        "needsSignIn": status == .offline(NetworkShares.message(for: 80))]
             })
         case ("POST", "/shares/add"):
             guard let address = body["address"] as? String,

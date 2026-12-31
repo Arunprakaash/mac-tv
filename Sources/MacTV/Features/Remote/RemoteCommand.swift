@@ -6,6 +6,8 @@ enum RemoteCommand {
 
     case move(Direction), select, selectDown, selectUp, back, home
     case playPause, seek(forward: Bool)
+    /// A place in the movie Mac TV is playing, in seconds.
+    case seekTo(Double)
     case volume(Int), mute
     case text(String), deleteBackward
     case pointer(dx: Double, dy: Double), click, scroll(dy: Double)
@@ -14,6 +16,8 @@ enum RemoteCommand {
     case sleepTimer(minutes: Int)
     case controlCenter
     case nextControl, previousControl, activateBrowser, browserFullscreen, retryBrowser
+    /// The phone's Try again and Close, on what went wrong.
+    case retryPlayback, dismissNotice
     case setting(String, Bool)
     /// Game controller Y: opens the on-screen keyboard, or inserts Space while it's open.
     case keyboard
@@ -32,6 +36,9 @@ enum RemoteCommand {
         case "playpause": self = .playPause
         case "rewind": self = .seek(forward: false)
         case "forward": self = .seek(forward: true)
+        case "seekto":
+            guard let seconds = json["t"] as? Double, seconds.isFinite, seconds >= 0 else { return nil }
+            self = .seekTo(seconds)
         case "volup": self = .volume(6)
         case "voldown": self = .volume(-6)
         case "mute": self = .mute
@@ -56,6 +63,8 @@ enum RemoteCommand {
         case "activatebrowser": self = .activateBrowser
         case "browserfullscreen": self = .browserFullscreen
         case "retrybrowser": self = .retryBrowser
+        case "retryplayback": self = .retryPlayback
+        case "dismissnotice": self = .dismissNotice
         case "setting":
             guard let key = json["k"] as? String, let value = json["v"] as? Bool else { return nil }
             self = .setting(key, value)

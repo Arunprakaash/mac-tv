@@ -577,6 +577,18 @@ final class TVController: NSObject, ObservableObject {
         case .retryBrowser:
             retryExternalBrowser()
             return
+        case .retryPlayback:
+            // The page's own Try again, when that's what failed.
+            if playerFailure != nil { performPlayerRecovery(0) } else { playbackCoordinator.retryPlayback() }
+            return
+        case .dismissNotice:
+            // Nothing is playing behind these two, so closing them goes Home.
+            if playerFailure != nil || playbackCoordinator.iinaEnded { goHome() }
+            playbackCoordinator.clearNotice()
+            return
+        case .seekTo(let seconds):
+            if mode == .movie { playbackCoordinator.moviePlayer?.seek(to: seconds) }
+            return
         case .launch(let id):
             if let service = services.first(where: { $0.id == id }) { open(service) }
             return
@@ -904,6 +916,7 @@ final class TVController: NSObject, ObservableObject {
         playbackCoordinator.closeIINAPlayback()
         playbackCoordinator.closeExternalBrowser()
         playbackCoordinator.resetPlaybackRequest()
+        playbackCoordinator.clearNotice()
         playbackCoordinator.clearCurrentLocalMovie()
         playbackCoordinator.stopMoviePlayer()
         movies = nil

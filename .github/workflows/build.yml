@@ -22,6 +22,9 @@ jobs:
           node Tests/WebPlayback/address.test.cjs
           node Tests/WebPlayback/layout.test.cjs
           MACTV_LANGUAGE=zh-Hans node Tests/WebPlayback/layout.test.cjs
+          node Tests/WebPlayback/states.test.cjs
+          MACTV_LANGUAGE=zh-Hans node Tests/WebPlayback/states.test.cjs
+          node Tests/WebPlayback/flows.test.cjs
           node Tests/WebPlayback/transport.test.cjs
           node Tests/WebPlayback/stillmouse.test.cjs
           node Tests/WebPlayback/reconnect.test.cjs

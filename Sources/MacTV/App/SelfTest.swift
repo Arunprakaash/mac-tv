@@ -68,7 +68,7 @@ enum RemoteSnapshot {
             let open: String
             switch sheet {
             case "apps": open = "document.querySelector('#tab-apps').click();"
-            case "add": open = "document.querySelector('#tab-apps').click(); document.querySelector('.app.add')?.click();"
+            case "add": open = "document.querySelector('#tab-apps').click(); document.querySelector('#open-add')?.click();"
             case "controls": open = "document.querySelector('#open-power').click();"
             default: open = ""
             }
