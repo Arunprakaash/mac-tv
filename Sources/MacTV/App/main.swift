@@ -342,6 +342,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onCommand: { [weak self] in self?.tv.handle($0, from: .remote) },
             state: { [weak self] in self?.tv.remoteState() ?? [:] },
             icon: { [weak self] in self?.tv.iconPNG(for: $0) },
+            tile: { [weak self] in self?.tv.tilePNG(for: $0) },
             routes: { [weak self] in self?.tv.handleAppsRequest($0) },
             onGuestCommand: { [weak self] in self?.tv.handleGuestCommand($0) ?? false },
             ownOrigins: { [weak self] in self?.tv.remoteCoordinator.origins ?? [] },

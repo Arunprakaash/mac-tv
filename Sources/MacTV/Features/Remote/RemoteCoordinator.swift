@@ -198,6 +198,7 @@ final class RemoteCoordinator: ObservableObject {
             state["mode"] = "player"
             state["current"] = ["id": "movies", "name": player.movie.displayTitle]
             state["movie"] = ["time": player.time, "duration": player.duration, "playing": player.playing,
+                              "artwork": tv.movieLibrary.posters[player.movie.path] != nil,
                               "failure": player.engine.renderFailure ?? ""]
         }
         return state
@@ -219,6 +220,13 @@ final class RemoteCoordinator: ObservableObject {
         guard let tv else { return nil }
         if let response = tv.handleSharesRequest(request) { return response }
         if let response = tv.handleJellyfinRequest(request) { return response }
+        // The poster of the movie that's playing, for a paired phone's remote.
+        if request.method == "GET", request.path == "/artwork" {
+            guard let movie = tv.moviePlayer?.movie, let tiff = tv.movieLibrary.posters[movie.path]?.tiffRepresentation,
+                  let jpeg = NSBitmapImageRep(data: tiff)?.representation(using: .jpeg, properties: [.compressionFactor: 0.85])
+            else { return .json(["error": String(localized: "Not found")], status: "404 Not Found") }
+            return HTTPResponse(contentType: "image/jpeg", body: jpeg)
+        }
         if request.method == "POST", request.path == "/wake" {
             let woke = tv.wakeDisplays(force: true)
             let locked = tv.effectiveScreenLocked

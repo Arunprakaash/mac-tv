@@ -351,6 +351,18 @@ enum Icons {
         tiles[id] = nil
         shelfArts[id] = nil
         pngs[id] = nil
+        tilePNGs[id] = nil
+    }
+
+    private static var tilePNGs: [String: Data] = [:]
+
+    /// The dock tile for the phone remote's Apps.
+    static func tilePNG(for service: Service) -> Data? {
+        if let cached = tilePNGs[service.id] { return cached }
+        guard let tiff = tile(for: service)?.tiffRepresentation,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return nil }
+        tilePNGs[service.id] = png
+        return png
     }
 
     static func tile(for service: Service) -> NSImage? {

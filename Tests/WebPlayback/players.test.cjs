@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { script, text } = require('./page.cjs');
 const start = script.indexOf('// The browsers on this Mac, as the Mac lists them');
-const end = script.indexOf('// Apps sheet: launch tiles');
+const end = script.indexOf('// Apps: launch tiles');
 assert.ok(start >= 0 && end > start);
 
 function render(...args) {

@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mac TV">
-<meta name="theme-color" content="#0a0b0e">
+<meta name="theme-color" content="#0b0b0b">
 <title>Mac TV Remote</title>
 <link rel="apple-touch-icon" href="/appicon.png">
 <link rel="icon" type="image/png" href="/appicon.png">
@@ -17,48 +17,61 @@
 <body>
 <main>
   <header>
-    <div style="min-width:0">
-      <h1><img src="/appicon.png" alt="Mac TV"></h1>
+    <div class="tv">
+      <h1 id="tv-name"></h1>
       <div class="status" hidden><span class="dot" id="dot"></span><span id="status"></span><button type="button" class="status-action" id="status-wake" hidden>Wake</button></div>
     </div>
     <div class="actions">
-      <button class="round" id="open-apps" aria-label="Apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></button>
-      <button class="round" id="open-power" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <button class="round more" id="open-power" aria-label="Settings"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     </div>
   </header>
 
   <p class="note" id="guest-note">Guest remote · playback controls only</p>
   <div class="tabs" role="tablist" aria-label="Remote mode">
-    <button role="tab" id="tab-click" class="on">Clickpad</button>
-    <button role="tab" id="tab-touch">Touchpad</button>
+    <button role="tab" id="tab-remote" class="on" aria-selected="true" aria-controls="remote-view">Remote</button>
+    <button role="tab" id="tab-apps" aria-selected="false" aria-controls="apps-view">Apps</button>
   </div>
 
-  <div class="surface" id="clickpad" aria-label="Swipe or tap an arrow to move, tap the middle to select">
-    <div class="ring">
-    <button type="button" class="chev up" data-dir="up" aria-label="Move up"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
-    <button type="button" class="chev down" data-dir="down" aria-label="Move down"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
-    <button type="button" class="chev left" data-dir="left" aria-label="Move left"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <button type="button" class="chev right" data-dir="right" aria-label="Move right"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-    <button type="button" class="ok" id="ok" aria-label="Select">OK</button>
+  <div class="view" id="remote-view">
+  <div class="stage">
+    <div class="surface" id="clickpad" aria-label="Swipe or tap an arrow to move, tap the middle to select">
+      <div class="ring">
+        <button type="button" class="dir up" data-dir="up" aria-label="Move up"></button>
+        <button type="button" class="dir down" data-dir="down" aria-label="Move down"></button>
+        <button type="button" class="dir left" data-dir="left" aria-label="Move left"></button>
+        <button type="button" class="dir right" data-dir="right" aria-label="Move right"></button>
+        <button type="button" class="ok" id="ok" aria-label="Select"></button>
+      </div>
     </div>
-  </div>
-  <div class="surface" id="touchpad">
-    <div class="hint" id="touchpad-hint">Drag to move · tap to click · two fingers to scroll</div>
-    <div class="touchpad-permission" id="touchpad-permission" hidden>
-      <p class="note" id="touchpad-permission-note" role="status"></p>
-      <button type="button" class="pill" id="touchpad-settings">Open Mac settings</button>
-    </div>
+    <button type="button" class="round corner" id="open-text" aria-label="Open website or type on TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+    <button type="button" class="round corner right" id="power" aria-label="Screen off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
   </div>
 
   <div class="keys">
-    <button class="key" data-a="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <button class="key home" data-a="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg><span>Home</span></button>
-    <button class="key primary" data-a="playpause" data-h="tap" aria-label="Play or pause"><svg viewBox="0 0 24 24" fill="#000"><path d="M3 5v14l8-7z"/><rect x="14" y="5" width="3" height="14" rx="1"/><rect x="19" y="5" width="3" height="14" rx="1"/></svg></button>
-    <button class="key" data-a="mute" aria-label="Mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg></button>
-    <button class="key" data-a="rewind" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6v12l-8-6z"/><path d="M21 6v12l-8-6z"/></svg></button>
-    <button class="key" data-a="voldown" aria-label="Volume down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 12h5"/></svg></button>
-    <button class="key" data-a="volup" aria-label="Volume up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 12h5M18.5 9.5v5"/></svg></button>
-    <button class="key" data-a="forward" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 6v12l8-6z"/><path d="M3 6v12l8-6z"/></svg></button>
+    <button class="key" data-a="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5l-7 7 7 7"/></svg></button>
+    <button class="key home" data-a="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="1.5"/><path d="M9 20.5h6"/></svg></button>
+    <button class="key" data-a="playpause" data-h="tap" aria-label="Play or pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6v12l9-6z"/><path d="M16 6v12M20.5 6v12"/></svg></button>
+    <div class="volume">
+      <button data-a="volup" aria-label="Volume up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button data-a="voldown" aria-label="Volume down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
+    </div>
+    <button class="key" data-a="mute" aria-label="Mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6L7 9.5H4v5h3l4 3.5z"/><path d="M14.5 9.5v5M17.5 7.5v9M20.5 9.5v5"/><path d="M4 4l16 16"/></svg></button>
+  </div>
+
+  <div class="now">
+    <div class="now-on" id="now" hidden>
+      <img id="now-art" alt="" hidden>
+      <div id="now-title"></div>
+    </div>
+    <div class="transport">
+      <button data-a="rewind" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 6v12L3 12zM21 6v12l-8.5-6z"/></svg></button>
+      <button data-a="playpause" data-h="tap" id="now-play" aria-label="Play or pause"><svg viewBox="0 0 24 24" fill="currentColor"><path class="play" d="M6 4v16l14-8z"/><path class="pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button data-a="forward" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 6v12l8.5-6zM3 6v12l8.5-6z"/></svg></button>
+    </div>
+    <div id="now-progress" hidden>
+      <div class="bar" aria-hidden="true"><span id="now-bar"></span></div>
+      <div class="times"><span id="now-time"></span><span id="now-duration"></span></div>
+    </div>
   </div>
 
   <div id="browser-controls" class="browser-controls" hidden aria-label="Browser controls">
@@ -77,8 +90,14 @@
     <p class="note" id="iina-status" role="status" aria-live="polite" hidden></p>
     <p class="note err" id="iina-error" role="status" aria-live="polite" hidden></p>
   </div>
+  </div>
 
-  <button class="row-btn text-tools" id="open-text" aria-label="Open website or type on TV">Open website or type</button>
+  <div class="view" id="apps-view" hidden>
+    <div class="edit-head" id="edit-head" hidden><span>Edit apps</span><button class="pill on" id="edit-apps">Finish</button></div>
+    <p class="note" id="edit-note" hidden>Pinned favourites appear first. Move apps within favourites or other apps. To put a built-in app back, use Add App on the TV.</p>
+    <p class="note" id="apps-msg" role="status" aria-live="polite" hidden></p>
+    <div class="apps" id="apps"></div>
+  </div>
 </main>
 
 <div class="scrim" id="text-sheet">
@@ -97,16 +116,6 @@
     <input id="typed" placeholder="Type on the TV…" aria-label="Type on the TV" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false">
     <button type="button" data-a="backspace" aria-label="Delete"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H8l-6 7 6 7h13z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button>
   </form>
-  </div>
-</div>
-
-<div class="scrim" id="apps-sheet">
-  <div class="sheet" role="dialog" aria-label="Apps">
-    <div class="sheet-head"><span id="apps-title">Open on TV</span><div><button class="pill" id="edit-apps">Edit</button><button class="pill" data-close>Done</button></div></div>
-    <button class="row-btn" id="open-files">📁  Files on Mac</button>
-    <div class="apps" id="apps"></div>
-    <p class="note" id="edit-note" hidden>Pinned favourites appear first. Move apps within favourites or other apps. To put a built-in app back, use Add App on the TV.</p>
-    <p class="note" id="apps-msg" role="status" aria-live="polite" hidden></p>
   </div>
 </div>
 
@@ -208,6 +217,7 @@
       <div class="section-label">Remotes</div>
       <div class="group">
         <button class="row nav" data-page="page-devices"><span>Paired devices</span><span class="value" id="devices-count"></span></button>
+        <button class="row nav" data-page="page-touchpad"><span>Touchpad</span></button>
       </div>
 
       <button class="tile wide" id="sleep">Sleep Mac</button>
@@ -253,6 +263,17 @@
       <p class="footnote" id="jellyfin-msg" role="status" aria-live="polite">Its movies appear in Movies on the TV.</p>
     </section>
 
+    <section class="page" id="page-touchpad" hidden>
+      <div class="page-head"><button class="back" data-back>Settings</button><span>Touchpad</span></div>
+      <div id="touchpad">
+        <div class="hint" id="touchpad-hint">Drag to move · tap to click · two fingers to scroll</div>
+        <div class="touchpad-permission" id="touchpad-permission" hidden>
+          <p class="note" id="touchpad-permission-note" role="status"></p>
+          <button type="button" class="pill" id="touchpad-settings">Open Mac settings</button>
+        </div>
+      </div>
+    </section>
+
     <section class="page" id="page-devices" hidden>
       <div class="page-head"><button class="back" data-back>Settings</button><span>Paired devices</span></div>
       <div class="group" id="devices"></div>
@@ -263,12 +284,27 @@
 </div>
 
 <div id="pair">
-  <h1>Pair with your TV</h1>
-  <p>Enter the 6-digit code chosen on the TV. It determines this phone’s access.</p>
-  <input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="Pairing code">
-  <input id="device-name" maxlength="60" placeholder="Device name (optional)" aria-label="Device name">
-  <button id="pair-btn">Pair</button>
-  <p id="pair-err"></p>
+  <div class="pair-body">
+    <div class="pair-code">
+      <h1>Enter the code on your TV</h1>
+      <p>Mac TV</p>
+      <div class="digits" id="digits" role="group" aria-label="Pairing code"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <p id="pair-err" role="alert"></p>
+    </div>
+    <div class="pad">
+      <button type="button" data-digit="1">1</button>
+      <button type="button" data-digit="2">2</button>
+      <button type="button" data-digit="3">3</button>
+      <button type="button" data-digit="4">4</button>
+      <button type="button" data-digit="5">5</button>
+      <button type="button" data-digit="6">6</button>
+      <button type="button" data-digit="7">7</button>
+      <button type="button" data-digit="8">8</button>
+      <button type="button" data-digit="9">9</button>
+      <button type="button" data-digit="0">0</button>
+      <button type="button" class="erase" id="erase" aria-label="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H8l-6 7 6 7h13z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button>
+    </div>
+  </div>
 </div>
 
 <script src="remote.js"></script>

@@ -20,6 +20,8 @@ final class RemoteServer {
     private let onGuestCommand: GuestCommandHandler?
     private let state: StateProvider
     private let icon: IconProvider
+    /// The app's wide home screen tile.
+    private let tile: IconProvider
     private let routes: Routes
     private let ownOrigins: Origins
     private let bonjourServiceType: String?
@@ -50,7 +52,7 @@ final class RemoteServer {
     var activeConnectionCount: Int { clients.count }
 
     init(token: String, onCommand: @escaping CommandHandler, state: @escaping StateProvider,
-         icon: @escaping IconProvider, routes: @escaping Routes,
+         icon: @escaping IconProvider, tile: @escaping IconProvider = { _ in nil }, routes: @escaping Routes,
          pairing: PairingStore = PairingStore(), defaults: UserDefaults = .standard,
          now: @escaping () -> Date = Date.init, limits: Limits = Limits(),
          onGuestCommand: GuestCommandHandler? = nil, ownOrigins: @escaping Origins = { [] },
@@ -67,6 +69,7 @@ final class RemoteServer {
         self.onGuestCommand = onGuestCommand
         self.state = state
         self.icon = icon
+        self.tile = tile
         self.routes = routes
     }
 
@@ -325,7 +328,7 @@ final class RemoteServer {
         if request.method == "GET", request.path == "/manifest.webmanifest" {
             let manifest: [String: Any] = [
                 "name": "Mac TV Remote", "short_name": "Mac TV", "display": "standalone",
-                "background_color": "#0a0b0e", "theme_color": "#0a0b0e", "start_url": "/", "id": "/", "scope": "/",
+                "background_color": "#0b0b0b", "theme_color": "#0b0b0b", "start_url": "/", "id": "/", "scope": "/",
                 "icons": [["src": "/appicon.png", "sizes": "1024x1024", "type": "image/png"]],
             ]
             var response = HTTPResponse.json(manifest)
@@ -335,6 +338,12 @@ final class RemoteServer {
         // App icons are public artwork; the phone shows them before pairing too.
         if request.method == "GET", request.path.hasPrefix("/icon/") {
             guard let png = icon(String(request.path.dropFirst("/icon/".count))) else {
+                return .json(["error": String(localized: "No icon")], status: "404 Not Found")
+            }
+            return HTTPResponse(contentType: "image/png", body: png)
+        }
+        if request.method == "GET", request.path.hasPrefix("/tile/") {
+            guard let png = tile(String(request.path.dropFirst("/tile/".count))) else {
                 return .json(["error": String(localized: "No icon")], status: "404 Not Found")
             }
             return HTTPResponse(contentType: "image/png", body: png)
