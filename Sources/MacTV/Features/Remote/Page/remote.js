@@ -212,6 +212,7 @@ function send(a, extra, kind = 'tick') {
 
 // State: connection, the app list, settings.
 let appsShown = '', apps = [], tvSheet = '', currentLocalMovie = null, iinaInstalled = false;
+let screenAsleep = false;
 let stateGeneration = 0, appMutationPending = false, displayChanging = false, availableDisplays = [];
 let stateInFlight = null;
 async function refresh(duringMutation = false) {
@@ -240,7 +241,14 @@ async function readState() {
     if (s.networkWake && typeof s.networkWake === 'object') updateWakeInfo(s.networkWake);
     updateTouchpadPermission(s);
     document.body.classList.toggle('guest', s.guest === true);
-    if (s.guest === true) document.querySelectorAll('.scrim.show').forEach(sheet => sheet.classList.remove('show'));
+    $('#tv-name').textContent = typeof s.device === 'string' && s.device || 'Mac TV';
+    screenAsleep = s.displaysSleeping === true;
+    $('#power').setAttribute('aria-label', screenAsleep ? t('Wake screen') : t('Screen off'));
+    showNow(s);
+    if (s.guest === true) {
+      document.querySelectorAll('.scrim.show').forEach(sheet => sheet.classList.remove('show'));
+      if (!$('#apps-view').hidden) tab('remote');
+    }
     const focused = appFocus();
     apps = s.apps;
     currentLocalMovie = s.currentLocalMovie || null;
@@ -290,6 +298,50 @@ async function readState() {
   }
 }
 
+// What's on: the app or movie, with its place in a movie that Mac TV plays itself.
+const clock = seconds => {
+  const total = Math.max(0, Math.floor(seconds)), pad = n => String(n).padStart(2, '0');
+  const h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60;
+  return (h ? h + ':' + pad(m) : m) + ':' + pad(total % 60);
+};
+let artShown = '';
+function showNow(s) {
+  const title = s.mode === 'player' ? s.current?.name || s.currentLocalMovie?.title || '' : '';
+  document.body.classList.toggle('playing', !!title);
+  $('#now').hidden = !title;
+  $('#now-title').textContent = title;
+  const { time, duration, playing } = s.movie || {};
+  $('#now-play').classList.toggle('playing', !!title && playing === true);
+  showArt(s, title);
+  const timed = !!title && Number.isFinite(time) && duration > 0;
+  $('#now-progress').hidden = !timed;
+  if (!timed) return;
+  $('#now-bar').style.width = Math.min(100, Math.max(0, time / duration * 100)) + '%';
+  $('#now-time').textContent = clock(time);
+  $('#now-duration').textContent = clock(duration);
+}
+// The movie's poster, or the wide tile of the app that's open. Changes only when what's on does.
+async function showArt(s, title) {
+  const app = title && (s.apps || []).find(app => app.id === s.current?.id && app.icon);
+  const wanted = app ? 'app ' + app.id : title && s.movie?.artwork && s.guest !== true ? 'movie ' + title : '';
+  if (wanted === artShown) return;
+  artShown = wanted;
+  const art = $('#now-art');
+  const show = shown => { art.hidden = !shown; document.body.classList.toggle('art', shown); };
+  show(false);
+  if (art.src.startsWith('blob:')) URL.revokeObjectURL(art.src);
+  if (!wanted) return;
+  art.className = app ? 'tile' : '';
+  art.onload = () => show(true);
+  art.onerror = () => show(false);
+  if (app) { art.src = `${base}/tile/${encodeURIComponent(app.id)}`; return; }
+  try {
+    // Posters are private to paired phones, so they're asked for with the key.
+    const reply = await fetch(base + '/artwork', { headers: { 'X-Couch-Key': key } });
+    if (reply.ok && artShown === wanted) art.src = URL.createObjectURL(await reply.blob());
+  } catch { artShown = ''; }
+}
+
 // Settings choices: a list with a checkmark, in place of a dropdown.
 function choiceRow(title, detail, selected, disabled, onPick) {
   const row = document.createElement('button');
@@ -328,7 +380,7 @@ function renderPlayerChoices(current, braveInstalled, players) {
     choiceRow(player.name, '', player === selected, false, () => choosePlayer(player.id))));
 }
 
-// Apps sheet: launch tiles, or accessible controls for arranging the same apps.
+// Apps: launch tiles, or accessible controls for arranging the same apps.
 let editing = false;
 function appFocus() {
   const active = document.activeElement;
@@ -341,7 +393,10 @@ function appArt(app) {
   art.className = 'art';
   if (app.icon) {
     const img = document.createElement('img');
-    img.src = `${base}/icon/${encodeURIComponent(app.id)}?v=${encodeURIComponent(appsShown.length)}`;
+    // The TV's wide tile, or the plain icon if the Mac has no tile for it.
+    const version = `${encodeURIComponent(app.id)}?v=${encodeURIComponent(appsShown.length)}`;
+    img.src = `${base}/tile/${version}`;
+    img.onerror = () => { img.onerror = null; img.className = 'square'; img.src = `${base}/icon/${version}`; };
     img.alt = '';
     art.appendChild(img);
   } else {
@@ -390,8 +445,8 @@ async function changeApp(path, body, message) {
 }
 function renderApps(focused = appFocus()) {
   const box = $('#apps');
-  const sheet = $('#apps-sheet .sheet');
-  const scrollTop = sheet.scrollTop;
+  const view = $('#apps-view');
+  const scrollTop = view.scrollTop;
   box.textContent = '';
   box.classList.toggle('editing', editing);
   box.setAttribute('aria-busy', String(appMutationPending));
@@ -446,22 +501,21 @@ function renderApps(focused = appFocus()) {
     if (app.pinned) b.appendChild(favouriteBadge());
     b.setAttribute('aria-label', app.pinned ? t('Open {0}, favourite', app.name) : t('Open {0}', app.name));
     b.onclick = () => {
-      closeSheets();
+      tab('remote');
       send('launch', { id: app.id }, 'tap');
     };
     box.appendChild(b);
   }
-  const add = document.createElement('button');
-  add.className = 'app add';
-  add.innerHTML = `<span class="art">+</span><span>${t('Add app')}</span>`;
-  add.onclick = () => { haptic('tick'); openAdd(); };
-  box.appendChild(add);
-  $('#edit-apps').textContent = editing ? t('Finish') : t('Edit');
-  $('#edit-apps').classList.toggle('on', editing);
+  if (!editing) {
+    box.append(
+      toolTile('files', t('Files on Mac'), '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', openFiles),
+      toolTile('add', t('Add app'), '<path d="M12 5v14M5 12h14"/>', openAdd),
+      toolTile('edit', t('Edit apps'), '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', () => setEditing(true)));
+  }
+  $('#edit-head').hidden = !editing;
   $('#edit-apps').disabled = appMutationPending;
   $('#edit-note').hidden = !editing;
-  $('#apps-title').textContent = editing ? t('Edit apps') : t('Open on TV');
-  if (focused && $('#apps-sheet').classList.contains('show') && !$('#pair').classList.contains('show')) {
+  if (focused && !view.hidden && !$('#pair').classList.contains('show')) {
     const buttons = [...box.querySelectorAll('button[data-app-id]')];
     const sameApp = buttons.filter(button => button.dataset.appId === focused.id && !button.disabled);
     const target = sameApp.find(button => button.dataset.action === focused.action) || sameApp[0]
@@ -469,9 +523,26 @@ function renderApps(focused = appFocus()) {
       || $('#edit-apps');
     target.focus({ preventScroll: true });
   }
-  sheet.scrollTop = scrollTop;
+  view.scrollTop = scrollTop;
 }
-$('#edit-apps').onclick = () => { haptic('tick'); editing = !editing; appMessage(''); renderApps(); };
+// A grey tile after the apps, for something that isn't one.
+function toolTile(kind, label, path, onClick) {
+  const tile = document.createElement('button');
+  tile.className = `app tool ${kind}`;
+  tile.innerHTML = `<span class="art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
+  const name = document.createElement('span');
+  name.textContent = label;
+  tile.appendChild(name);
+  tile.onclick = () => { haptic('tick'); onClick(); };
+  return tile;
+}
+function setEditing(on) {
+  editing = on;
+  appMessage('');
+  renderApps();
+  $('#apps-view').scrollTop = 0;
+}
+$('#edit-apps').onclick = () => { haptic('tick'); setEditing(false); };
 
 // File IDs come from the server and remain opaque; names are always rendered as text.
 let fileTrail = [], fileEntries = [], fileNext = null, selectedMovie = null, fileGeneration = 0;
@@ -539,14 +610,14 @@ function renderFiles() {
     list.appendChild(empty);
   }
 }
-$('#open-files').onclick = () => {
-  haptic('tick'); $('#apps-sheet').classList.remove('show'); $('#files-sheet').classList.add('show');
+function openFiles() {
+  $('#files-sheet').classList.add('show');
   fileTrail = []; fileEntries = []; fileNext = null; $('#files-filter').value = '';
   selectedMovie = currentLocalMovie;
   $('#movie-options').hidden = !selectedMovie; $('#subtitle-panel').hidden = true;
   if (selectedMovie) $('#movie-name').textContent = selectedMovie.title;
   updateMovieOptions(); loadFiles();
-};
+}
 $('#files-back').onclick = () => { if (fileTrail.length) { fileTrail.pop(); $('#files-filter').value = ''; loadFiles(); } };
 $('#files-filter').addEventListener('input', renderFiles);
 $('#files-more').onclick = () => { if (fileNext != null) loadFiles(true); };
@@ -602,7 +673,6 @@ $('#subtitle-search-web').onclick = () => {
 };
 
 function openAdd() {
-  $('#apps-sheet').classList.remove('show');
   $('#add-sheet').classList.add('show');
   $('#add-msg').textContent = '';
   $('#add-msg').className = 'note';
@@ -667,20 +737,59 @@ async function searchMac() {
 }
 
 // A six-digit code is exchanged once for a separate device credential.
-function showPair() { if ($('#pair').classList.contains('show')) return; $('#pair').classList.add('show'); setTimeout(() => $('#code').focus(), 50); }
+function showPair() { if ($('#pair').classList.contains('show')) return; $('#pair').classList.add('show'); }
 async function pair(code, name) {
   const data = await request('/pair', { code, name }, false);
   key = data.token;
   store.set(key);
   $('#pair').classList.remove('show');
   $('#pair-err').textContent = '';
-  $('#code').value = '';
   return refresh();
 }
-$('#pair-btn').onclick = async () => {
-  try { await pair($('#code').value.trim(), $('#device-name').value.trim()); haptic('tap'); }
-  catch (e) { haptic('error'); $('#pair-err').textContent = e.message; }
-};
+// The code goes in on the page's own keypad (or a real keyboard), and pairs on its last digit.
+let code = '', checkingCode = false;
+function showCode() {
+  [...$('#digits').children].forEach((box, index) => {
+    box.textContent = code[index] || '';
+    box.classList.toggle('next', index === code.length);
+  });
+  $('#pair').classList.toggle('busy', checkingCode);
+}
+// What Paired devices calls this phone.
+function phoneName() {
+  const agent = navigator.userAgent;
+  if (/iPhone/.test(agent)) return 'iPhone';
+  if (/iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) return 'iPad';
+  return /Android/.test(agent) ? t('Android phone') : t('Phone');
+}
+async function enterCode(next) {
+  if (checkingCode) return;
+  code = next.replace(/\D/g, '').slice(0, 6);
+  $('#pair-err').textContent = '';
+  $('#digits').classList.remove('wrong');
+  if (code.length < 6) { showCode(); return; }
+  checkingCode = true;
+  showCode();
+  try { await pair(code, phoneName()); haptic('tap'); }
+  catch (e) {
+    haptic('error');
+    $('#pair-err').textContent = e.message;
+    $('#digits').classList.add('wrong');
+  } finally {
+    code = '';
+    checkingCode = false;
+    showCode();
+  }
+}
+document.querySelectorAll('[data-digit]').forEach(b => b.onclick = () => { haptic('tick'); enterCode(code + b.dataset.digit); });
+$('#erase').onclick = () => { haptic('tick'); enterCode(code.slice(0, -1)); };
+document.addEventListener('keydown', e => {
+  if (!$('#pair').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/^\d$/.test(e.key)) enterCode(code + e.key);
+  else if (e.key === 'Backspace') enterCode(code.slice(0, -1));
+});
+document.addEventListener('paste', e => { if ($('#pair').classList.contains('show')) enterCode(e.clipboardData.getData('text')); });
+showCode();
 // A list row: a name with a detail under it, and its buttons on the right.
 function itemRow(title, detail, buttons) {
   const row = document.createElement('div');
@@ -823,7 +932,7 @@ $('#revoke-all').onclick = async () => {
 };
 
 // Buttons
-document.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => send(b.dataset.a, {}, b.dataset.h || 'tick')));
+document.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => send(b.dataset.a, {}, b.dataset.h || 'tick').then(() => { if (b.dataset.a === 'playpause') refresh(); })));
 $('#browser-retry').onclick = () => send('retrybrowser', {}, 'tap').then(refresh);
 let websiteOpening = false;
 $('#open-website').onsubmit = async e => {
@@ -954,12 +1063,12 @@ const closeSheets = () => {
   const closingText = $('#text-sheet').classList.contains('show');
   document.querySelectorAll('.scrim').forEach(s => s.classList.remove('show'));
   if (closingText) $('#open-text').focus();
-  if (editing) { editing = false; renderApps(); }
 };
 document.querySelectorAll('.scrim').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeSheets(); }));
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets);
 $('#open-text').onclick = () => { haptic('tick'); $('#text-sheet').classList.add('show'); $('#text-sheet [data-close]').focus(); };
-$('#open-apps').onclick = () => { haptic('tick'); refresh(); $('#apps-sheet').classList.add('show'); };
+// Like a TV remote's power key: the screen goes off, and the same key wakes it.
+$('#power').onclick = () => { if (screenAsleep) wakeScreen(); else send('screenoff', {}, 'tap').then(refresh); };
 $('#open-power').onclick = () => { haptic('tick'); resetSleep(); showPage('settings-main'); refresh(); loadDevices(); loadShares(); loadJellyfin(); $('#power-sheet').classList.add('show'); };
 // Settings opens sub-pages in place, each with a way back.
 function showPage(id) {
@@ -1035,17 +1144,20 @@ $('#sleep').onclick = () => {
 
 // Tabs
 function tab(which) {
-  $('#tab-click').classList.toggle('on', which === 'click');
-  $('#tab-touch').classList.toggle('on', which === 'touch');
-  $('#clickpad').style.display = which === 'click' ? 'block' : 'none';
-  $('#touchpad').style.display = which === 'touch' ? 'block' : 'none';
-  try { localStorage.setItem('mactvTab', which); } catch {}
+  const onApps = which === 'apps';
+  $('#remote-view').hidden = onApps;
+  $('#apps-view').hidden = !onApps;
+  document.body.classList.toggle('on-apps', onApps);
+  for (const [button, on] of [[$('#tab-remote'), !onApps], [$('#tab-apps'), onApps]]) {
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-selected', String(on));
+  }
+  if (editing) setEditing(false);
 }
-$('#tab-click').onclick = () => { haptic('tick'); tab('click'); };
-$('#tab-touch').onclick = () => { haptic('tick'); tab('touch'); };
-try { if (localStorage.getItem('mactvTab') === 'touch') tab('touch'); } catch {}
+$('#tab-remote').onclick = () => { haptic('tick'); tab('remote'); };
+$('#tab-apps').onclick = () => { haptic('tick'); refresh(); tab('apps'); };
 
-// Clickpad: tap an arrow on the ring or swipe anywhere; hold an arrow to repeat; tap the middle
+// Clickpad: tap a dot on the ring or swipe anywhere; hold a dot to repeat; tap the middle
 // for OK. Taps outside the ring do nothing.
 (() => {
   const pad = $('#clickpad');
@@ -1200,7 +1312,7 @@ $('#touchpad-settings').onclick = async () => {
 const initialCode = /^\d{6}$/.test(qrCode) ? qrCode : (/^\d{6}$/.test(key) ? key : '');
 if (initialCode) {
   if (/^\d{6}$/.test(key)) { key = ''; store.set(''); }
-  pair(initialCode, 'Phone').catch(() => { $('#code').value = ''; showPair(); });
+  pair(initialCode, phoneName()).catch(showPair);
 } else { refresh(); }
 let pausedForSleep = false;
 document.addEventListener('pointerdown', () => { pausedForSleep = false; }, true);

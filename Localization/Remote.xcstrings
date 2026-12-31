@@ -166,6 +166,17 @@
         }
       }
     },
+    "Android phone": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安卓手机"
+          }
+        }
+      }
+    },
     "Apps": {
       "extractionState": "manual",
       "localizations": {
@@ -309,17 +320,6 @@
         }
       }
     },
-    "Clickpad": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "点按板"
-          }
-        }
-      }
-    },
     "Connect": {
       "extractionState": "manual",
       "localizations": {
@@ -397,28 +397,6 @@
         }
       }
     },
-    "Device name": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设备名称"
-          }
-        }
-      }
-    },
-    "Device name (optional)": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设备名称（可选）"
-          }
-        }
-      }
-    },
     "Display": {
       "extractionState": "manual",
       "localizations": {
@@ -474,17 +452,6 @@
         }
       }
     },
-    "Edit": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "编辑"
-          }
-        }
-      }
-    },
     "Edit apps": {
       "extractionState": "manual",
       "localizations": {
@@ -518,13 +485,13 @@
         }
       }
     },
-    "Enter the 6-digit code chosen on the TV. It determines this phone’s access.": {
+    "Enter the code on your TV": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入电视上显示的 6 位配对码。它决定这部手机的权限。"
+            "value": "输入电视上的配对码"
           }
         }
       }
@@ -819,6 +786,10 @@
         }
       }
     },
+    "Mac TV": {
+      "extractionState": "manual",
+      "shouldTranslate": false
+    },
     "Mac TV looks up the app's official icon for you.": {
       "extractionState": "manual",
       "localizations": {
@@ -1072,10 +1043,6 @@
         }
       }
     },
-    "OK": {
-      "extractionState": "manual",
-      "shouldTranslate": false
-    },
     "Off": {
       "extractionState": "manual",
       "localizations": {
@@ -1127,28 +1094,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开网站…"
-          }
-        }
-      }
-    },
-    "Open on TV": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在电视上打开"
-          }
-        }
-      }
-    },
-    "Open website or type": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开网站或输入文字"
           }
         }
       }
@@ -1241,17 +1186,6 @@
         }
       }
     },
-    "Pair": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "配对"
-          }
-        }
-      }
-    },
     "Pair with the TV first.": {
       "extractionState": "manual",
       "localizations": {
@@ -1259,17 +1193,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "请先与电视配对。"
-          }
-        }
-      }
-    },
-    "Pair with your TV": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "与电视配对"
           }
         }
       }
@@ -1303,6 +1226,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "密码"
+          }
+        }
+      }
+    },
+    "Phone": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手机"
           }
         }
       }
@@ -1424,6 +1358,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "上一个控件"
+          }
+        }
+      }
+    },
+    "Remote": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遥控器"
           }
         }
       }
@@ -2286,17 +2231,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "☆ 置顶收藏"
-          }
-        }
-      }
-    },
-    "📁  Files on Mac": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "📁  Mac 上的文件"
           }
         }
       }

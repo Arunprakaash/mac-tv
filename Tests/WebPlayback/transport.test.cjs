@@ -66,13 +66,12 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   await run('refresh()');
   assert.equal(readCount, 2, 'unpaired polling never contacts state');
   const pairSource = source.slice(source.indexOf('function showPair()'), source.indexOf('async function pair(', source.indexOf('function showPair()')));
-  let shown = false, focuses = 0, scheduled = 0;
-  const pairElements = { '#pair': { classList: { contains: () => shown, add: () => { shown = true; } } }, '#code': { focus: () => { focuses++; } } };
-  const pairContext = vm.createContext({ $: s => pairElements[s], setTimeout: fn => { scheduled++; fn(); } });
+  let shown = false, openings = 0;
+  const pairElements = { '#pair': { classList: { contains: () => shown, add: () => { shown = true; openings++; } } } };
+  const pairContext = vm.createContext({ $: s => pairElements[s] });
   vm.runInContext(pairSource, pairContext);
   vm.runInContext('showPair(); showPair(); showPair()', pairContext);
-  assert.equal(scheduled, 1, 'pairing focus is scheduled only on transition');
-  assert.equal(focuses, 1);
+  assert.equal(openings, 1, 'pairing opens once, so polling never disturbs a code being entered');
 
   const start = source.indexOf('// Clickpad:');
   const end = source.indexOf('// Touchpad:', start);

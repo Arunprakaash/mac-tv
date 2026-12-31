@@ -43,6 +43,7 @@ import Testing
         }
         #expect(request("/apps/remove", token: guest).status == "403 Forbidden")
         #expect(request("/system/pointer-settings", token: guest).status == "403 Forbidden")
+        #expect(request("/artwork", token: guest).status == "403 Forbidden")
         #expect(request("/apps/remove", token: owner).status == "200 OK")
         #expect(commands == 1 && routed == 1)
         let stateResponse = server.respond(to: HTTPRequest(method: "GET", path: "/state", query: [:], headers: ["x-couch-key": guest], body: Data()))

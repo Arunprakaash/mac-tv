@@ -67,8 +67,8 @@ enum RemoteSnapshot {
             try? await Task.sleep(for: .seconds(2))
             let open: String
             switch sheet {
-            case "apps": open = "document.querySelector('#open-apps').click();"
-            case "add": open = "document.querySelector('#open-apps').click(); document.querySelector('.app.add')?.click();"
+            case "apps": open = "document.querySelector('#tab-apps').click();"
+            case "add": open = "document.querySelector('#tab-apps').click(); document.querySelector('.app.add')?.click();"
             case "controls": open = "document.querySelector('#open-power').click();"
             default: open = ""
             }
