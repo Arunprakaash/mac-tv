@@ -418,6 +418,16 @@ final class RemoteServer {
                 if let current = snapshot["current"] as? [String: Any], current["id"] as? String == "movies" {
                     snapshot["current"] = ["id": "movies", "name": String(localized: "Movie")]
                 }
+                // What a guest sees names no movie, and they can't fix what went wrong.
+                snapshot.removeValue(forKey: "artwork")
+                if let opening = snapshot["opening"] as? [String: Any], opening["id"] as? String == "movies" {
+                    snapshot["opening"] = ["id": "movies", "name": String(localized: "Movie")]
+                }
+                if var notice = snapshot["notice"] as? [String: Any] {
+                    if notice["app"] as? String == "" { notice["title"] = String(localized: "Movie") }
+                    notice.removeValue(forKey: "message")
+                    snapshot["notice"] = notice
+                }
             }
             return .json(snapshot)
         case ("POST", "/cmd"):
@@ -448,7 +458,7 @@ final class RemoteServer {
     }
     private static func guestAllowsWithoutContext(_ command: RemoteCommand) -> Bool {
         switch command {
-        case .home, .playPause, .seek, .volume, .mute, .activateBrowser, .browserFullscreen:
+        case .home, .playPause, .seek, .seekTo, .volume, .mute, .activateBrowser, .browserFullscreen:
             return true
         default: return false
         }
@@ -456,7 +466,7 @@ final class RemoteServer {
 
     private static func guestAllows(_ command: RemoteCommand) -> Bool {
         switch command {
-        case .move, .select, .selectDown, .selectUp, .back, .home, .playPause, .seek, .volume, .mute,
+        case .move, .select, .selectDown, .selectUp, .back, .home, .playPause, .seek, .seekTo, .volume, .mute,
              .text, .deleteBackward, .nextControl, .previousControl,
              .activateBrowser, .browserFullscreen, .retryBrowser:
             return true

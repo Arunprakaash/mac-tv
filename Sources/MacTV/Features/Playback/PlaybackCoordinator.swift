@@ -32,12 +32,21 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     @Published private var iinaSession: IINAPlaybackSession?
     @Published private(set) var iinaPlaybackError: String?
     @Published private(set) var iinaPlaybackStatus = ""
+    @Published private(set) var iinaOpening = false
 
     // External Browser: an app-mode window of Brave or another Chromium browser
     @Published private(set) var externalBrowser: BrowserSession?
     @Published private(set) var externalBrowserService: Service?
     @Published private(set) var externalBrowserError: String?
     @Published private(set) var externalBrowserOpening = false
+
+    // What went wrong last, kept for the phone remote, and how to try again
+    @Published private(set) var notice: PlaybackNotice?
+    /// The movie the notice is about, for its poster on the phone.
+    private(set) var noticeMovie: Movie?
+    private var retry: (() -> Void)?
+    /// A movie that's been chosen but isn't on the TV yet.
+    @Published private(set) var openingMovie: Movie?
 
     private var playbackRequest = UUID()
 
@@ -58,8 +67,52 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         iinaSession != nil
     }
 
+    /// IINA was playing for Mac TV and has quit.
+    var iinaEnded: Bool {
+        iinaSession.map { !$0.isRunning } ?? false
+    }
+
     func resetPlaybackRequest() {
         playbackRequest = UUID()
+        openingMovie = nil
+    }
+
+    // MARK: - Notices for the phone
+
+    private func note(_ kind: PlaybackNotice.Kind, movie: Movie, player: String = "", message: String = "",
+                      retry: @escaping () -> Void) {
+        notice = PlaybackNotice(kind: kind, title: movie.displayTitle, player: player, message: message)
+        noticeMovie = movie
+        self.retry = retry
+    }
+
+    private func note(_ error: Error, in browser: BrowserSession) {
+        guard let service = externalBrowserService else { return }
+        notice = PlaybackNotice(kind: PlaybackNotice.kind(of: error, playerRunning: true), title: service.name, app: service.id,
+                                player: browser.name, message: error.localizedDescription)
+        noticeMovie = nil
+        retry = { [weak self] in self?.retryExternalBrowser() }
+    }
+
+    private func note(_ error: Error, inIINA movie: Movie, playerRunning: Bool) {
+        note(PlaybackNotice.kind(of: error, playerRunning: playerRunning), movie: movie, player: "IINA",
+             message: error.localizedDescription) { [weak self] in
+            guard let self else { return }
+            self.playInIINA(movie, screen: self.tv?.playbackScreen)
+        }
+    }
+
+    func clearNotice() {
+        notice = nil
+        noticeMovie = nil
+        retry = nil
+    }
+
+    /// The phone's Try again.
+    func retryPlayback() {
+        let again = retry
+        clearNotice()
+        again?()
     }
 
     func clearCurrentLocalMovie() {
@@ -104,6 +157,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         playbackRequest = UUID()
         currentLocalMovie = nil
         tv?.playerFailure = nil
+        clearNotice()
         let web = makeWebView(for: service)
         webPages = [web]
         web.load(URLRequest(url: url))
@@ -358,7 +412,10 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         playbackRequest = request
         currentLocalMovie = movie
         localMoviePlayer = "native"
+        clearNotice()
+        openingMovie = movie
         Task { @MainActor in
+            defer { if playbackRequest == request { openingMovie = nil } }
             let opened: Result<PlaybackEngine, PlaybackProblem>
             var stream: JellyfinServers.Stream?
             if movie.isRemote {
@@ -370,6 +427,9 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
                     Log.movies.error("Server movie stream unavailable")
                     guard playbackRequest == request else { return }
                     currentLocalMovie = nil
+                    note(problem.needsSignIn ? .signIn : .server, movie: movie, message: problem.message) { [weak self] in
+                        self?.playMovie(movie, from: seconds)
+                    }
                     tv?.showToast(problem.message)
                     return
                 }
@@ -438,7 +498,9 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         guard !movie.isRemote else {
             currentLocalMovie = nil
             Log.movies.error("Server movie doesn't play in Mac TV's player")
-            tv?.showToast(String(localized: "Mac TV couldn't play \(movie.title) from \(movie.server ?? String(localized: "the server"))."))
+            let message = String(localized: "Mac TV couldn't play \(movie.title) from \(movie.server ?? String(localized: "the server")).")
+            note(.server, movie: movie, message: message) { [weak self] in self?.playMovie(movie, from: 0) }
+            tv?.showToast(message)
             return
         }
         let iina = "com.colliderli.iina", vlc = "org.videolan.vlc"
@@ -446,9 +508,16 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
            playInIINA(movie, screen: tv?.playbackScreen) { return }
         if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: vlc) {
             NSWorkspace.shared.open([movie.url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+            clearNotice()
             tv?.setLaunchedAppID(vlc)
             tv?.showToast(String(localized: "Playing \(movie.title) in VLC. Home comes back here."))
         } else {
+            // IINA's own reason stands, when it's here and didn't open.
+            if notice == nil {
+                note(FileManager.default.fileExists(atPath: movie.url.path) ? .unplayable : .missing, movie: movie) { [weak self] in
+                    self?.playMovie(movie, from: 0)
+                }
+            }
             tv?.showToast(String(localized: "Mac TV can't play this file. IINA, free from iina.io, can."))
         }
     }
@@ -489,19 +558,26 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
                 return true
             } catch {
                 iinaPlaybackError = error.localizedDescription
+                note(error, inIINA: movie, playerRunning: true)
                 Log.playback.failure("IINA", error)
                 tv?.showToast(error.localizedDescription)
                 return false
             }
         }
-        guard let screen else { tv?.showToast(String(localized: "Connect the display for movie playback.")); return false }
+        guard let screen else {
+            note(IINAPlaybackSession.PlaybackError.noDisplay, inIINA: movie, playerRunning: false)
+            tv?.showToast(String(localized: "Connect the display for movie playback."))
+            return false
+        }
         let pos = position ?? (moviePlayer?.movie.path == movie.path ? moviePlayer?.time : nil)
         var launched: IINAPlaybackSession?
         do {
             let session = try IINAPlaybackSession()
             launched = session
             tv?.goHome()
+            clearNotice()
             iinaSession = session
+            iinaOpening = true
             currentLocalMovie = movie
             localMoviePlayer = "iina"
             tv?.setLaunchedAppID("com.colliderli.iina")
@@ -511,12 +587,15 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
                 self.iinaPlaybackError = error.localizedDescription + (session.isRunning ? "" : String(localized: " Select the movie again in Files."))
                 Log.playback.failure("IINA", error)
                 self.iinaPlaybackStatus = String(localized: "IINA needs attention")
+                self.iinaOpening = false
+                self.note(error, inIINA: movie, playerRunning: session.isRunning)
                 if !session.isRunning { self.tv?.displayCoordinator.releasePlaybackKeepAwake() }
                 self.tv?.showToast(error.localizedDescription)
             }
             session.onReady = { [weak self, weak session] in
                 guard let self, let session, self.iinaSession === session else { return }
                 self.iinaPlaybackError = nil
+                self.iinaOpening = false
                 self.iinaPlaybackStatus = String(localized: "IINA on \(screen.localizedName)")
             }
             try session.launch(file: movie.url, subtitle: subtitle, position: pos, screen: screen)
@@ -525,7 +604,9 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         } catch {
             launched?.close()
             iinaSession = nil
+            iinaOpening = false
             currentLocalMovie = nil
+            note(error, inIINA: movie, playerRunning: false)
             iinaPlaybackError = error.localizedDescription
             Log.playback.failure("IINA", error)
             tv?.showToast(error.localizedDescription)
@@ -536,6 +617,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     func closeIINAPlayback(terminating: Bool = false) {
         let previous = iinaSession
         iinaSession = nil
+        iinaOpening = false
         iinaPlaybackError = nil
         iinaPlaybackStatus = ""
         previous?.close(immediate: terminating)
@@ -550,6 +632,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         do { try session.activate() }
         catch {
             iinaPlaybackError = error.localizedDescription
+            if let movie = currentLocalMovie { note(error, inIINA: movie, playerRunning: session.isRunning) }
             Log.playback.failure("IINA", error)
             tv?.showToast(error.localizedDescription)
         }
@@ -617,6 +700,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         externalBrowser = session
         tv?.browserFocus = 0
         externalBrowserService = service
+        clearNotice()
         tv?.setMode(.player(service))
         tv?.beginExternalLaunchCover(service)
         tv?.displayCoordinator.holdPlaybackKeepAwake(reason: "Watching \(service.name) in \(name)")
@@ -659,6 +743,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
                 self.externalBrowserOpening = false
                 self.tv?.displayCoordinator.releasePlaybackKeepAwake()
                 self.externalBrowserError = error.localizedDescription
+                self.note(error, in: session)
                 Log.playback.failure("Browser", error)
                 self.tv?.finishLaunchCover()
                 self.tv?.bringToFront()
@@ -670,8 +755,10 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         do {
             try externalBrowser?.activate()
             externalBrowserError = nil
+            clearNotice()
         } catch {
             externalBrowserError = error.localizedDescription
+            if let browser = externalBrowser { note(error, in: browser) }
             Log.playback.failure("Browser", error)
             tv?.showToast(error.localizedDescription)
         }
@@ -697,6 +784,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         do { _ = try browser.handle(command) }
         catch {
             externalBrowserError = error.localizedDescription
+            note(error, in: browser)
             Log.playback.failure("Browser", error)
             tv?.showToast(error.localizedDescription)
         }

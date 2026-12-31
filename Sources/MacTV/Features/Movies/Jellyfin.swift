@@ -38,6 +38,7 @@ final class JellyfinServers: ObservableObject {
     /// Why a movie can't play, for the toast.
     struct Problem: Error {
         let message: String
+        var needsSignIn = false
     }
 
     /// Movies from a server have paths like jellyfin://<server>/<item>.
@@ -220,7 +221,7 @@ final class JellyfinServers: ObservableObject {
     func stream(for movie: Movie) async -> Result<Stream, Problem> {
         guard let ids = Self.ids(in: movie.path), let server = server(for: movie.path),
               let token = JellyfinKeychain.token(server: server.id) else {
-            return .failure(Problem(message: String(localized: "Sign in to \(movie.server ?? String(localized: "the server")) again in Movies › Folders.")))
+            return .failure(Problem(message: String(localized: "Sign in to \(movie.server ?? String(localized: "the server")) again in Movies › Folders."), needsSignIn: true))
         }
         let body: [String: Any] = ["UserId": server.userID, "DeviceProfile": Self.profile, "AutoOpenLiveStream": true,
                                    "EnableDirectPlay": true, "EnableDirectStream": true, "EnableTranscoding": true,
@@ -245,7 +246,8 @@ final class JellyfinServers: ObservableObject {
             return .success(Stream(url: url, item: ids.item, source: sourceID, session: session, direct: direct))
         } catch {
             Log.movies.failure("Jellyfin stream", error)
-            return .failure(Problem(message: Self.message(for: error, signingIn: false) + ": \(server.name)"))
+            let expired = switch error { case Failure.http(401), Failure.http(403): true; default: false }
+            return .failure(Problem(message: Self.message(for: error, signingIn: false) + ": \(server.name)", needsSignIn: expired))
         }
     }
 

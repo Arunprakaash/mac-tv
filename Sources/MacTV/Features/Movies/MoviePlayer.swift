@@ -356,6 +356,11 @@ final class MoviePlayer: ObservableObject {
         showControls()
     }
 
+    func seek(to seconds: Double) {
+        guard duration > 0, seconds.isFinite else { return }
+        seek(toFraction: seconds / duration)
+    }
+
     private func light(_ control: String) {
         pressed = control
         pressTask?.cancel()

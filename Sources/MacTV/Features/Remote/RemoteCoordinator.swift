@@ -198,10 +198,29 @@ final class RemoteCoordinator: ObservableObject {
             state["mode"] = "player"
             state["current"] = ["id": "movies", "name": player.movie.displayTitle]
             state["movie"] = ["time": player.time, "duration": player.duration, "playing": player.playing,
-                              "artwork": tv.movieLibrary.posters[player.movie.path] != nil,
                               "failure": player.engine.renderFailure ?? ""]
         }
+        state["artwork"] = artworkMovie.map { tv.movieLibrary.posters[$0.path] != nil } ?? false
+        let playback = tv.playbackCoordinator
+        if let cover = tv.launchCover, !cover.ready, !cover.canceling {
+            state["opening"] = ["id": cover.service.id, "name": cover.service.name]
+        } else if let movie = playback.openingMovie ?? (playback.iinaOpening ? playback.currentLocalMovie : nil) {
+            state["opening"] = ["id": "movies", "name": movie.displayTitle]
+        }
+        if case .player(let service) = tv.mode, let failure = tv.playerFailure {
+            state["notice"] = ["kind": PlaybackNotice.Kind.page.rawValue, "title": service.name, "app": service.id,
+                               "player": "", "message": failure.message]
+        } else if let notice = playback.notice, notice.isCurrent {
+            state["notice"] = ["kind": notice.kind.rawValue, "title": notice.title, "app": notice.app ?? "",
+                               "player": notice.player, "message": notice.message]
+        }
         return state
+    }
+
+    /// The movie whose poster the phone shows.
+    private var artworkMovie: Movie? {
+        guard let playback = tv?.playbackCoordinator else { return nil }
+        return playback.moviePlayer?.movie ?? playback.currentLocalMovie ?? playback.noticeMovie
     }
 
     // MARK: - Remote Routing
@@ -209,7 +228,7 @@ final class RemoteCoordinator: ObservableObject {
     @discardableResult
     func handleGuestCommand(_ command: RemoteCommand) -> Bool {
         switch command {
-        case .home, .playPause, .seek, .volume, .mute, .activateBrowser, .browserFullscreen:
+        case .home, .playPause, .seek, .seekTo, .volume, .mute, .activateBrowser, .browserFullscreen:
             tv?.handle(command, from: .remote)
             return true
         default: return false
@@ -220,9 +239,9 @@ final class RemoteCoordinator: ObservableObject {
         guard let tv else { return nil }
         if let response = tv.handleSharesRequest(request) { return response }
         if let response = tv.handleJellyfinRequest(request) { return response }
-        // The poster of the movie that's playing, for a paired phone's remote.
+        // The poster of the movie that's playing, opening or in trouble, for a paired phone's remote.
         if request.method == "GET", request.path == "/artwork" {
-            guard let movie = tv.moviePlayer?.movie, let tiff = tv.movieLibrary.posters[movie.path]?.tiffRepresentation,
+            guard let movie = artworkMovie, let tiff = tv.movieLibrary.posters[movie.path]?.tiffRepresentation,
                   let jpeg = NSBitmapImageRep(data: tiff)?.representation(using: .jpeg, properties: [.compressionFactor: 0.85])
             else { return .json(["error": String(localized: "Not found")], status: "404 Not Found") }
             return HTTPResponse(contentType: "image/jpeg", body: jpeg)

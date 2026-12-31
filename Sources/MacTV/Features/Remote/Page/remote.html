@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mac TV">
-<meta name="theme-color" content="#0b0b0b">
+<meta name="theme-color" content="#0a0a0b">
 <title>Mac TV Remote</title>
 <link rel="apple-touch-icon" href="/appicon.png">
 <link rel="icon" type="image/png" href="/appicon.png">
@@ -15,294 +15,304 @@
 <link rel="stylesheet" href="remote.css">
 </head>
 <body>
-<main>
-  <header>
-    <div class="tv">
+<!-- Icons drawn once and used by name. Most are from Lucide, ISC License, Copyright (c) Lucide Contributors. -->
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /></symbol>
+  <symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol>
+  <symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><line x1="22" x2="16" y1="9" y2="15" /><line x1="16" x2="22" y1="9" y2="15" /></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01" /><path d="M12 12h.01" /><path d="M14 8h.01" /><path d="M16 12h.01" /><path d="M18 8h.01" /><path d="M6 8h.01" /><path d="M7 16h10" /><path d="M8 12h.01" /><rect width="20" height="16" x="2" y="4" rx="2" /></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10" /><path d="M18.4 6.6a9 9 0 1 1-12.77.04" /></symbol>
+  <symbol id="i-delete" viewBox="0 0 24 24"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" /><path d="m12 9 6 6" /><path d="m18 9-6 6" /></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" /></symbol>
+  <symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M7 3v18" /><path d="M3 7.5h4" /><path d="M3 12h18" /><path d="M3 16.5h4" /><path d="M17 3v18" /><path d="M17 7.5h4" /><path d="M17 16.5h4" /></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /><path d="M5 12.859a10 10 0 0 1 5.17-2.69" /><path d="M19 12.859a10 10 0 0 0-2.007-1.523" /><path d="M2 8.82a15 15 0 0 1 4.177-2.643" /><path d="M22 8.82a15 15 0 0 0-11.288-3.764" /><path d="m2 2 20 20" /></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></symbol>
+  <symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></symbol>
+  <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol>
+  <symbol id="i-monitor-off" viewBox="0 0 24 24"><path d="M17 17H4a2 2 0 0 1-2-2V5c0-1.5 1-2 1-2" /><path d="M22 15V5a2 2 0 0 0-2-2H9" /><path d="M8 21h8" /><path d="M12 17v4" /><path d="m2 2 20 20" /></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" /><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2" /><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2.2"/><path d="M8.5 20.5h7"/></symbol>
+  <symbol id="i-back10" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><text x="12" y="14.9" font-size="7.8" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" letter-spacing="-.3">10</text></symbol>
+  <symbol id="i-ahead10" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><text x="12" y="14.9" font-size="7.8" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" letter-spacing="-.3">10</text></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke-width="2" d="M7.5 5v14l11.5-7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><rect x="6" y="4.5" width="4.2" height="15" rx="1.2"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2"/></g></symbol>
+  <symbol id="i-playpause" viewBox="0 0 24 24"><path d="M3.5 6.5v11l8.5-5.5z"/><path d="M16 6.5v11M20.5 6.5v11"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g></symbol>
+</svg>
+
+<div id="glow" aria-hidden="true"></div>
+<main id="body">
+  <div id="face">
+    <header>
       <h1 id="tv-name"></h1>
-      <div class="status" hidden><span class="dot" id="dot"></span><span id="status"></span><button type="button" class="status-action" id="status-wake" hidden>Wake</button></div>
+      <button type="button" class="bare more" id="open-power" aria-label="Settings"><svg class="ic" aria-hidden="true"><use href="#i-dots"/></svg></button>
+    </header>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Remote mode">
+      <button type="button" role="tab" id="tab-remote" aria-selected="true" aria-controls="remote-view">Remote</button>
+      <button type="button" role="tab" id="tab-apps" aria-selected="false" aria-controls="apps-view">Apps</button>
     </div>
-    <div class="actions">
-      <button class="round more" id="open-power" aria-label="Settings"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
-    </div>
-  </header>
+    <div class="edit-head" id="edit-head" hidden><h2>Edit apps</h2><button type="button" class="pill" id="edit-done">Done</button></div>
 
-  <p class="note" id="guest-note">Guest remote · playback controls only</p>
-  <div class="tabs" role="tablist" aria-label="Remote mode">
-    <button role="tab" id="tab-remote" class="on" aria-selected="true" aria-controls="remote-view">Remote</button>
-    <button role="tab" id="tab-apps" aria-selected="false" aria-controls="apps-view">Apps</button>
-  </div>
-
-  <div class="view" id="remote-view">
-  <div class="stage">
-    <div class="surface" id="clickpad" aria-label="Swipe or tap an arrow to move, tap the middle to select">
-      <div class="ring">
-        <button type="button" class="dir up" data-dir="up" aria-label="Move up"></button>
-        <button type="button" class="dir down" data-dir="down" aria-label="Move down"></button>
-        <button type="button" class="dir left" data-dir="left" aria-label="Move left"></button>
-        <button type="button" class="dir right" data-dir="right" aria-label="Move right"></button>
-        <button type="button" class="ok" id="ok" aria-label="Select"></button>
+    <div class="middle" id="remote-view">
+      <div class="stage" id="stage">
+        <div class="surface" id="clickpad" aria-label="Swipe or tap an arrow to move, tap the middle to select">
+          <div class="ring" data-f="disc">
+            <button type="button" class="dir up" data-dir="up" aria-label="Move up"></button>
+            <button type="button" class="dir down" data-dir="down" aria-label="Move down"></button>
+            <button type="button" class="dir left" data-dir="left" aria-label="Move left"></button>
+            <button type="button" class="dir right" data-dir="right" aria-label="Move right"></button>
+            <button type="button" class="ok" id="ok" aria-label="Select"></button>
+          </div>
+        </div>
+        <button type="button" class="corner" id="open-text" aria-label="Open website or type on TV"><svg class="ic s20" aria-hidden="true"><use href="#i-keyboard"/></svg></button>
+        <button type="button" class="corner right" id="power" aria-label="Screen off"><svg class="ic s20" aria-hidden="true"><use href="#i-power"/></svg></button>
+      </div>
+      <div id="talk" role="status" hidden></div>
+      <div class="keys" id="keys" data-f="keys">
+        <button type="button" class="key" data-a="back" aria-label="Back"><svg class="ic s26" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+        <button type="button" class="key" data-a="home" aria-label="Home"><svg class="ic s24" aria-hidden="true"><use href="#i-tv"/></svg></button>
+        <button type="button" class="key" data-a="playpause" aria-label="Play or pause"><svg class="ic s26" aria-hidden="true"><use href="#i-playpause"/></svg></button>
+        <div class="volume">
+          <button type="button" data-a="volup" aria-label="Volume up"><svg class="ic s26" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button type="button" data-a="voldown" aria-label="Volume down"><svg class="ic s26" aria-hidden="true"><use href="#i-minus"/></svg></button>
+        </div>
+        <button type="button" class="key" data-a="mute" aria-label="Mute"><svg class="ic s24" aria-hidden="true"><use href="#i-volume-x"/></svg></button>
       </div>
     </div>
-    <button type="button" class="round corner" id="open-text" aria-label="Open website or type on TV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
-    <button type="button" class="round corner right" id="power" aria-label="Screen off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
-  </div>
 
-  <div class="keys">
-    <button class="key" data-a="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5l-7 7 7 7"/></svg></button>
-    <button class="key home" data-a="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="13" rx="1.5"/><path d="M9 20.5h6"/></svg></button>
-    <button class="key" data-a="playpause" data-h="tap" aria-label="Play or pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6v12l9-6z"/><path d="M16 6v12M20.5 6v12"/></svg></button>
-    <div class="volume">
-      <button data-a="volup" aria-label="Volume up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg></button>
-      <button data-a="voldown" aria-label="Volume down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
+    <div class="apps-view" id="apps-view" hidden>
+      <div class="apps" id="apps">
+        <h2 class="label" id="pinned-label">Favourites</h2>
+        <div class="tiles large" id="pinned"></div>
+        <h2 class="label" id="rest-label">More</h2>
+        <div class="tiles" id="rest"></div>
+        <div id="no-apps" hidden></div>
+      </div>
+      <div class="tools" id="tools">
+        <button type="button" id="open-files"><svg class="ic s18" aria-hidden="true"><use href="#i-folder"/></svg><span>Files</span></button>
+        <button type="button" id="open-add"><svg class="ic s18" aria-hidden="true"><use href="#i-plus"/></svg><span>Add app</span></button>
+        <button type="button" id="open-edit"><svg class="ic s16" aria-hidden="true"><use href="#i-pencil"/></svg><span>Edit</span></button>
+      </div>
     </div>
-    <button class="key" data-a="mute" aria-label="Mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6L7 9.5H4v5h3l4 3.5z"/><path d="M14.5 9.5v5M17.5 7.5v9M20.5 9.5v5"/><path d="M4 4l16 16"/></svg></button>
-  </div>
 
-  <div class="now">
-    <div class="now-on" id="now" hidden>
-      <img id="now-art" alt="" hidden>
-      <div id="now-title"></div>
-    </div>
-    <div class="transport">
-      <button data-a="rewind" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 6v12L3 12zM21 6v12l-8.5-6z"/></svg></button>
-      <button data-a="playpause" data-h="tap" id="now-play" aria-label="Play or pause"><svg viewBox="0 0 24 24" fill="currentColor"><path class="play" d="M6 4v16l14-8z"/><path class="pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-      <button data-a="forward" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 6v12l8.5-6zM3 6v12l8.5-6z"/></svg></button>
-    </div>
-    <div id="now-progress" hidden>
-      <div class="bar" aria-hidden="true"><span id="now-bar"></span></div>
-      <div class="times"><span id="now-time"></span><span id="now-duration"></span></div>
-    </div>
+    <div id="dock"></div>
   </div>
-
-  <div id="browser-controls" class="browser-controls" hidden aria-label="Browser controls">
-    <button type="button" data-a="previouscontrol">Previous control</button>
-    <button type="button" data-a="nextcontrol">Next control</button>
-    <button type="button" id="browser-return" data-a="activatebrowser">Return to Brave</button>
-    <button type="button" data-a="browserfullscreen">Full screen on/off</button>
-    <button type="button" id="browser-retry" hidden>Retry</button>
-    <p class="note err" id="browser-error" role="status" hidden></p>
-    <p class="note" id="browser-control-note" role="status"></p>
-  </div>
-
-  <div id="iina-controls" class="browser-controls" hidden aria-label="IINA controls">
-    <button type="button" data-a="activatebrowser">Return to IINA</button>
-    <button type="button" data-a="browserfullscreen">Full screen on/off</button>
-    <p class="note" id="iina-status" role="status" aria-live="polite" hidden></p>
-    <p class="note err" id="iina-error" role="status" aria-live="polite" hidden></p>
-  </div>
-  </div>
-
-  <div class="view" id="apps-view" hidden>
-    <div class="edit-head" id="edit-head" hidden><span>Edit apps</span><button class="pill on" id="edit-apps">Finish</button></div>
-    <p class="note" id="edit-note" hidden>Pinned favourites appear first. Move apps within favourites or other apps. To put a built-in app back, use Add App on the TV.</p>
-    <p class="note" id="apps-msg" role="status" aria-live="polite" hidden></p>
-    <div class="apps" id="apps"></div>
-  </div>
+  <div id="player" hidden></div>
 </main>
 
 <div class="scrim" id="text-sheet">
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Open website or type on TV">
-    <div class="sheet-head"><span>Website and keyboard</span><div><button class="pill" data-close>Done</button></div></div>
-    <div class="group-label">Open a website</div>
-  <form class="type website-form" id="open-website" autocomplete="off">
-    <input id="website-address" type="text" inputmode="url" placeholder="Open a website…" aria-label="Website address" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <button type="submit" id="website-go">Go</button>
-  </form>
-  <p class="note err" id="website-open-error" role="status" aria-live="polite" hidden></p>
-
-  <div class="group-label">Type on TV</div>
-  <form class="type" id="type" autocomplete="off">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>
-    <input id="typed" placeholder="Type on the TV…" aria-label="Type on the TV" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <button type="button" data-a="backspace" aria-label="Delete"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H8l-6 7 6 7h13z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button>
-  </form>
+    <div class="sheet-head"><h2>Keyboard</h2><button type="button" class="close" data-close aria-label="Close"><svg class="ic s18" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <form id="type" autocomplete="off">
+      <h3 class="label">Type on the TV</h3>
+      <div class="field"><input id="typed" placeholder="Text" aria-label="Type on the TV" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button type="button" class="bare" data-a="backspace" aria-label="Delete"><svg class="ic" aria-hidden="true"><use href="#i-delete"/></svg></button></div>
+    </form>
+    <form id="open-website" autocomplete="off">
+      <h3 class="label">Open a website</h3>
+      <div class="field"><input id="website-address" type="text" inputmode="url" placeholder="youtube.com" aria-label="Website address" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button type="submit" class="pill small" id="website-go">Open</button></div>
+      <p class="hint fail" id="website-error" role="status" aria-live="polite" hidden></p>
+    </form>
   </div>
 </div>
 
 <div class="scrim" id="files-sheet">
-  <div class="sheet" role="dialog" aria-label="Files on Mac">
-    <div class="sheet-head"><span>Files on Mac</span><div><button class="pill" id="files-back">Back</button><button class="pill" data-close>Done</button></div></div>
-    <div class="file-path" id="files-path"></div>
-    <input class="field" id="files-filter" placeholder="Filter filenames" aria-label="Filter filenames" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <p class="note" id="files-msg" role="status" aria-live="polite"></p>
-    <div class="list file-list" id="files-list"></div>
-    <button class="row-btn" id="files-more" hidden>Load more</button>
-    <div id="movie-options" hidden>
-      <div class="group-label">Selected video</div>
-      <p id="movie-name"></p>
-      <div class="file-actions">
-        <button class="row-btn" id="play-native">Play on Mac TV</button>
-        <button class="row-btn" id="play-iina">Play in IINA</button>
-        <button class="row-btn" id="subtitle-options">Subtitle options</button>
-      </div>
-    </div>
-    <div id="subtitle-panel" hidden>
-      <div class="group-label">Subtitles</div>
-      <p class="note">Choose a subtitle from this folder or upload a UTF-8 .srt file from your phone (up to 256 KB). Applying a subtitle opens the video in IINA.</p>
-      <div class="list file-list" id="subtitle-list"></div>
-      <input id="subtitle-upload" type="file" accept=".srt,text/plain" aria-label="Upload subtitle file">
-      <div class="file-actions">
-        <button class="row-btn" id="subtitle-search-iina">Search in IINA</button>
-        <button class="row-btn" id="subtitle-search-web">Search subtitles on phone</button>
-      </div>
-    </div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="files-title">
+    <div class="sheet-head"><button type="button" class="back" id="files-back" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><h2 id="files-title">Files</h2><button type="button" class="close" data-close aria-label="Close"><svg class="ic s18" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <section id="files-page">
+      <div class="field" id="files-search"><input id="files-filter" placeholder="Find a file here" aria-label="Find a file here" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div class="list" id="files-now"></div>
+      <div class="list" id="files-list"></div>
+      <div id="files-blank" role="status" aria-live="polite" hidden></div>
+      <button type="button" class="pill quiet wide" id="files-more" hidden>Show more</button>
+    </section>
+    <section id="video-page" hidden>
+      <div class="list" id="video-actions"></div>
+    </section>
+    <section id="subtitle-page" hidden>
+      <div class="list" id="subtitle-list"></div>
+      <div class="list" id="subtitle-actions"></div>
+      <input id="subtitle-upload" type="file" accept=".srt,text/plain" aria-label="Upload subtitle file" hidden>
+      <p class="hint">Use an .srt file up to 256 KB. The movie opens in IINA with it.</p>
+    </section>
+    <p class="hint" id="files-msg" role="status" aria-live="polite" hidden></p>
   </div>
 </div>
 
 <div class="scrim" id="add-sheet">
-  <div class="sheet" role="dialog" aria-label="Add an app">
-    <div class="sheet-head"><span>Add an app</span><div><button class="pill" data-close>Cancel</button></div></div>
-    <div class="tabs" role="tablist">
-      <button role="tab" id="add-web-tab" class="on">Website</button>
-      <button role="tab" id="add-mac-tab">Mac app</button>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Add app">
+    <div class="sheet-head"><h2>Add app</h2><button type="button" class="close" data-close aria-label="Close"><svg class="ic s18" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="tabs" id="add-tabs" role="tablist">
+      <button type="button" role="tab" id="add-web-tab" aria-selected="true">Website</button>
+      <button type="button" role="tab" id="add-mac-tab" aria-selected="false">Mac app</button>
     </div>
     <form id="web-form" autocomplete="off">
-      <input class="field" id="web-url" inputmode="url" placeholder="Website, e.g. crunchyroll.com" aria-label="Website address" autocapitalize="off" autocorrect="off" spellcheck="false">
-      <input class="field" id="web-name" placeholder="Name (optional)" aria-label="Name">
-      <button class="cancel" type="submit">Add to TV</button>
-      <p class="note">Mac TV looks up the app's official icon for you.</p>
+      <div class="field"><input id="web-url" inputmode="url" placeholder="netflix.com" aria-label="Website address" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <p class="hint" id="web-hint" role="status" aria-live="polite">Mac TV finds the icon for you.</p>
+      <div class="field"><input id="web-name" placeholder="Name (optional)" aria-label="Name"></div>
+      <button type="submit" class="pill wide" id="web-add">Add</button>
     </form>
     <div id="mac-form" hidden>
-      <input class="field" id="mac-q" placeholder="Search apps on the Mac" aria-label="Search apps on the Mac" autocapitalize="off" autocorrect="off" spellcheck="false">
-      <div class="list" id="mac-list" style="margin-top:10px"></div>
+      <div class="field"><input id="mac-q" placeholder="Find an app on the Mac" aria-label="Find an app on the Mac" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <p class="hint fail" id="mac-hint" role="status" aria-live="polite" hidden></p>
+      <div class="list" id="mac-list"></div>
+      <div id="mac-blank" role="status" aria-live="polite" hidden></div>
     </div>
-    <p class="note" id="add-msg"></p>
   </div>
 </div>
 
 <div class="scrim" id="power-sheet">
-  <div class="sheet settings" role="dialog" aria-label="Settings">
+  <div class="sheet settings" role="dialog" aria-modal="true" aria-label="Settings">
     <section class="page" id="settings-main">
-      <div class="sheet-head"><span>Settings</span><div><button class="pill" data-close>Done</button></div></div>
+      <div class="sheet-head"><h2>Settings</h2><button type="button" class="close" data-close aria-label="Close"><svg class="ic s18" aria-hidden="true"><use href="#i-x"/></svg></button></div>
 
-      <div class="section-label">Sleep timer</div>
+      <h3 class="label">Sleep timer</h3>
       <div class="segmented" id="sleep-chips" role="group" aria-label="Sleep timer">
-        <button data-m="0">Off</button><button data-m="15">15m</button><button data-m="30">30m</button><button data-m="60">1h</button><button data-m="90">1½h</button>
+        <button type="button" data-m="0">Off</button><button type="button" data-m="15">15m</button><button type="button" data-m="30">30m</button><button type="button" data-m="60">1h</button><button type="button" data-m="90">1½h</button>
       </div>
-      <p class="footnote" id="sleep-left" hidden></p>
+      <p class="hint" id="sleep-left" hidden></p>
 
-      <div class="section-label">Watching</div>
-      <div class="group">
+      <h3 class="label">Watching</h3>
+      <div class="list">
         <label class="row"><span>Skip intros and recaps</span><input type="checkbox" class="switch" id="auto-skip"></label>
         <label class="row"><span>Play next episode</span><input type="checkbox" class="switch" id="auto-next"></label>
         <label class="row"><span>YouTube casting</span><input type="checkbox" class="switch" id="youtube-casting"></label>
-        <button class="row nav" data-page="page-player"><span>Website player</span><span class="value" id="website-player-value">Built-in</span></button>
+        <button type="button" class="row nav" data-page="page-player"><span>Website player</span><span class="value" id="website-player-value">Built-in</span></button>
       </div>
 
-      <div class="section-label">TV</div>
-      <div class="group">
-        <button class="row nav" data-page="page-display"><span>Display</span><span class="value" id="display-value">Automatic</span></button>
+      <h3 class="label">TV</h3>
+      <div class="list">
+        <button type="button" class="row nav" data-page="page-display"><span>TV screen</span><span class="value" id="display-value">Automatic</span></button>
       </div>
-      <div class="tiles">
-        <button class="tile" id="screen-on">Wake screen</button>
-        <button class="tile" id="screen-off">Screen off</button>
+      <div class="pair-buttons">
+        <button type="button" class="pill quiet" id="screen-on">Wake screen</button>
+        <button type="button" class="pill quiet" id="screen-off">Screen off</button>
       </div>
-      <p class="footnote" id="wake-status" role="status" aria-live="polite" hidden></p>
 
-      <div class="section-label">Power</div>
-      <div class="group">
+      <h3 class="label">Power</h3>
+      <div class="list">
         <label class="row"><span>Keep Mac awake</span><input type="checkbox" class="switch" id="keep-awake"></label>
         <label class="row"><span>Awake with lid closed</span><input type="checkbox" class="switch" id="lid-override"></label>
-        <button class="row nav" id="open-lock-settings"><span>Lock Screen password</span><span class="value" id="lock-policy-value">System Settings</span></button>
+        <button type="button" class="row nav" id="open-lock-settings"><span>Lock Screen password</span><span class="value" id="lock-policy-value">System Settings</span></button>
       </div>
-      <p class="footnote" id="lid-status"></p>
-      <p class="footnote" id="lock-settings-msg" role="status" aria-live="polite" hidden></p>
+      <p class="hint" id="lid-status"></p>
+      <p class="hint" id="lock-settings-msg" role="status" aria-live="polite" hidden></p>
 
-      <div class="section-label">Library</div>
-      <div class="group">
-        <button class="row nav" data-page="page-shares"><span>Network shares</span><span class="value" id="shares-count"></span></button>
-        <button class="row nav" data-page="page-jellyfin"><span>Jellyfin</span><span class="value" id="jellyfin-count"></span></button>
-      </div>
-
-      <div class="section-label">Remotes</div>
-      <div class="group">
-        <button class="row nav" data-page="page-devices"><span>Paired devices</span><span class="value" id="devices-count"></span></button>
-        <button class="row nav" data-page="page-touchpad"><span>Touchpad</span></button>
+      <h3 class="label">Library</h3>
+      <div class="list">
+        <button type="button" class="row nav" data-page="page-shares"><span>Shared folders</span><span class="value" id="shares-count"></span></button>
+        <button type="button" class="row nav" data-page="page-jellyfin"><span>Jellyfin</span><span class="value" id="jellyfin-count"></span></button>
       </div>
 
-      <button class="tile wide" id="sleep">Sleep Mac</button>
-      <p class="footnote" id="wake-info">Use Screen off with Keep Mac awake to wake from this phone. To wake without a password prompt, set Require password after display turns off to Never in Lock Screen settings.</p>
+      <h3 class="label">Remotes</h3>
+      <div class="list">
+        <button type="button" class="row nav" data-page="page-devices"><span>Paired devices</span><span class="value" id="devices-count"></span></button>
+        <button type="button" class="row nav" data-page="page-touchpad"><span>Touchpad</span></button>
+      </div>
+
+      <button type="button" class="pill quiet wide apart" id="sleep">Sleep Mac</button>
+      <p class="hint" id="wake-info">Use Screen off with Keep Mac awake to wake from this phone. To wake without a password prompt, set Require password after display turns off to Never in Lock Screen settings.</p>
     </section>
 
     <section class="page" id="page-player" hidden>
-      <div class="page-head"><button class="back" data-back>Settings</button><span>Website player</span></div>
-      <div class="group choices" id="website-player"></div>
-      <p class="footnote">Every website opens in this player. A browser opens sites as an app, without tabs or toolbar, with its own sign-ins, extensions and ad blocking.</p>
-      <p class="footnote err" id="browser-msg" role="status" aria-live="polite" hidden></p>
+      <div class="sheet-head"><button type="button" class="back" data-back aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><h2>Website player</h2><button type="button" class="close" data-close aria-label="Close"><svg class="ic s18" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="list choices" id="website-player"></div>
+      <p class="hint">Every website opens in this player. A browser opens sites as an app, without tabs or toolbar, with its own sign-ins, extensions and ad blocking.</p>
+      <p class="hint fail" id="browser-msg" role="status" aria-live="polite" hidden></p>
     </section>
 
     <section class="page" id="page-display" hidden>
-      <div class="page-head"><button class="back" data-back>Settings</button><span>Display</span></div>
-      <div class="group choices" id="display-select"></div>
-      <p class="footnote" id="display-msg" role="status" aria-live="polite" hidden></p>
+      <div class="sheet-head"><button type="button" class="back" data-back aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><h2>TV screen</h2><button type="button" class="close" data-close aria-label="Close"><svg class="ic s18" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="list choices" id="display-select"></div>
+      <div id="display-blank" hidden></div>
+      <p class="hint fail" id="display-msg" role="status" aria-live="polite" hidden></p>
     </section>
 
     <section class="page" id="page-shares" hidden>
-      <div class="page-head"><button class="back" data-back>Settings</button><span>Network shares</span></div>
-      <div class="group" id="shares" hidden></div>
-      <div class="section-label">Add a share</div>
-      <form class="group form" id="share-form" autocomplete="off">
-        <label class="row"><span>Folder</span><input id="share-address" placeholder="nas.local/Movies" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-        <label class="row"><span>User</span><input id="share-user" placeholder="Guest" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-        <label class="row"><span>Password</span><input id="share-password" type="password" placeholder="Optional" autocomplete="off"></label>
+      <div class="sheet-head"><button type="button" class="back" data-back aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><h2>Shared folders</h2><button type="button" class="close" data-close aria-label="Close"><svg class="ic s18" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="list" id="shares" hidden></div>
+      <h3 class="label" id="share-form-label">Add a folder</h3>
+      <form id="share-form" autocomplete="off">
+        <div class="field"><input id="share-address" placeholder="nas.local/Movies" aria-label="Folder" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        <p class="hint" id="shares-msg" role="status" aria-live="polite">Its movies appear in Movies on the TV.</p>
+        <div class="field"><input id="share-user" placeholder="User (optional)" aria-label="User" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        <div class="field"><input id="share-password" type="password" placeholder="Password (optional)" aria-label="Password" autocomplete="off"></div>
+        <button type="submit" class="pill wide" id="share-add">Add</button>
       </form>
-      <button class="tile primary" type="submit" form="share-form">Add share</button>
-      <p class="footnote" id="shares-msg" role="status" aria-live="polite">Its movies appear in Movies on the TV.</p>
     </section>
 
     <section class="page" id="page-jellyfin" hidden>
-      <div class="page-head"><button class="back" data-back>Settings</button><span>Jellyfin</span></div>
-      <div class="group" id="jellyfin" hidden></div>
-      <div class="section-label">Sign in to a server</div>
-      <form class="group form" id="jellyfin-form" autocomplete="off">
-        <label class="row"><span>Server</span><input id="jellyfin-address" placeholder="192.168.1.5:8096" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-        <label class="row"><span>User</span><input id="jellyfin-user" placeholder="Name" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-        <label class="row"><span>Password</span><input id="jellyfin-password" type="password" placeholder="Password" autocomplete="off"></label>
+      <div class="sheet-head"><button type="button" class="back" data-back aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><h2>Jellyfin</h2><button type="button" class="close" data-close aria-label="Close"><svg class="ic s18" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="list" id="jellyfin" hidden></div>
+      <h3 class="label">Sign in to a server</h3>
+      <form id="jellyfin-form" autocomplete="off">
+        <div class="field"><input id="jellyfin-address" placeholder="192.168.1.5:8096" aria-label="Server" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        <p class="hint" id="jellyfin-msg" role="status" aria-live="polite">Its movies appear in Movies on the TV.</p>
+        <div class="field"><input id="jellyfin-user" placeholder="User" aria-label="User" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        <div class="field"><input id="jellyfin-password" type="password" placeholder="Password" aria-label="Password" autocomplete="off"></div>
+        <button type="submit" class="pill wide" id="jellyfin-add">Sign in</button>
       </form>
-      <button class="tile primary" type="submit" form="jellyfin-form">Sign in</button>
-      <p class="footnote" id="jellyfin-msg" role="status" aria-live="polite">Its movies appear in Movies on the TV.</p>
     </section>
 
     <section class="page" id="page-touchpad" hidden>
-      <div class="page-head"><button class="back" data-back>Settings</button><span>Touchpad</span></div>
+      <div class="sheet-head"><button type="button" class="back" data-back aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><h2>Touchpad</h2><button type="button" class="close" data-close aria-label="Close"><svg class="ic s18" aria-hidden="true"><use href="#i-x"/></svg></button></div>
       <div id="touchpad">
-        <div class="hint" id="touchpad-hint">Drag to move · tap to click · two fingers to scroll</div>
-        <div class="touchpad-permission" id="touchpad-permission" hidden>
-          <p class="note" id="touchpad-permission-note" role="status"></p>
-          <button type="button" class="pill" id="touchpad-settings">Open Mac settings</button>
+        <div class="touchpad-hint" id="touchpad-hint">Drag to move · tap to click · two fingers to scroll</div>
+        <div id="touchpad-permission" class="blank" hidden>
+          <span class="symbol fix"><svg class="ic s20" aria-hidden="true"><use href="#i-hand"/></svg></span>
+          <h3>Works in Mac TV only</h3>
+          <p id="touchpad-permission-note" role="status">To use it in other apps, allow Mac TV on the Mac.</p>
+          <button type="button" class="pill" id="touchpad-settings">Open on the Mac</button>
         </div>
       </div>
     </section>
 
     <section class="page" id="page-devices" hidden>
-      <div class="page-head"><button class="back" data-back>Settings</button><span>Paired devices</span></div>
-      <div class="group" id="devices"></div>
-      <button class="tile wide danger" id="revoke-all">Remove all</button>
-      <p class="footnote" id="devices-msg"></p>
+      <div class="sheet-head"><button type="button" class="back" data-back aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button><h2>Paired devices</h2><button type="button" class="close" data-close aria-label="Close"><svg class="ic s18" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="list" id="devices"></div>
+      <button type="button" class="pill quiet wide danger" id="revoke-all">Remove all</button>
+      <p class="hint fail" id="devices-msg" role="status" aria-live="polite" hidden></p>
     </section>
   </div>
 </div>
 
 <div id="pair">
   <div class="pair-body">
-    <div class="pair-code">
-      <h1>Enter the code on your TV</h1>
-      <p>Mac TV</p>
-      <div class="digits" id="digits" role="group" aria-label="Pairing code"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-      <p id="pair-err" role="alert"></p>
+    <div class="pair-top">
+      <span class="symbol"><svg class="ic s20" aria-hidden="true"><use href="#i-tv"/></svg></span>
+      <h1>Pair with the TV</h1>
+      <p>Enter the code shown on the TV.</p>
     </div>
-    <div class="pad">
-      <button type="button" data-digit="1">1</button>
-      <button type="button" data-digit="2">2</button>
-      <button type="button" data-digit="3">3</button>
-      <button type="button" data-digit="4">4</button>
-      <button type="button" data-digit="5">5</button>
-      <button type="button" data-digit="6">6</button>
-      <button type="button" data-digit="7">7</button>
-      <button type="button" data-digit="8">8</button>
-      <button type="button" data-digit="9">9</button>
-      <button type="button" data-digit="0">0</button>
-      <button type="button" class="erase" id="erase" aria-label="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H8l-6 7 6 7h13z"/><path d="M17 9l-6 6M11 9l6 6"/></svg></button>
+    <div class="pair-code">
+      <div class="digits" id="digits" role="group" aria-label="Pairing code"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="pair-message" id="pair-message" role="alert"></div>
+    </div>
+    <div class="pad" id="pair-pad">
+      <button type="button" class="key" data-digit="1">1</button>
+      <button type="button" class="key" data-digit="2">2</button>
+      <button type="button" class="key" data-digit="3">3</button>
+      <button type="button" class="key" data-digit="4">4</button>
+      <button type="button" class="key" data-digit="5">5</button>
+      <button type="button" class="key" data-digit="6">6</button>
+      <button type="button" class="key" data-digit="7">7</button>
+      <button type="button" class="key" data-digit="8">8</button>
+      <button type="button" class="key" data-digit="9">9</button>
+      <button type="button" class="key" data-digit="0">0</button>
+      <button type="button" class="key erase" id="erase" aria-label="Delete"><svg class="ic s26" aria-hidden="true"><use href="#i-delete"/></svg></button>
     </div>
   </div>
 </div>

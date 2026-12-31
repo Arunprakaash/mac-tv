@@ -3,7 +3,9 @@ const $ = s => document.querySelector(s);
 // The page's text in the Mac's language: English is the key, and the Mac puts the translations here
 // (RemotePage.swift). `{0}` stands for a value. Text from the Mac itself arrives already translated.
 const strings = window.macTVStrings || {};
-const t = (text, ...values) => (strings[text] ?? text).replace(/\{(\d)\}/g, (_, index) => values[index] ?? '');
+// Apostrophes are typed straight and shown curly, and Wi-Fi stays on one line.
+const tidy = text => text.replace(/'/g, '\u2019').replace(/Wi-Fi/g, 'Wi-\u2060Fi');
+const t = (text, ...values) => tidy(strings[text] ?? text).replace(/\{(\d)\}/g, (_, index) => values[index] ?? '');
 const timedOut = t('Request timed out.');
 if (window.macTVStrings) {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -123,23 +125,29 @@ async function settleOnHome(home, fetcher = fetch, go = url => location.replace(
   return true;
 }
 
-// Keep a reachable sleeping display distinct from an offline Mac.
-function online(ok, sleeping = false, locked = false) {
-  $('.status').hidden = ok && !sleeping && !locked;
-  const wakeButton = $('#status-wake');
-  if (wakeButton) wakeButton.hidden = !(ok && sleeping);
-  // A Mac that's fully asleep is off the network unless Wake for network access wakes it.
-  if (!ok) {
-    $('#status').textContent = t("Can't reach the Mac. If it's asleep, wake it with its keyboard, lid, or Wake for network access.");
-  } else if (locked && sleeping) {
-    $('#status').textContent = t('Screen asleep and locked · Wake turns the display on; unlock on the Mac');
-  } else if (locked) {
-    $('#status').textContent = t('Mac locked · unlock on the Mac, or turn off Lock Screen password in Settings');
-  } else if (sleeping) {
-    $('#status').textContent = t('Screen asleep · tap Wake or any control');
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// Keep a reachable sleeping display distinct from an offline Mac. A missed answer is usually a blip, so
+// the remote looks for the Mac for a few seconds before it says it can't be reached.
+let link = 'ok', troubleSince = 0;
+function online(ok, since = Date.now()) {
+  if (ok) {
+    link = 'ok';
+    troubleSince = 0;
   } else {
-    $('#status').textContent = '';
+    troubleSince ||= since;
+    link = link === 'lost' || Date.now() - troubleSince >= 8000 ? 'lost' : 'look';
+    pending = null;
   }
+  paint();
+}
+function lookAgain() {
+  link = 'look';
+  troubleSince = Date.now();
+  // The next miss tries the Mac's other addresses straight away.
+  unanswered = 2;
+  paint();
+  refresh();
 }
 
 // A timed-out POST may already have reached the TV; never replay it automatically.
@@ -170,7 +178,7 @@ async function request(path, body, authenticated = true, cancelSignal = null) {
         throw new Error('unpaired');
       }
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || res.statusText);
+      if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status });
       return data;
     })()]);
   } finally {
@@ -190,7 +198,10 @@ function pumpCommands() {
   const controller = new AbortController();
   activeCommand = controller;
   api('/cmd', item.body, controller.signal).catch(e => {
-    if (e.message !== 'unpaired' && e.message !== 'cancelled') { online(false); haptic('error'); }
+    if (e.message === 'unpaired' || e.message === 'cancelled') return;
+    // The Mac answering no is still the Mac answering.
+    if (!e.status) online(false);
+    haptic('error');
   }).finally(() => { activeCommand = null; item.done(); pumpCommands(); });
 }
 function send(a, extra, kind = 'tick') {
@@ -211,6 +222,7 @@ function send(a, extra, kind = 'tick') {
 }
 
 // State: connection, the app list, settings.
+let state = null, stateAt = 0;
 let appsShown = '', apps = [], tvSheet = '', currentLocalMovie = null, iinaInstalled = false;
 let screenAsleep = false;
 let stateGeneration = 0, appMutationPending = false, displayChanging = false, availableDisplays = [];
@@ -228,118 +240,641 @@ async function refresh(duringMutation = false) {
   try { return await pending; } finally { if (stateInFlight === pending) stateInFlight = null; }
 }
 async function readState() {
-  const generation = ++stateGeneration;
+  const generation = ++stateGeneration, asked = Date.now();
+  // A Mac that's gone doesn't refuse; it says nothing. Four seconds of that is worth mentioning.
+  const slow = setTimeout(() => { if (generation === stateGeneration) online(false, asked); }, 4000);
   try {
     const s = await api('/state');
+    clearTimeout(slow);
     // A newer refresh or an edit invalidates an older in-flight response.
     if (generation !== stateGeneration) return false;
     unanswered = 0;
     if (Array.isArray(s.addresses) && s.addresses.length) addresses.set(s.addresses);
     settleOnHome(s.home);
-    online(true, s.displaysSleeping === true, s.screenLocked === true);
-    if (typeof s.lockScreenPolicy === 'string' && s.lockScreenPolicy) $('#lock-policy-value').textContent = s.lockScreenPolicy;
-    if (s.networkWake && typeof s.networkWake === 'object') updateWakeInfo(s.networkWake);
-    updateTouchpadPermission(s);
-    document.body.classList.toggle('guest', s.guest === true);
-    $('#tv-name').textContent = typeof s.device === 'string' && s.device || 'Mac TV';
-    screenAsleep = s.displaysSleeping === true;
-    $('#power').setAttribute('aria-label', screenAsleep ? t('Wake screen') : t('Screen off'));
-    showNow(s);
-    if (s.guest === true) {
-      document.querySelectorAll('.scrim.show').forEach(sheet => sheet.classList.remove('show'));
-      if (!$('#apps-view').hidden) tab('remote');
-    }
-    const focused = appFocus();
-    apps = s.apps;
-    currentLocalMovie = s.currentLocalMovie || null;
-    tvSheet = typeof s.sheet === 'string' ? s.sheet : '';
-    iinaInstalled = !!s.iinaInstalled;
-    updateMovieOptions();
-    showSleep(s.sleepMinutes || 0);
-    $('#auto-skip').checked = s.autoSkip;
-    $('#auto-next').checked = s.autoNext;
-    if ($('#youtube-casting')) $('#youtube-casting').checked = s.youtubeCasting !== false;
-    $('#keep-awake').checked = s.keepMacAwake;
-    $('#lid-override').checked = s.lidOverride;
-    $('#lid-status').textContent = s.lidStatus || '';
-    if (!displayChanging) updateDisplays(s.displaySetup);
-    renderPlayerChoices(typeof s.websitePlayer === 'string' ? s.websitePlayer : 'embedded', s.braveInstalled === true, s.websitePlayers);
-    const player = s.externalPlayer && s.externalPlayer.name === 'IINA' ? s.externalPlayer : null;
-    $('#iina-controls').hidden = !player;
-    const iinaStatus = player && typeof player.status === 'string' ? player.status : '';
-    const iinaError = player && typeof player.error === 'string' ? player.error : '';
-    $('#iina-status').textContent = iinaStatus;
-    $('#iina-status').hidden = !iinaStatus;
-    $('#iina-error').textContent = iinaError;
-    $('#iina-error').hidden = !iinaError;
-    const browser = s.externalBrowser;
-    $('#browser-controls').hidden = !browser;
-    const browserError = browser && typeof browser.error === 'string' ? browser.error : '';
-    $('#browser-error').textContent = browserError;
-    $('#browser-error').hidden = !browserError;
-    $('#browser-retry').hidden = !browserError;
-    $('#browser-retry').disabled = !!(browser && browser.opening);
-    $('#browser-control-note').textContent = browser && browser.accessibilityAllowed === false
-      ? t('Allow Mac TV in Privacy & Security > {0} to open, place and send input to {1}.', browser.permissionPane || t('Accessibility'), browser.name || t('the browser')) : '';
-    $('#browser-return').textContent = t('Return to {0}', browser && browser.name ? browser.name : t('Browser'));
-    const sig = JSON.stringify(s.apps);
-    if (sig !== appsShown) {
-      appsShown = sig;
-      if (!appMutationPending) renderApps(focused);
-    }
+    takeState(s);
+    online(true);
     return true;
   } catch (e) {
+    clearTimeout(slow);
     if (generation === stateGeneration && e.message !== 'unpaired') {
-      online(false);
+      online(false, asked);
       // About nine seconds without an answer: look for the Mac at its other addresses.
       if (++unanswered >= 3) moveToAnotherAddress();
     }
     return false;
   }
 }
+function takeState(s) {
+  // A press here shows at once; the Mac's answer may still be from before it.
+  if (state?.movie && s.movie && Date.now() < trustUntil && state.current?.name === s.current?.name) {
+    s.movie = { ...s.movie, time: position(), playing: state.movie.playing };
+  }
+  state = s;
+  stateAt = Date.now();
+  apps = Array.isArray(s.apps) ? s.apps : [];
+  appsShown = JSON.stringify(apps);
+  currentLocalMovie = s.currentLocalMovie || null;
+  tvSheet = typeof s.sheet === 'string' ? s.sheet : '';
+  iinaInstalled = !!s.iinaInstalled;
+  screenAsleep = s.displaysSleeping === true;
+  if (!screenAsleep) wake = '';
+  if (typeof s.device === 'string' && s.device) keepName(s.device);
+  document.body.classList.toggle('guest', s.guest === true);
+  if (s.guest === true) document.querySelectorAll('.scrim.show').forEach(sheet => sheet.classList.remove('show'));
+  $('#power').setAttribute('aria-label', screenAsleep ? t('Wake screen') : t('Screen off'));
 
-// What's on: the app or movie, with its place in a movie that Mac TV plays itself.
+  if (typeof s.lockScreenPolicy === 'string' && s.lockScreenPolicy) $('#lock-policy-value').textContent = s.lockScreenPolicy;
+  if (s.networkWake && typeof s.networkWake === 'object') updateWakeInfo(s.networkWake);
+  updateTouchpadPermission(s);
+  showSleep(s.sleepMinutes || 0);
+  $('#auto-skip').checked = s.autoSkip;
+  $('#auto-next').checked = s.autoNext;
+  $('#youtube-casting').checked = s.youtubeCasting !== false;
+  $('#keep-awake').checked = s.keepMacAwake;
+  $('#lid-override').checked = s.lidOverride;
+  $('#lid-status').textContent = s.lidStatus || '';
+  if (!displayChanging) updateDisplays(s.displaySetup);
+  renderPlayerChoices(typeof s.websitePlayer === 'string' ? s.websitePlayer : 'embedded', s.braveInstalled === true, s.websitePlayers);
+  settleOpening();
+}
+// The TV's name, kept so the remote can say what it's looking for before the Mac answers.
+let tvName = (() => { try { return localStorage.getItem('mactvName') || ''; } catch { return ''; } })();
+function keepName(name) {
+  if (name === tvName) return;
+  tvName = name;
+  try { localStorage.setItem('mactvName', name); } catch {}
+}
+
+// ---- Building blocks ----
+
+// Text always goes in as text: names come from the Mac's files and the web.
+function el(tag, className = '', ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (tag === 'button') node.type = 'button';
+  node.append(...children.filter(child => child != null && child !== false && child !== ''));
+  return node;
+}
+function icon(name, size = '') {
+  const holder = document.createElement('template');
+  holder.innerHTML = `<svg class="ic ${size}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  return holder.content.firstChild;
+}
+function spinner() {
+  const holder = document.createElement('template');
+  holder.innerHTML = '<svg class="spin" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9"/><path d="M11 2a9 9 0 0 1 9 9"/></svg>';
+  return holder.content.firstChild;
+}
+function symbol(name, tone = '') { return el('span', `symbol ${tone}`, icon(name, 's20')); }
+function pill(label, act, className = '') {
+  const button = el('button', `pill ${className}`, label);
+  button.onclick = () => { haptic('tick'); act(); };
+  return button;
+}
+function iconButton(name, size, label, act, className = '') {
+  const button = el('button', className, icon(name, size));
+  button.setAttribute('aria-label', label);
+  if (act) button.onclick = act;
+  return button;
+}
+// A button that sends a command; the listener under Buttons sends it.
+function command(action, className, label, ...children) {
+  const button = el('button', className, ...children);
+  button.dataset.a = action;
+  if (label) button.setAttribute('aria-label', label);
+  return button;
+}
+function hint(node, text, tone = '') {
+  node.textContent = text;
+  node.className = `hint ${tone}`;
+  node.hidden = !text;
+}
+// Says what an empty place is empty of. `model` null hides it.
+function blank(node, model) {
+  node.hidden = !model;
+  node.className = 'blank';
+  node.replaceChildren();
+  if (!model) return;
+  if (model.busy) node.append(el('span', 'symbol', spinner()));
+  else if (model.icon) node.append(symbol(model.icon, model.tone));
+  node.append(el('h3', '', model.title));
+  if (model.text) node.append(el('p', '', model.text));
+  if (model.button) node.append(pill(model.button, model.act));
+}
+// No answer at all, as against the Mac answering with a problem.
+const unreachable = error => error.message === timedOut || error instanceof TypeError;
+const problemText = error => error.message === 'unpaired' ? t('Pair with the TV first.')
+  : unreachable(error) ? t("Can't reach the Mac. Check this phone's Wi-Fi.") : t(error.message);
+
+// ---- What the remote says ----
+
+let onApps = false, editing = false, chosenApp = '';
+let playerOpen = false;
+let wake = '';           // '', 'waking' or 'failed'
+let said = null;         // A passing word in the bar: saving, saved, or what didn't
+let pending = null;      // The app tapped here, until it's on the TV
+let closedPermission = false;
+
+// Why the Mac can't be controlled right now. It takes the pad's place, where the thumb already is.
+function trouble() {
+  if (link === 'look') return { busy: true, off: true, icon: 'tv', title: t('Looking for {0}', tvName || 'Mac TV') };
+  if (link === 'lost') {
+    return { tone: 'fix', off: true, icon: 'wifi-off', title: t("Can't reach the Mac"), text: t("Wake it, and check this phone's Wi-Fi."),
+      button: t('Try again'), act: lookAgain };
+  }
+  if (!state) return null;
+  const asleep = state.displaysSleeping === true, locked = state.screenLocked === true;
+  // Guests can't use Wake, though their other buttons wake the screen too.
+  const wakes = state.guest === true ? {} : { act: () => wakeScreen() };
+  const button = label => state.guest === true ? '' : label;
+  if (wake === 'waking') return { busy: true, icon: 'moon', title: t('Waking…') };
+  if (wake === 'failed' && asleep) {
+    return { tone: 'fail', icon: 'moon', title: t("It didn't wake"), text: t('Press a key on the Mac.'), button: button(t('Try again')), ...wakes };
+  }
+  if (asleep && locked) {
+    return { tone: 'fix', icon: 'lock', title: t('Asleep and locked'), text: t('Wake it, then unlock it on the Mac.'), button: button(t('Wake')), ...wakes };
+  }
+  if (locked) return { tone: 'fix', icon: 'lock', title: t('The Mac is locked'), text: t('Unlock it on the Mac. Settings can stop it locking.') };
+  if (asleep) return { icon: 'moon', title: t('Screen asleep'), text: t('Any button wakes it.'), button: button(t('Wake')), ...wakes };
+  return null;
+}
+
+// What the Mac says went wrong with what was playing: in this phone's words, with the way to fix it.
+function problem() {
+  const browser = state?.externalBrowser;
+  let notice = state?.notice;
+  if (!notice && browser && browser.accessibilityAllowed === false && !closedPermission && state.guest !== true) {
+    notice = { kind: 'permission', title: state.current?.name || browser.service || '', app: state.current?.id || '', player: browser.name || t('the browser'), local: true };
+  }
+  if (!notice) return null;
+  const { kind, title, player } = notice, message = tidy(notice.message || '');
+  const again = () => send('retryplayback', {}, 'tap').then(refresh);
+  const files = [t('Open Files'), () => openFiles()];
+  const words = {
+    unplayable: iinaInstalled
+      ? ['fail', t("This movie won't play"), t("Mac TV can't read this video. Try it in IINA."), t('Open in IINA'), again]
+      : ['fail', t("This movie won't play"), t("Mac TV can't read this video. IINA can: install it on the Mac."), ...files],
+    missing: ['fail', t("Can't find this movie"), t("It was moved, or its disk isn't connected."), ...files],
+    server: ['fail', t("Jellyfin can't play this"), t("The server couldn't send the video."), t('Try again'), again],
+    signIn: ['fix', t('Sign in to Jellyfin'), t('{0} is on that server.', title), t('Sign in'), () => openSettings('page-jellyfin')],
+    noDisplay: ['fix', t("The TV isn't connected"), t('Check its cable, or use another screen.'), t('Choose a screen'), () => openSettings('page-display')],
+    permission: ['fix', t('Mac TV needs access'), t('To control {0}, turn it on under {1}.', player, browser?.permissionPane || state.pointerPermissionPane || t('Accessibility')),
+      t('Open on the Mac'), () => api('/system/pointer-settings', {}).catch(() => haptic('error'))],
+    closed: ['fail', t('{0} closed', player), notice.app ? t('{0} was playing in it.', title) : t("{0} hadn't finished.", title), t('Open again'), again],
+    placement: ['fail', t("{0} isn't on the TV", player), t('It opened on another screen.'), t('Move to the TV'), again],
+    behind: ['fail', t("{0} isn't in front", player), t("Something else is covering it."), t('Show {0}', player), again],
+    notInstalled: ['fail', t("IINA isn't on the Mac"), t('Install it to play {0}.', title), t('Try again'), again],
+    page: ['fail', t("{0} didn't load", title), message, t('Try again'), again],
+    attention: ['fail', t('{0} needs a look', player || title), message, t('Try again'), again],
+  }[kind] || ['fail', title, message, t('Try again'), again];
+  const [tone, heading, text, button, act] = words;
+  return { kind: 'problem', tone, title: heading, text, ...(state.guest === true ? {} : { button, act,
+    second: t('Close'), actSecond: () => { if (notice.local) { closedPermission = true; paint(); } else send('dismissnotice', {}, 'tap').then(refresh); } }),
+    icon: kind === 'noDisplay' ? 'monitor-off' : '', about: about(title, notice.app) };
+}
+
+// The picture that stands for a movie or an app: `{ app }` for a tile, `{ letter }` without one, `{ movie }` for a poster.
+function about(title, id) {
+  if (!id || id === 'movies') return { movie: title || 'movie' };
+  const app = apps.find(app => app.id === id);
+  return app ? { app: app.id, name: app.name, icon: app.icon === true } : { app: id, name: title || '?', icon: false };
+}
+function opening() {
+  if (pending) return { kind: 'opening', title: pending.name, about: about(pending.name, pending.id) };
+  const next = state?.opening || (state?.externalBrowser?.opening && state.current);
+  return next ? { kind: 'opening', title: next.name || '', about: about(next.name, next.id) } : null;
+}
+function nowPlaying() {
+  if (state?.mode !== 'player') return null;
+  const { externalBrowser: browser, externalPlayer: iina, current, movie } = state;
+  const title = current?.name || currentLocalMovie?.title || browser?.service || iina?.name || '';
+  if (!title) return null;
+  const isMovie = current ? current.id === 'movies' : !browser;
+  const timed = !!movie && Number.isFinite(movie.time) && movie.duration > 0;
+  return { kind: 'now', title, timed, playing: movie ? movie.playing === true : null, player: browser?.name || iina?.name || '',
+    website: !!browser, about: about(title, isMovie ? 'movies' : current?.id || browser?.service) };
+}
+
+// Where the movie is by now: the Mac's last word, plus the time since.
+let trustUntil = 0, dragging = null;
+function position() {
+  if (dragging) return dragging.time;
+  const movie = state?.movie;
+  if (!movie) return 0;
+  const since = movie.playing === true && link === 'ok' ? (Date.now() - stateAt) / 1000 : 0;
+  return Math.min(movie.duration || 0, Math.max(0, movie.time + since));
+}
+function moveTo(time, playing = state.movie.playing) {
+  state.movie = { ...state.movie, time: Math.min(state.movie.duration, Math.max(0, time)), playing };
+  stateAt = Date.now();
+  trustUntil = stateAt + 1500;
+  paint();
+}
+function playOrPause() {
+  send('playpause', {}, 'tap').then(refresh);
+  if (state?.movie) moveTo(position(), state.movie.playing !== true);
+}
+function skip(seconds) {
+  send(seconds < 0 ? 'rewind' : 'forward');
+  if (state?.movie?.duration > 0) moveTo(position() + seconds);
+}
+function jump(time) {
+  moveTo(time);
+  send('seekto', { t: time }, 'tap');
+}
+
 const clock = seconds => {
   const total = Math.max(0, Math.floor(seconds)), pad = n => String(n).padStart(2, '0');
   const h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60;
   return (h ? h + ':' + pad(m) : m) + ':' + pad(total % 60);
 };
-let artShown = '';
-function showNow(s) {
-  const title = s.mode === 'player' ? s.current?.name || s.currentLocalMovie?.title || '' : '';
-  document.body.classList.toggle('playing', !!title);
-  $('#now').hidden = !title;
-  $('#now-title').textContent = title;
-  const { time, duration, playing } = s.movie || {};
-  $('#now-play').classList.toggle('playing', !!title && playing === true);
-  showArt(s, title);
-  const timed = !!title && Number.isFinite(time) && duration > 0;
-  $('#now-progress').hidden = !timed;
-  if (!timed) return;
-  $('#now-bar').style.width = Math.min(100, Math.max(0, time / duration * 100)) + '%';
-  $('#now-time').textContent = clock(time);
-  $('#now-duration').textContent = clock(duration);
+function placeText(now) {
+  if (now.timed) return now.playing ? t('{0} min left', Math.max(1, Math.round((state.movie.duration - position()) / 60))) : t('Paused');
+  if (now.playing === false) return t('Paused');
+  return now.player ? t('In {0}', now.player) : t('On the TV');
 }
-// The movie's poster, or the wide tile of the app that's open. Changes only when what's on does.
-async function showArt(s, title) {
-  const app = title && (s.apps || []).find(app => app.id === s.current?.id && app.icon);
-  const wanted = app ? 'app ' + app.id : title && s.movie?.artwork && s.guest !== true ? 'movie ' + title : '';
-  if (wanted === artShown) return;
-  artShown = wanted;
-  const art = $('#now-art');
-  const show = shown => { art.hidden = !shown; document.body.classList.toggle('art', shown); };
-  show(false);
-  if (art.src.startsWith('blob:')) URL.revokeObjectURL(art.src);
+
+// ---- Pictures and their colours ----
+
+function tilePicture(app) {
+  if (!app.icon) return el('span', 'letter', app.name.slice(0, 1).toUpperCase());
+  const img = document.createElement('img');
+  // The TV's wide tile, or the plain icon if the Mac has no tile for it.
+  const address = kind => `${base}/${kind}/${encodeURIComponent(app.id || app.app)}`;
+  img.alt = '';
+  if (base) img.crossOrigin = 'anonymous';
+  img.onload = () => learnTint('app ' + (app.id || app.app), img);
+  img.onerror = () => {
+    img.onerror = () => img.replaceWith(el('span', 'letter', app.name.slice(0, 1).toUpperCase()));
+    img.className = 'square';
+    img.src = address('icon');
+  };
+  img.src = address('tile');
+  return img;
+}
+// Posters are private to paired phones, so they're asked for with the key, once for each movie.
+let poster = { title: '', url: '' };
+async function keepPoster(title) {
+  const wanted = title && state?.artwork === true && state.guest !== true ? title : '';
+  if (wanted === poster.title) return;
+  if (poster.url) URL.revokeObjectURL(poster.url);
+  const mine = poster = { title: wanted, url: '' };
   if (!wanted) return;
-  art.className = app ? 'tile' : '';
-  art.onload = () => show(true);
-  art.onerror = () => show(false);
-  if (app) { art.src = `${base}/tile/${encodeURIComponent(app.id)}`; return; }
   try {
-    // Posters are private to paired phones, so they're asked for with the key.
     const reply = await fetch(base + '/artwork', { headers: { 'X-Couch-Key': key } });
-    if (reply.ok && artShown === wanted) art.src = URL.createObjectURL(await reply.blob());
-  } catch { artShown = ''; }
+    if (!reply.ok) return;
+    const url = URL.createObjectURL(await reply.blob());
+    const img = new Image();
+    img.onload = () => {
+      if (poster !== mine) { URL.revokeObjectURL(url); return; }
+      learnTint('movie ' + wanted, img);
+      mine.url = url;
+      paint();
+    };
+    img.src = url;
+  } catch { if (poster === mine) poster = { title: '', url: '' }; }
+}
+const posterFor = subject => subject.movie && poster.title === subject.movie ? poster.url : '';
+function picture(subject, size) {
+  if (!subject.movie) return tilePicture(subject);
+  const url = posterFor(subject);
+  if (!url) return icon('film', size);
+  const img = document.createElement('img');
+  img.alt = '';
+  img.src = url;
+  return img;
+}
+
+// Two dark shades of a picture's own colour: one for the bar, and a lighter one for the part that's played.
+const tints = new Map();
+const plainTint = ['#2b323c', '#465265'];
+function tintOf(pixels) {
+  let x = 0, y = 0, colour = 0, total = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const r = pixels[i] / 255, g = pixels[i + 1] / 255, b = pixels[i + 2] / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), spread = max - min;
+    total += 1;
+    if (spread < .12) continue;
+    const hue = (max === r ? (g - b) / spread + 6 : max === g ? (b - r) / spread + 2 : (r - g) / spread + 4) * Math.PI / 3;
+    // Strong colours speak for the picture; near-greys and near-blacks don't.
+    const weight = spread * spread * max;
+    x += Math.cos(hue) * weight; y += Math.sin(hue) * weight; colour += weight;
+  }
+  if (!total || colour / total < .004) return ['#2c2c30', '#4a4a50'];
+  const hue = Math.round((Math.atan2(y, x) * 180 / Math.PI + 360) % 360);
+  // Colours that pull every way leave little of any one.
+  const strength = Math.round(18 + 34 * Math.min(1, Math.hypot(x, y) / colour));
+  return [`hsl(${hue} ${strength}% 15%)`, `hsl(${hue} ${strength}% 27%)`];
+}
+function learnTint(name, img) {
+  if (tints.has(name)) return;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 24;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(img, 0, 0, 24, 24);
+    tints.set(name, tintOf(context.getImageData(0, 0, 24, 24).data));
+    paint();
+  } catch { tints.set(name, plainTint); }
+}
+const tintFor = subject => tints.get(subject.movie ? 'movie ' + subject.movie : 'app ' + subject.app) || plainTint;
+function tinted(node, subject) {
+  const [a, b] = tintFor(subject);
+  node.style.setProperty('--a', a);
+  node.style.setProperty('--b', b);
+}
+
+// ---- Drawing ----
+
+const still = (() => { try { return matchMedia('(prefers-reduced-motion:reduce)'); } catch { return { matches: false }; } })();
+const motion = { duration: 340, easing: 'cubic-bezier(.22,.9,.24,1)' };
+// Things that are still there after a change slide from where they were.
+function gliding(change) {
+  const main = $('#body');
+  if (still.matches || !main.animate || document.visibilityState !== 'visible') { change(); return; }
+  const before = new Map();
+  for (const node of main.querySelectorAll('[data-f]')) {
+    const box = node.getBoundingClientRect();
+    if (box.width) before.set(node.dataset.f, box);
+  }
+  change();
+  for (const node of main.querySelectorAll('[data-f]')) {
+    const name = node.dataset.f, was = before.get(name), box = node.getBoundingClientRect();
+    if (!box.width) continue;
+    if (name === 'bar') {
+      if (!was) { if (before.size) node.animate([{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], motion); }
+      else if (box.height - was.height > 2) node.animate([{ clipPath: `inset(${box.height - was.height}px 0 0 0 round 24px)` }, { clipPath: 'inset(0 0 0 0 round 24px)' }], motion);
+      continue;
+    }
+    if (!was) continue;
+    const dx = was.left - box.left, dy = was.top - box.top, sx = was.width / box.width, sy = was.height / box.height;
+    if (Math.abs(dx) + Math.abs(dy) < 1 && Math.abs(sx - 1) < .01) continue;
+    node.animate([{ transformOrigin: '0 0', transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})` }, { transformOrigin: '0 0', transform: 'none' }], motion);
+  }
+}
+
+// What the bar holds. The first of these that has something to say gets it.
+function barModel(message) {
+  if (message && !onApps) return null;
+  if (message?.off) return { kind: message.busy ? 'saying' : 'problem', ...message, text: message.busy ? message.title : message.text, about: null };
+  if (said) return said;
+  if (editing) return { kind: 'changing', app: chosenApp, order: apps.map(app => app.id + (app.pinned ? '*' : '')).join(), saving: appMutationPending };
+  if (message && (state.screenLocked === true || wake)) return { ...message, kind: message.busy ? 'saying' : 'problem', text: message.busy ? message.title : message.text };
+  return problem() || opening() || nowPlaying();
+}
+// Everything that changes how something is drawn, apart from the time.
+const looks = model => JSON.stringify(model, (name, value) => typeof value === 'function' ? undefined : value);
+const shown = {};
+function redraw(part, model, draw) {
+  const look = looks(model);
+  if (shown[part] === look) return false;
+  shown[part] = look;
+  draw();
+  return true;
+}
+let painting = false;
+function paint() {
+  // A picture learnt while drawing asks to draw again; and a finger on the timeline mustn't lose it.
+  if (painting || dragging) return;
+  painting = true;
+  try {
+    const message = trouble();
+    const guest = state?.guest === true;
+    if (guest) { onApps = false; editing = false; }
+    const now = nowPlaying(), next = opening(), wrong = problem();
+    if (!now && !next) playerOpen = false;
+    const full = guest ? { guest, message: message || (wrong ? { ...wrong, icon: wrong.icon || 'triangle-alert' } : !now && next ? { busy: true, icon: 'tv', title: t('Opening {0}…', next.title) } : null), now }
+      : playerOpen && now && !message && !wrong ? { now } : null;
+    const bar = full ? null : barModel(message);
+    const subject = (full?.now && !full.message && full.now.about) || (bar && ['now', 'opening'].includes(bar.kind) && bar.about) || null;
+    keepPoster((wrong || next || now)?.about?.movie || '');
+    const withArt = model => model && { ...model, art: model.about ? [posterFor(model.about) !== '', ...tintFor(model.about)] : '' };
+    const page = { onApps, editing, message, full: full && { ...full, now: withArt(full.now) }, bar: withArt(bar), tvName, subject: subject && tintFor(subject),
+      apps: { shown: appsShown, loaded: !!state, chosen: editing ? chosenApp : '', saving: appMutationPending,
+        waiting: next?.about.app || '', current: now && !now.about.movie ? now.about.app : '' } };
+    if (looks(page) !== shown.page) {
+      shown.page = looks(page);
+      gliding(() => draw(page, full, bar, message));
+    }
+  } finally { painting = false; }
+  tickTime();
+}
+function draw(page, full, bar, message) {
+  const main = $('#body');
+  $('#tv-name').textContent = tvName || 'Mac TV';
+  main.classList.toggle('opened', !!full);
+  main.classList.toggle('with-bar', !!bar && bar.kind !== 'problem');
+  main.classList.toggle('with-problem', bar?.kind === 'problem');
+  $('#glow').classList.toggle('on', !!page.subject);
+  if (page.subject) { $('#glow').style.setProperty('--b', page.subject[1]); }
+  $('#remote-view').hidden = onApps;
+  $('#apps-view').hidden = !onApps;
+  $('#tabs').hidden = editing;
+  $('#edit-head').hidden = !editing;
+  $('#tabs').classList.toggle('second', onApps);
+  $('#tab-remote').setAttribute('aria-selected', String(!onApps));
+  $('#tab-apps').setAttribute('aria-selected', String(onApps));
+  $('#stage').hidden = !!message;
+  $('#remote-view').classList.toggle('unreachable', !!message?.off);
+  $('#keys').inert = !!message?.off;
+  redraw('talk', full ? null : message, () => {
+    $('#talk').hidden = !message;
+    $('#talk').replaceChildren(...(message ? [talk(message)] : []));
+  });
+  redraw('bar', page.bar, () => $('#dock').replaceChildren(...(bar ? [drawBar(bar)] : [])));
+  redraw('player', page.full, () => {
+    $('#player').hidden = !full;
+    $('#player').replaceChildren(...(full ? drawPlayer(full) : []));
+    if (full?.now && !full.message) tinted(main, full.now.about); else { main.style.removeProperty('--a'); main.style.removeProperty('--b'); }
+  });
+  redraw('apps', { ...page.apps, editing, away: message?.off === true }, () => drawApps(page.apps, message?.off === true));
+}
+function talk(message) {
+  const disc = el('div', 'talk');
+  disc.dataset.f = 'disc';
+  if (message.busy) {
+    const holder = document.createElement('template');
+    holder.innerHTML = '<svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 .9a49.1 49.1 0 0 1 49.1 49.1"/></svg>';
+    disc.append(holder.content);
+  }
+  disc.append(symbol(message.icon, message.tone), el('h2', '', message.title));
+  if (message.text) disc.append(el('p', '', message.text));
+  if (message.button) disc.append(pill(message.button, message.act));
+  return disc;
+}
+
+function thumb(subject) {
+  const box = el('span', subject.movie ? 'pic' : 'pic wide', picture(subject, 's18'));
+  if (subject.movie) box.dataset.f = 'art';
+  return box;
+}
+function drawBar(bar) {
+  const node = el('div', 'bar');
+  node.dataset.f = 'bar';
+  if (bar.kind === 'saying') {
+    node.className = 'bar saying';
+    node.setAttribute('role', 'status');
+    node.append(bar.busy ? spinner() : icon('check', 's20'), el('span', '', bar.text));
+    return node;
+  }
+  if (bar.kind === 'problem') {
+    node.className = 'bar problem';
+    node.setAttribute('role', 'alert');
+    const sign = el('span', 'about');
+    if (bar.icon || !bar.about) sign.append(symbol(bar.icon || 'triangle-alert', bar.tone));
+    else sign.append(thumb(bar.about), el('span', `badge ${bar.tone}`, '!'));
+    node.append(el('div', 'problem-top', sign, el('div', '', el('h2', '', bar.title), bar.text && el('p', '', bar.text))));
+    if (bar.button) node.append(el('div', 'answers', pill(bar.button, bar.act), bar.second && pill(bar.second, bar.actSecond, 'quiet')));
+    return node;
+  }
+  if (bar.kind === 'changing') return changingBar(node, bar);
+
+  tinted(node, bar.about);
+  const place = el('span', '', bar.kind === 'opening' ? t('Opening…') : placeText(bar));
+  const words = el('span', 'words', el('b', '', bar.title), place);
+  if (bar.kind === 'opening') {
+    node.className = 'bar tinted waiting';
+    node.setAttribute('role', 'status');
+    node.append(el('div', 'line', el('span', 'open-player', thumb(bar.about), words)));
+    return node;
+  }
+  node.className = `bar tinted ${bar.playing === false ? 'paused' : ''}`;
+  place.dataset.live = 'place';
+  const open = el('button', 'open-player', thumb(bar.about), words);
+  open.setAttribute('aria-label', t('{0}, show the player', bar.title));
+  open.onclick = () => { haptic('tick'); playerOpen = true; paint(); };
+  // Remote has Play among its keys, so there the bar carries the skips; Apps has no keys.
+  const buttons = onApps
+    ? [command('playpause', 'skip', t('Play or pause'), icon(bar.playing == null ? 'playpause' : bar.playing ? 'pause' : 'play', 's24'))]
+    : [command('rewind', 'skip', t('Back 10 seconds'), icon('back10', 's28')), command('forward', 'skip', t('Forward 10 seconds'), icon('ahead10', 's28'))];
+  if (bar.timed) {
+    const fill = el('i', 'fill');
+    fill.dataset.live = 'fill';
+    node.append(fill);
+    dragAlong(node, node);
+  }
+  node.append(el('div', 'line', open, ...buttons));
+  return node;
+}
+
+function drawPlayer({ guest, message, now }) {
+  const nodes = [];
+  if (guest) {
+    nodes.push(el('header', 'guest-head', el('div', '', el('h1', '', tvName || 'Mac TV'), el('small', '', t('Guest')))));
+  } else {
+    nodes.push(el('header', '', iconButton('chevron-down', 's24', t('Back to the remote'), () => { haptic('tick'); playerOpen = false; paint(); }, 'bare'),
+      el('small', '', tvName || 'Mac TV'), iconButton('dots', '', t('Settings'), () => openSettings(), 'bare')));
+  }
+  if (message || !now) {
+    nodes.push(el('div', 'arts', talk(message || { icon: 'tv', title: t('Nothing playing'), text: t('Play something on the TV to control it here.') })));
+  } else {
+    const art = el('div', now.about.movie ? 'poster' : 'poster wide', picture(now.about, 's44'));
+    art.dataset.f = 'art';
+    const place = el('div', 'sub', placeText(now));
+    place.dataset.live = 'place';
+    nodes.push(el('div', 'arts', art), el('h2', 'title', now.title), place);
+    if (now.timed) {
+      const played = el('i'), knob = el('span', 'knob'), track = el('div', 'track', el('div', 'rail', played), knob);
+      played.dataset.live = 'fill';
+      knob.dataset.live = 'knob';
+      track.dataset.live = 'track';
+      track.tabIndex = 0;
+      track.setAttribute('role', 'slider');
+      track.setAttribute('aria-label', t('Position'));
+      track.setAttribute('aria-valuemin', '0');
+      track.onkeydown = e => { if (e.key === 'ArrowLeft') skip(-10); else if (e.key === 'ArrowRight') skip(10); };
+      dragAlong(track, track, true);
+      const from = el('span'), to = el('span', '', clock(state.movie.duration));
+      from.dataset.live = 'time';
+      nodes.push(track, el('div', 'times', from, to));
+    }
+  }
+  const active = !!now && !message;
+  if (active) {
+    nodes.push(el('div', 'transport', command('rewind', '', t('Back 10 seconds'), icon('back10', 's36')),
+      command('playpause', '', t('Play or pause'), icon(now.playing == null ? 'playpause' : now.playing ? 'pause' : 'play', 's44')),
+      command('forward', '', t('Forward 10 seconds'), icon('ahead10', 's36'))));
+    if (now.player) {
+      nodes.push(el('div', 'extras', command('activatebrowser', '', '', t('Show {0}', now.player)), command('browserfullscreen', '', '', t('Full screen')),
+        ...(now.website && !guest ? [command('previouscontrol', '', '', t('Previous item')), command('nextcontrol', '', '', t('Next item'))] : [])));
+    }
+  }
+  const keys = el('div', 'controls', guest && command('home', '', t('Home'), icon('tv')), command('mute', '', t('Mute'), icon('volume-x')),
+    command('voldown', '', t('Volume down'), icon('minus')), command('volup', '', t('Volume up'), icon('plus')));
+  keys.inert = message?.off === true;
+  if (keys.inert) keys.style.opacity = '.35';
+  nodes.push(keys);
+  return nodes;
+}
+
+// The time moves on its own between answers from the Mac.
+function tickTime() {
+  const now = nowPlaying();
+  if (!now) return;
+  const time = position(), share = now.timed ? time / state.movie.duration * 100 + '%' : '0%';
+  for (const node of document.querySelectorAll('#body [data-live]')) {
+    const part = node.dataset.live;
+    if (part === 'fill') node.style.width = share;
+    else if (part === 'knob') node.style.left = share;
+    else if (part === 'time') node.textContent = clock(time);
+    else if (part === 'place') { const text = placeText(now); if (node.textContent !== text) node.textContent = text; }
+    else if (part === 'track') {
+      node.setAttribute('aria-valuemax', String(Math.round(state.movie.duration)));
+      node.setAttribute('aria-valuenow', String(Math.round(time)));
+      node.setAttribute('aria-valuetext', clock(time));
+    }
+  }
+}
+setInterval(() => { if (document.visibilityState === 'visible') tickTime(); }, 1000);
+
+// Drag along the bar to move in the movie by as much; on the player's line, touch where to go.
+function dragAlong(node, area, exact = false) {
+  node.addEventListener('pointerdown', e => {
+    if (e.button || !state?.movie || (!exact && e.target.closest('.skip'))) return;
+    const box = area.getBoundingClientRect(), from = e.clientX, time = position(), duration = state.movie.duration;
+    let line = null;
+    const start = () => {
+      dragging = { time };
+      haptic('tick');
+      node.classList.add('dragging');
+      try { node.setPointerCapture(e.pointerId); } catch {}
+      if (exact) return;
+      line = el('div', 'line', el('b'), el('span', '', clock(duration)));
+      line.firstChild.dataset.live = 'time';
+      node.querySelector('.line').hidden = true;
+      node.append(line);
+    };
+    const place = x => {
+      dragging.time = Math.min(duration, Math.max(0, exact ? (x - box.left) / box.width * duration : time + (x - from) / box.width * duration));
+      tickTime();
+    };
+    const move = event => {
+      if (event.pointerId !== e.pointerId) return;
+      if (!dragging && Math.abs(event.clientX - from) < 8) return;
+      if (!dragging) start();
+      place(event.clientX);
+    };
+    const end = event => {
+      if (event.pointerId !== e.pointerId) return;
+      node.removeEventListener('pointermove', move);
+      node.removeEventListener('pointerup', end);
+      node.removeEventListener('pointercancel', end);
+      if (!dragging) return;
+      const { time: chosen } = dragging;
+      dragging = null;
+      node.classList.remove('dragging');
+      if (line) { line.remove(); node.querySelector('.line').hidden = false; }
+      // The finger may have come up over the bar's own button.
+      node.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => node.removeEventListener('click', stop, { capture: true }), 50);
+      if (event.type === 'pointerup' && state?.movie?.duration > 0) jump(chosen); else paint();
+    };
+    const stop = event => { event.preventDefault(); event.stopPropagation(); };
+    node.addEventListener('pointermove', move);
+    node.addEventListener('pointerup', end);
+    node.addEventListener('pointercancel', end);
+    if (exact) { start(); place(e.clientX); }
+  });
 }
 
 // Settings choices: a list with a checkmark, in place of a dropdown.
@@ -355,14 +890,12 @@ function choiceRow(title, detail, selected, disabled, onPick) {
 }
 
 function updateDisplays(setup) {
-  const list = $('#display-select');
   availableDisplays = Array.isArray(setup?.displays) ? setup.displays : [];
   const selected = availableDisplays.find(display => display.preferred) || availableDisplays.find(display => display.current);
   $('#display-value').textContent = selected ? selected.name : t('None');
-  list.replaceChildren(...(availableDisplays.length
-    ? availableDisplays.map(display => choiceRow(display.name, display.current ? t('Showing now') : '', display === selected,
-        displayChanging, () => chooseDisplay(display)))
-    : [choiceRow(t('No displays available'), '', false, true, () => {})]));
+  $('#display-select').replaceChildren(...availableDisplays.map(display => choiceRow(display.name, display.current ? t('Showing now') : '',
+    display === selected, displayChanging, () => chooseDisplay(display))));
+  blank($('#display-blank'), availableDisplays.length ? null : { icon: 'monitor-off', title: t('No TV connected'), text: t('Connect one and it appears here.') });
 }
 
 // The browsers on this Mac, as the Mac lists them; an older Mac TV sends no list, so offer Built-in and Brave.
@@ -380,360 +913,417 @@ function renderPlayerChoices(current, braveInstalled, players) {
     choiceRow(player.name, '', player === selected, false, () => choosePlayer(player.id))));
 }
 
-// Apps: launch tiles, or accessible controls for arranging the same apps.
-let editing = false;
-function appFocus() {
-  const active = document.activeElement;
-  if (!$('#apps').contains(active) || !active.dataset.appId) return null;
-  return { id: active.dataset.appId, action: active.dataset.action, element: active,
-           index: apps.findIndex(app => app.id === active.dataset.appId) };
-}
-function appArt(app) {
-  const art = document.createElement('span');
-  art.className = 'art';
-  if (app.icon) {
-    const img = document.createElement('img');
-    // The TV's wide tile, or the plain icon if the Mac has no tile for it.
-    const version = `${encodeURIComponent(app.id)}?v=${encodeURIComponent(appsShown.length)}`;
-    img.src = `${base}/tile/${version}`;
-    img.onerror = () => { img.onerror = null; img.className = 'square'; img.src = `${base}/icon/${version}`; };
-    img.alt = '';
-    art.appendChild(img);
-  } else {
-    art.textContent = app.name.slice(0, 1).toUpperCase();
+// Apps: launch tiles, or the same tiles for arranging them.
+const tileNodes = new Map();
+function tileFor(app) {
+  const made = JSON.stringify([app.name, app.icon]);
+  let node = tileNodes.get(app.id);
+  if (!node || node.dataset.made !== made) {
+    const art = el('span', 'art', tilePicture(app));
+    node = el('button', 'app', art, el('span', 'name', app.name));
+    node.dataset.made = made;
+    node.dataset.appId = app.id;
+    art.dataset.f = 'app ' + app.id;
+    node.onclick = () => editing ? chooseApp(app.id) : openApp(app);
+    tileNodes.set(app.id, node);
   }
-  return art;
+  return node;
 }
-function favouriteBadge() {
-  const badge = document.createElement('span');
-  badge.className = 'favourite';
-  badge.textContent = '★';
-  badge.setAttribute('aria-hidden', 'true');
-  return badge;
+function drawApps({ loaded, chosen, waiting, current, saving }, away) {
+  const box = $('#apps');
+  const pinned = apps.filter(app => app.pinned), rest = apps.filter(app => !app.pinned);
+  box.classList.toggle('waiting', !!waiting);
+  box.classList.toggle('away', away);
+  box.setAttribute('aria-busy', String(!loaded || saving));
+  if (!loaded) {
+    const bones = count => Array.from({ length: count }, () => el('div', 'bone'));
+    fill($('#pinned'), $('#pinned').childElementCount ? null : bones(4));
+    fill($('#rest'), $('#rest').childElementCount ? null : bones(6));
+    $('#tools').hidden = true;
+    return;
+  }
+  for (const id of tileNodes.keys()) if (!apps.some(app => app.id === id)) tileNodes.delete(id);
+  for (const app of apps) {
+    const node = tileFor(app), opens = app.id === waiting && !editing, on = editing ? app.id === chosen : app.id === current;
+    node.classList.toggle('current', on);
+    node.classList.toggle('opening', opens);
+    node.disabled = away || saving;
+    if (editing) node.setAttribute('aria-pressed', String(on)); else node.removeAttribute('aria-pressed');
+    node.setAttribute('aria-label', editing ? t('Change {0}', app.name) : on ? t('{0}, on the TV now', app.name) : t('Open {0}', app.name));
+    const art = node.firstChild, cover = art.querySelector('.cover');
+    if (opens && !cover) art.append(el('span', 'cover', spinner()));
+    else if (!opens && cover) cover.remove();
+  }
+  // Favourites are large and the rest are small. Without favourites, everything is large.
+  const active = document.activeElement;
+  $('#pinned-label').hidden = !pinned.length;
+  fill($('#pinned'), pinned.map(tileFor));
+  $('#pinned').hidden = !pinned.length;
+  $('#rest-label').hidden = !rest.length;
+  $('#rest-label').textContent = pinned.length ? t('More') : t('All apps');
+  $('#rest').classList.toggle('large', !pinned.length);
+  $('#rest').hidden = !rest.length;
+  fill($('#rest'), rest.map(tileFor));
+  // Moving a tile takes the focus off it.
+  if (active && active !== document.activeElement && box.contains(active)) active.focus({ preventScroll: true });
+  blank($('#no-apps'), apps.length ? null : { icon: 'plus', title: t('No apps yet'), text: t('Add a streaming app or any website.'), button: t('Add app'), act: openAdd });
+  $('#tools').hidden = editing || away;
+  $('#tools').classList.toggle('only', !apps.length);
+  $('#open-add').hidden = $('#open-edit').hidden = !apps.length;
 }
-function appMessage(message, error = false) {
-  const note = $('#apps-msg');
-  note.textContent = message;
-  note.className = error ? 'note err' : 'note ok';
-  note.hidden = !message;
+function fill(box, nodes) {
+  if (nodes && (nodes.length !== box.children.length || nodes.some((node, index) => box.children[index] !== node))) box.replaceChildren(...nodes);
 }
-async function changeApp(path, body, message) {
+
+// Opening takes a moment. The tile waits, and the remote comes up once the app is on the TV.
+function openApp(app) {
+  if (pending?.id === app.id) return;
+  const mine = pending = { id: app.id, name: app.name, at: Date.now(), seen: false };
+  said = null;
+  paint();
+  send('launch', { id: app.id }, 'tap').then(async () => {
+    while (pending === mine) {
+      await refresh();
+      await pause(600);
+    }
+  });
+}
+function settleOpening() {
+  if (!pending) return;
+  const next = state.opening?.id || (state.externalBrowser?.opening ? state.current?.id : ''), waited = Date.now() - pending.at;
+  if (next === pending.id) pending.seen = true;
+  const there = state.mode === 'player' && state.current?.id === pending.id && !next;
+  const failed = !!state.notice;
+  // A Mac app has no player of its own to wait for, so a few seconds is all the wait it gets.
+  if (!there && !failed && !(pending.seen && !next) && !(waited > 3000 && !next) && waited < 20000) return;
+  pending = null;
+  if (!failed && onApps && !editing) tab('remote');
+}
+
+let saidTimer = 0;
+// A passing word in the bar. Problems stay until they're dealt with; the rest go by themselves.
+function say(model, seconds = 0) {
+  clearTimeout(saidTimer);
+  said = model;
+  if (seconds) saidTimer = setTimeout(() => { said = null; paint(); }, seconds * 1000);
+  paint();
+}
+function chooseApp(id) {
+  haptic('tick');
+  chosenApp = id;
+  say(null);
+  // The bar has just taken some of the list's room.
+  tileNodes.get(id)?.scrollIntoView({ block: 'nearest' });
+}
+function changingBar(node, { app: id, saving }) {
+  const app = apps.find(app => app.id === id);
+  if (!app) {
+    node.className = 'bar saying';
+    node.append(el('span', '', t('Tap an app to change it')));
+    return node;
+  }
+  node.className = 'bar changing';
+  const action = (name, label, description, able, act, className = '') => {
+    const button = el('button', className, icon(name, 's20'), el('span', '', label));
+    button.setAttribute('aria-label', description);
+    button.disabled = saving || !able;
+    button.dataset.action = name;
+    button.onclick = act;
+    return button;
+  };
+  const move = (offset, name) => changeApp('/apps/move', { id, offset }, app, t("{0} didn't move", app.name));
+  node.append(el('div', 'chosen', thumb(about(app.name, app.id)), el('span', '', app.name)),
+    el('div', 'four',
+      action('arrow-left', t('Earlier'), t('Move {0} earlier', app.name), !!app.canMoveEarlier, () => move(-1)),
+      action('arrow-right', t('Later'), t('Move {0} later', app.name), !!app.canMoveLater, () => move(1)),
+      action('star', app.pinned ? t('Unpin') : t('Pin'), app.pinned ? t('Unpin {0}', app.name) : t('Pin {0}', app.name), true,
+        () => changeApp('/apps/pin', { id, pinned: !app.pinned }, app, app.pinned ? t('{0} is still pinned', app.name) : t("{0} wasn't pinned", app.name))),
+      action('trash-2', t('Remove'), t('Remove {0}', app.name), true,
+        () => changeApp('/apps/remove', { id }, app, t('{0} is still there', app.name), t('{0} removed', app.name)), 'remove')));
+  return node;
+}
+async function changeApp(path, body, app, failure, success = '') {
   if (appMutationPending) return;
-  const focused = appFocus();
+  const focused = document.activeElement?.dataset?.action;
   appMutationPending = true;
   ++stateGeneration;
-  $('#apps').setAttribute('aria-busy', 'true');
-  $('#apps').querySelectorAll('button').forEach(button => { button.disabled = true; });
-  $('#edit-apps').disabled = true;
-  appMessage(t('Saving…'));
   haptic('tap');
+  // Most changes are saved before there's time to read that they're being saved.
+  const slow = setTimeout(() => say({ kind: 'saying', busy: true, text: t('Saving…') }), 350);
+  let word = null, seconds = 0;
   try {
     await api(path, body);
-    const updated = await refresh(true);
-    appMessage(updated ? message : t('Saved on the TV. Reconnect to refresh the app list.'), !updated);
+    if (!await refresh(true)) {
+      word = { kind: 'problem', tone: 'fix', icon: 'refresh-cw', title: t('Saved on the TV'), text: t("This list hasn't caught up yet."),
+        button: t('Refresh'), act: () => { say(null); refresh(); } };
+    } else if (success) {
+      word = { kind: 'saying', text: success };
+      seconds = 1.8;
+    }
   } catch (e) {
     haptic('error');
-    appMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true);
-    // Another remote may have changed the app or its position.
+    if (e.message !== 'unpaired' && !unreachable(e)) {
+      // A 400 means the list here is old: another phone moved or removed something.
+      word = { kind: 'problem', tone: 'fail', title: failure, about: about(app.name, app.id), button: t('OK'), act: () => say(null),
+        text: e.status === 400 ? t('Another phone changed the list.') : t("The Mac couldn't save it. Check its storage.") };
+    }
     await refresh(true);
   } finally {
+    clearTimeout(slow);
     appMutationPending = false;
-    // Do not take focus back if the user moved to Done or another sheet while waiting.
-    const keepFocus = focused && (document.activeElement === focused.element || document.activeElement === document.body);
-    renderApps(keepFocus ? focused : null);
+    if (!apps.some(app => app.id === chosenApp)) chosenApp = '';
+    say(word, seconds);
+    if (focused) document.querySelector(`#dock [data-action="${focused}"]:not(:disabled)`)?.focus({ preventScroll: true });
   }
-}
-function renderApps(focused = appFocus()) {
-  const box = $('#apps');
-  const view = $('#apps-view');
-  const scrollTop = view.scrollTop;
-  box.textContent = '';
-  box.classList.toggle('editing', editing);
-  box.setAttribute('aria-busy', String(appMutationPending));
-  for (const app of apps) {
-    if (editing) {
-      const card = document.createElement('div');
-      card.className = 'app-editor';
-      const head = document.createElement('div');
-      head.className = 'app-editor-head';
-      const icon = document.createElement('span');
-      icon.className = 'app';
-      icon.appendChild(appArt(app));
-      if (app.pinned) icon.appendChild(favouriteBadge());
-      const name = document.createElement('span');
-      name.className = 'app-editor-name';
-      name.textContent = app.name;
-      head.append(icon, name);
-      const actions = document.createElement('div');
-      actions.className = 'app-actions';
-      const action = (kind, label, description, available, path, body, message) => {
-        const button = document.createElement('button');
-        button.className = kind;
-        button.textContent = label;
-        button.dataset.appId = app.id;
-        button.dataset.action = kind;
-        button.setAttribute('aria-label', description);
-        button.disabled = appMutationPending || !available;
-        button.onclick = () => changeApp(path, body, message);
-        actions.appendChild(button);
-        return button;
-      };
-      const pin = action('pin', app.pinned ? t('★ Unpin') : t('☆ Pin favourite'),
-        app.pinned ? t('Unpin {0}', app.name) : t('Pin {0}', app.name), true, '/apps/pin', { id: app.id, pinned: !app.pinned },
-        app.pinned ? t('{0} unpinned.', app.name) : t('{0} pinned as a favourite.', app.name));
-      pin.setAttribute('aria-pressed', String(!!app.pinned));
-      action('remove', t('Remove'), t('Remove {0}', app.name), true, '/apps/remove', { id: app.id }, t('Removed {0}.', app.name));
-      action('earlier', t('↑ Earlier'), t('Move {0} earlier', app.name), !!app.canMoveEarlier,
-        '/apps/move', { id: app.id, offset: -1 }, t('Moved {0} earlier.', app.name));
-      action('later', t('↓ Later'), t('Move {0} later', app.name), !!app.canMoveLater,
-        '/apps/move', { id: app.id, offset: 1 }, t('Moved {0} later.', app.name));
-      card.append(head, actions);
-      box.appendChild(card);
-      continue;
-    }
-    const b = document.createElement('button');
-    b.className = 'app';
-    b.dataset.appId = app.id;
-    b.dataset.action = 'launch';
-    const name = document.createElement('span');
-    name.textContent = app.name;
-    b.append(appArt(app), name);
-    if (app.pinned) b.appendChild(favouriteBadge());
-    b.setAttribute('aria-label', app.pinned ? t('Open {0}, favourite', app.name) : t('Open {0}', app.name));
-    b.onclick = () => {
-      tab('remote');
-      send('launch', { id: app.id }, 'tap');
-    };
-    box.appendChild(b);
-  }
-  if (!editing) {
-    box.append(
-      toolTile('files', t('Files on Mac'), '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', openFiles),
-      toolTile('add', t('Add app'), '<path d="M12 5v14M5 12h14"/>', openAdd),
-      toolTile('edit', t('Edit apps'), '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', () => setEditing(true)));
-  }
-  $('#edit-head').hidden = !editing;
-  $('#edit-apps').disabled = appMutationPending;
-  $('#edit-note').hidden = !editing;
-  if (focused && !view.hidden && !$('#pair').classList.contains('show')) {
-    const buttons = [...box.querySelectorAll('button[data-app-id]')];
-    const sameApp = buttons.filter(button => button.dataset.appId === focused.id && !button.disabled);
-    const target = sameApp.find(button => button.dataset.action === focused.action) || sameApp[0]
-      || buttons.find(button => button.dataset.appId === apps[Math.min(Math.max(focused.index, 0), apps.length - 1)]?.id && !button.disabled)
-      || $('#edit-apps');
-    target.focus({ preventScroll: true });
-  }
-  view.scrollTop = scrollTop;
-}
-// A grey tile after the apps, for something that isn't one.
-function toolTile(kind, label, path, onClick) {
-  const tile = document.createElement('button');
-  tile.className = `app tool ${kind}`;
-  tile.innerHTML = `<span class="art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
-  const name = document.createElement('span');
-  name.textContent = label;
-  tile.appendChild(name);
-  tile.onclick = () => { haptic('tick'); onClick(); };
-  return tile;
 }
 function setEditing(on) {
   editing = on;
-  appMessage('');
-  renderApps();
-  $('#apps-view').scrollTop = 0;
+  chosenApp = '';
+  say(null);
+  $('#apps').scrollTop = 0;
 }
-$('#edit-apps').onclick = () => { haptic('tick'); setEditing(false); };
+$('#open-edit').onclick = () => { haptic('tick'); setEditing(true); };
+$('#edit-done').onclick = () => { haptic('tick'); setEditing(false); };
 
-// File IDs come from the server and remain opaque; names are always rendered as text.
-let fileTrail = [], fileEntries = [], fileNext = null, selectedMovie = null, fileGeneration = 0;
-function fileMessage(message, error = false) {
-  $('#files-msg').textContent = message;
-  $('#files-msg').className = error ? 'note err' : 'note';
+// Files. IDs come from the server and remain opaque; names are always rendered as text.
+let fileTrail = [], fileEntries = [], fileNext = null, selectedMovie = null, fileGeneration = 0, filesPage = 'files-page';
+function openFiles() {
+  showSheet('files-sheet');
+  fileTrail = []; fileEntries = []; fileNext = null;
+  $('#files-filter').value = '';
+  selectedMovie = currentLocalMovie;
+  showFilesPage('files-page');
+  loadFiles();
 }
-function updateMovieOptions() {
-  $('#play-iina').disabled = !iinaInstalled;
-  $('#play-iina').textContent = iinaInstalled ? t('Play in IINA') : t('IINA not installed');
-  $('#subtitle-search-iina').disabled = !iinaInstalled;
+// Folders, then a video, then its subtitles, each with a way back.
+function showFilesPage(id) {
+  filesPage = id;
+  for (const page of ['files-page', 'video-page', 'subtitle-page']) $('#' + page).hidden = page !== id;
+  const folder = fileTrail[fileTrail.length - 1];
+  $('#files-title').textContent = id === 'subtitle-page' ? t('Subtitles') : id === 'video-page' ? selectedMovie.title : folder ? folder.name : t('Files');
+  $('#files-back').hidden = id === 'files-page' && !fileTrail.length;
+  hint($('#files-msg'), '');
+  if (id === 'video-page') drawVideo();
 }
+$('#files-back').onclick = () => {
+  haptic('tick');
+  if (filesPage === 'subtitle-page') { showFilesPage('video-page'); return; }
+  if (filesPage === 'files-page') fileTrail.pop();
+  $('#files-filter').value = '';
+  showFilesPage('files-page');
+  loadFiles();
+};
 async function loadFiles(more = false) {
   const generation = ++fileGeneration;
   const folder = fileTrail[fileTrail.length - 1];
   const offset = more ? fileNext : 0;
-  fileMessage(t('Loading…'));
+  $('#files-more').disabled = true;
+  if (!more) {
+    fileEntries = []; fileNext = null;
+    renderFiles({ busy: true, title: t('Opening {0}…', folder ? folder.name : t('Files')) });
+  }
   try {
     const data = await api(folder ? `/files?folder=${encodeURIComponent(folder.id)}&offset=${encodeURIComponent(offset)}&limit=100` : '/files/roots');
     if (generation !== fileGeneration) return;
     const items = folder ? (data.entries || []) : (data.roots || []);
     fileEntries = more ? fileEntries.concat(items) : items;
     fileNext = folder && data.nextOffset != null ? data.nextOffset : null;
-    fileMessage('');
     renderFiles();
   } catch (e) {
-    if (generation !== fileGeneration) return;
-    fileMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true);
-  }
+    if (generation !== fileGeneration || e.message === 'unpaired') return;
+    if (more) { renderFiles(); hint($('#files-msg'), problemText(e), 'fail'); return; }
+    renderFiles({ icon: 'folder', tone: 'fail', title: t("Can't open {0}", folder ? folder.name : t('Files')),
+      text: unreachable(e) ? problemText(e) : t("Its disk or server isn't connected."), button: t('Try again'), act: () => loadFiles() });
+  } finally { if (generation === fileGeneration) $('#files-more').disabled = false; }
 }
-function renderFiles() {
-  $('#files-path').textContent = [t('Locations'), ...fileTrail.map(item => item.name)].join(' › ');
-  $('#files-back').disabled = !fileTrail.length;
-  $('#files-more').hidden = fileNext == null;
-  const list = $('#files-list'); list.textContent = '';
+function fileRow(title, detail, act, { nav = false, disabled = false } = {}) {
+  const row = el('button', nav ? 'row nav' : 'row', el('span', '', title, detail && el('span', 'detail', detail)));
+  row.disabled = disabled;
+  row.onclick = () => { haptic('tick'); act(); };
+  return row;
+}
+function renderFiles(message = null) {
+  const folder = fileTrail[fileTrail.length - 1];
   const filter = $('#files-filter').value.trim().toLocaleLowerCase();
-  const matches = fileEntries.filter(item => item.name.toLocaleLowerCase().includes(filter));
-  for (const item of matches) {
-    const button = document.createElement('button');
-    const name = document.createElement('span'); name.textContent = item.name;
-    const tag = document.createElement('span');
-    tag.textContent = item.kind === 'directory' ? t('Folder ›') : item.kind === 'subtitle' ? t('Subtitle') : t('Video');
-    button.append(name, tag);
-    button.onclick = () => {
-      if (item.kind === 'directory') {
-        fileTrail.push({ id:item.id, name:item.name });
-        $('#files-filter').value = ''; loadFiles();
-      } else if (item.kind === 'video') {
-        selectedMovie = { id:item.id, title:item.name };
-        $('#movie-name').textContent = item.name;
-        $('#movie-options').hidden = false;
-        $('#subtitle-panel').hidden = true;
-        fileMessage(t('Choose a player or subtitle option.'));
-      } else if (item.kind === 'subtitle' && selectedMovie) {
-        applySubtitle(item.id);
-      } else {
-        fileMessage(t('Select a video first, then choose a subtitle.'));
-      }
-    };
-    list.appendChild(button);
-  }
-  if (!matches.length) {
-    const empty = document.createElement('p'); empty.className = 'note';
-    empty.textContent = filter ? t('No loaded filenames match.') : t('No playable files or folders here.');
-    list.appendChild(empty);
-  }
-}
-function openFiles() {
-  $('#files-sheet').classList.add('show');
-  fileTrail = []; fileEntries = []; fileNext = null; $('#files-filter').value = '';
-  selectedMovie = currentLocalMovie;
-  $('#movie-options').hidden = !selectedMovie; $('#subtitle-panel').hidden = true;
-  if (selectedMovie) $('#movie-name').textContent = selectedMovie.title;
-  updateMovieOptions(); loadFiles();
-}
-$('#files-back').onclick = () => { if (fileTrail.length) { fileTrail.pop(); $('#files-filter').value = ''; loadFiles(); } };
-$('#files-filter').addEventListener('input', renderFiles);
-$('#files-more').onclick = () => { if (fileNext != null) loadFiles(true); };
-async function playFile(player) {
-  if (!selectedMovie) return;
-  try {
-    fileMessage(t('Opening video…'));
-    await api('/files/play', { id:selectedMovie.id, player });
-    fileMessage(player === 'iina' ? t('Playback requested in IINA on the Mac.') : t('Playback requested on Mac TV.'));
-    refresh();
-  } catch (e) { fileMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true); }
-}
-$('#play-native').onclick = () => playFile('native');
-$('#play-iina').onclick = () => playFile('iina');
-async function applySubtitle(id) {
-  if (!selectedMovie) return;
-  try { await api('/files/subtitle', { movie:selectedMovie.id, subtitle:id }); fileMessage(t('Opening the video with subtitles in IINA.')); }
-  catch (e) { fileMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true); }
-}
-$('#subtitle-options').onclick = async () => {
-  if (!selectedMovie) return;
-  $('#subtitle-panel').hidden = false;
-  const list = $('#subtitle-list'); list.textContent = '';
-  try {
-    const data = await api(`/files/subtitles?movie=${encodeURIComponent(selectedMovie.id)}`);
-    for (const item of data.entries || []) {
-      const button = document.createElement('button'); button.textContent = item.name;
-      button.onclick = () => applySubtitle(item.id); list.appendChild(button);
+  // A subtitle is only of use to a video that's been picked.
+  const usable = fileEntries.filter(item => item.kind !== 'subtitle' || selectedMovie);
+  const matches = usable.filter(item => item.name.toLocaleLowerCase().includes(filter));
+  $('#files-search').hidden = !!message || (usable.length < 8 && !filter);
+  $('#files-more').hidden = !!message || fileNext == null;
+  $('#files-now').replaceChildren(...(!folder && !message && currentLocalMovie
+    ? [fileRow(currentLocalMovie.title, t('On the TV now'), () => { selectedMovie = currentLocalMovie; showFilesPage('video-page'); }, { nav: true })] : []));
+  $('#files-list').replaceChildren(...matches.map(item => {
+    if (item.kind === 'directory') {
+      return fileRow(item.name, '', () => {
+        fileTrail.push({ id: item.id, name: item.name });
+        $('#files-filter').value = '';
+        showFilesPage('files-page');
+        loadFiles();
+      }, { nav: true });
     }
-    if (!list.childElementCount) { const note = document.createElement('p'); note.className = 'note'; note.textContent = t('No subtitles found beside this video.'); list.appendChild(note); }
-  } catch (e) { fileMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true); }
-};
+    if (item.kind === 'subtitle') return fileRow(item.name, t('Subtitle for {0}', selectedMovie.title), () => applySubtitle(item.id));
+    return fileRow(item.name, '', () => { selectedMovie = { id: item.id, title: item.name }; showFilesPage('video-page'); }, { nav: true });
+  }));
+  if (!message && !matches.length) {
+    if (filter) message = { icon: 'folder', title: t('No file called “{0}” here', $('#files-filter').value.trim()) };
+    else if (fileNext == null) {
+      message = folder ? { icon: 'folder', title: t('Nothing to play here'), text: t('This folder has no videos.'), button: t('Go back'), act: () => $('#files-back').onclick() }
+        : { icon: 'folder', title: t('No folders yet'), text: t('Add one in Movies on the TV.') };
+    }
+  }
+  blank($('#files-blank'), message);
+}
+$('#files-filter').addEventListener('input', () => renderFiles());
+$('#files-more').onclick = () => { haptic('tick'); if (fileNext != null) loadFiles(true); };
+
+function drawVideo() {
+  $('#video-actions').replaceChildren(
+    fileRow(t('Play on Mac TV'), '', () => playFile('native')),
+    fileRow(t('Play in IINA'), iinaInstalled ? '' : t('Not installed on the Mac'), () => playFile('iina'), { disabled: !iinaInstalled }),
+    fileRow(t('Subtitles'), iinaInstalled ? '' : t('These need IINA on the Mac'), openSubtitles, { nav: iinaInstalled, disabled: !iinaInstalled }));
+}
+// What the Mac was asked to do with a file, said under the list until it's done.
+async function askForFile(words, path, body, { close = true } = {}) {
+  hint($('#files-msg'), words);
+  try {
+    await api(path, body);
+    haptic('tap');
+    if (close) { closeSheets(); tab('remote'); }
+    refresh();
+    return true;
+  } catch (e) {
+    haptic('error');
+    hint($('#files-msg'), e.status === 409 ? t("IINA didn't open.") : e.status === 400 ? t("That file isn't there any more.") : problemText(e), 'fail');
+    return false;
+  }
+}
+const playFile = player => selectedMovie && askForFile(t('Opening…'), '/files/play', { id: selectedMovie.id, player });
+const applySubtitle = id => selectedMovie && askForFile(t('Opening…'), '/files/subtitle', { movie: selectedMovie.id, subtitle: id });
+
+async function openSubtitles() {
+  const movie = selectedMovie;
+  showFilesPage('subtitle-page');
+  subtitleActions();
+  $('#subtitle-list').replaceChildren(el('div', 'row', el('span', '', t('Looking beside the movie…')), spinner()));
+  try {
+    const data = await api(`/files/subtitles?movie=${encodeURIComponent(movie.id)}`);
+    if (movie !== selectedMovie) return;
+    const found = (data.entries || []).map(item => fileRow(item.name, '', () => applySubtitle(item.id)));
+    $('#subtitle-list').replaceChildren(...(found.length ? found : [el('div', 'row', el('span', '', t('No subtitles next to this movie')))]));
+  } catch (e) {
+    $('#subtitle-list').replaceChildren();
+    hint($('#files-msg'), problemText(e), 'fail');
+  }
+}
+function subtitleActions(wrong = null) {
+  $('#subtitle-actions').replaceChildren(
+    el('div', 'row', el('span', '', wrong ? wrong.name : t('A file on this phone'), wrong && el('span', 'detail fail', wrong.text)),
+      pill(t('Choose'), () => $('#subtitle-upload').click(), 'quiet small')),
+    fileRow(t('Search in IINA'), '', () => askForFile(t('Opening…'), '/files/subtitle-search', { movie: selectedMovie.id })),
+    fileRow(t('Search on this phone'), '', () => {
+      window.open('https://www.opensubtitles.org/en/search/sublanguageid-all/moviename-' + encodeURIComponent(selectedMovie.title.replace(/\.(mp4|m4v|mov|mkv|webm|avi|wmv|flv|ts|m2ts|mts|mpg|mpeg|3gp)$/i, '')), '_blank', 'noopener,noreferrer');
+      hint($('#files-msg'), t('Download one, then choose it here.'));
+    }));
+}
 $('#subtitle-upload').onchange = async e => {
   const input = e.target, file = input.files[0];
   if (!file || !selectedMovie) return;
+  const wrong = text => { haptic('error'); subtitleActions({ name: file.name, text }); };
   try {
-    if (!/\.srt$/i.test(file.name) || !file.size || file.size > 256 * 1024) throw new Error(t('Choose a non-empty .srt file up to 256 KB.'));
-    const content = new TextDecoder('utf-8', { fatal:true }).decode(await file.arrayBuffer());
-    await api('/files/subtitle-upload', { movie:selectedMovie.id, name:file.name, content });
-    fileMessage(t('Subtitle uploaded; opening the video in IINA.'));
-  } catch (err) { fileMessage(err.message === 'unpaired' ? t('Pair with the TV first.') : t(err.message), true); }
-  finally { input.value = ''; }
-};
-$('#subtitle-search-iina').onclick = async () => {
-  if (!selectedMovie) return;
-  try { await api('/files/subtitle-search', { movie:selectedMovie.id }); fileMessage(t('Requested subtitle search in IINA.')); }
-  catch (e) { fileMessage(e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message), true); }
-};
-$('#subtitle-search-web').onclick = () => {
-  if (!selectedMovie) return;
-  window.open('https://www.opensubtitles.org/en/search/sublanguageid-all/moviename-' + encodeURIComponent(selectedMovie.title.replace(/\.(mp4|m4v|mov|mkv|webm|avi|wmv|flv|ts|m2ts|mts|mpg|mpeg|3gp)$/i, '')), '_blank', 'noopener,noreferrer');
-  fileMessage(t('Download a subtitle on your phone, then upload the .srt here.'));
+    if (!/\.srt$/i.test(file.name)) { wrong(t('Not a subtitle file')); return; }
+    if (!file.size) { wrong(t('This file is empty')); return; }
+    if (file.size > 256 * 1024) { wrong(t('Larger than 256 KB')); return; }
+    let content;
+    try { content = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); } catch { wrong(t("This subtitle can't be read. Try another file.")); return; }
+    subtitleActions();
+    await askForFile(t('Opening…'), '/files/subtitle-upload', { movie: selectedMovie.id, name: file.name, content });
+  } finally { input.value = ''; }
 };
 
 function openAdd() {
-  $('#add-sheet').classList.add('show');
-  $('#add-msg').textContent = '';
-  $('#add-msg').className = 'note';
+  showSheet('add-sheet');
+  webWrong('');
+  hint($('#mac-hint'), '');
   addTab('web');
 }
 function addTab(which) {
-  $('#add-web-tab').classList.toggle('on', which === 'web');
-  $('#add-mac-tab').classList.toggle('on', which === 'mac');
-  $('#web-form').hidden = which !== 'web';
-  $('#mac-form').hidden = which !== 'mac';
-  if (which === 'mac') searchMac();
+  const mac = which === 'mac';
+  $('#add-tabs').classList.toggle('second', mac);
+  $('#add-web-tab').setAttribute('aria-selected', String(!mac));
+  $('#add-mac-tab').setAttribute('aria-selected', String(mac));
+  $('#web-form').hidden = mac;
+  $('#mac-form').hidden = !mac;
+  if (mac) searchMac();
 }
 $('#add-web-tab').onclick = () => { haptic('tick'); addTab('web'); };
 $('#add-mac-tab').onclick = () => { haptic('tick'); addTab('mac'); };
 
-function added(result) {
-  haptic('tap');
-  const msg = $('#add-msg');
-  msg.className = 'note ok';
-  msg.textContent = t("Added {0}. It's on the TV now.", result.name);
-  refresh();
-  setTimeout(() => { closeSheets(); }, 1400);
+function webWrong(text) {
+  $('#web-url').parentNode.classList.toggle('wrong', !!text);
+  hint($('#web-hint'), text || t('Mac TV finds the icon for you.'), text ? 'fail' : '');
 }
-function failed(e) {
-  haptic('error');
-  const msg = $('#add-msg');
-  msg.className = 'note err';
-  msg.textContent = e.message === 'unpaired' ? t('Pair with the TV first.') : t(e.message);
+// Commas and spaces are easy to type for dots; offer what was probably meant.
+function meantAddress(typed) {
+  const guess = typed.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[,\s]+/g, '.').replace(/[^a-z0-9./-]/g, '').replace(/^\.+|\.+$/g, '');
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/.test(guess) && guess !== typed.trim() ? guess : 'netflix.com';
 }
-$('#web-form').onsubmit = e => {
-  e.preventDefault();
-  const url = $('#web-url').value.trim();
-  if (!url) { failed(new Error(t('Enter a website address.'))); return; }
-  $('#add-msg').className = 'note';
-  $('#add-msg').textContent = t('Adding…');
-  api('/apps/add', { url, name: $('#web-name').value.trim() }).then(r => {
+$('#web-url').addEventListener('input', () => webWrong(''));
+$('#web-form').onsubmit = e => { e.preventDefault(); addWebsite($('#web-url').value.trim(), $('#web-name').value.trim()); };
+let addingApp = false;
+async function addWebsite(url, name = '') {
+  if (addingApp) return;
+  if (!url) { haptic('error'); webWrong(t('Type its address, like netflix.com.')); return; }
+  const field = $('#web-url').parentNode, busy = spinner();
+  addingApp = true;
+  $('#web-add').disabled = true;
+  webWrong('');
+  field.append(busy);
+  hint($('#web-hint'), t('Adding it to the TV…'));
+  try {
+    const app = await api('/apps/add', { url, name });
     $('#web-url').value = ''; $('#web-name').value = '';
-    added(r);
-  }).catch(failed);
-};
+    webWrong('');
+    added(app);
+  } catch (error) {
+    haptic('error');
+    webWrong(error.status === 400 ? t("That isn't a website address. Try {0}.", meantAddress(url)) : problemText(error));
+  } finally {
+    addingApp = false;
+    $('#web-add').disabled = false;
+    busy.remove();
+  }
+}
+async function added(app) {
+  haptic('tap');
+  closeSheets();
+  await refresh();
+  say({ kind: 'saying', text: t('{0} added', app.name) }, 1.8);
+}
 
-let macTimer = 0;
+let macTimer = 0, macSearch = 0;
 $('#mac-q').addEventListener('input', () => { clearTimeout(macTimer); macTimer = setTimeout(searchMac, 200); });
 async function searchMac() {
+  const mine = ++macSearch, query = $('#mac-q').value.trim();
+  hint($('#mac-hint'), '');
   try {
-    const list = await api(`/macapps?q=${encodeURIComponent($('#mac-q').value)}`);
-    const box = $('#mac-list');
-    box.textContent = '';
-    for (const app of list) {
-      const b = document.createElement('button');
-      const name = document.createElement('span');
-      name.textContent = app.name;
-      const tag = document.createElement('span');
-      tag.textContent = app.added ? t('On TV') : t('Add');
-      b.append(name, tag);
-      b.disabled = app.added;
-      b.onclick = () => api('/apps/add', { bundleID: app.bundleID }).then(added).catch(failed);
-      box.appendChild(b);
-    }
-    if (!list.length) box.innerHTML = `<p class="note">${t('No apps match.')}</p>`;
-  } catch (e) { failed(e); }
+    const list = await api(`/macapps?q=${encodeURIComponent(query)}`);
+    if (mine !== macSearch) return;
+    $('#mac-list').replaceChildren(...list.map(app => {
+      const button = pill(app.added ? t('On the TV') : t('Add'), async () => {
+        button.disabled = true;
+        try { added(await api('/apps/add', { bundleID: app.bundleID })); }
+        catch (e) { haptic('error'); button.disabled = false; hint($('#mac-hint'), problemText(e), 'fail'); }
+      }, 'quiet small');
+      button.setAttribute('aria-label', app.added ? t('{0} is on the TV', app.name) : t('Add {0}', app.name));
+      button.disabled = app.added;
+      return el('div', 'row', el('span', '', app.name), button);
+    }));
+    const site = query.toLowerCase().replace(/[^a-z0-9-]/g, '');
+    blank($('#mac-blank'), list.length ? null : !query ? { icon: 'plus', title: t('No apps found on the Mac') }
+      : site ? { title: t('No app called “{0}”', query), text: t('Add it by its website instead.'), button: t('Use {0}', site + '.com'),
+        act: () => { addTab('web'); $('#web-url').value = site + '.com'; webWrong(''); $('#web-url').focus(); } }
+        : { title: t('No app called “{0}”', query) });
+  } catch (e) { if (mine === macSearch) hint($('#mac-hint'), problemText(e), 'fail'); }
 }
 
 // A six-digit code is exchanged once for a separate device credential.
@@ -743,17 +1333,24 @@ async function pair(code, name) {
   key = data.token;
   store.set(key);
   $('#pair').classList.remove('show');
-  $('#pair-err').textContent = '';
+  pairMessage('');
   return refresh();
 }
 // The code goes in on the page's own keypad (or a real keyboard), and pairs on its last digit.
-let code = '', checkingCode = false;
+let code = '', checkingCode = false, codeRest = 0;
 function showCode() {
+  const wrong = $('#digits').classList.contains('wrong');
   [...$('#digits').children].forEach((box, index) => {
     box.textContent = code[index] || '';
-    box.classList.toggle('next', index === code.length);
+    box.classList.toggle('next', index === code.length && !checkingCode && !codeRest && !wrong);
   });
-  $('#pair').classList.toggle('busy', checkingCode);
+  $('#pair').classList.toggle('checking', checkingCode);
+  $('#pair').classList.toggle('resting', !!codeRest);
+  $('#pair-pad').inert = checkingCode || !!codeRest;
+}
+function pairMessage(text, tone = '', name = 'triangle-alert') {
+  $('#pair-message').className = `pair-message ${tone}`;
+  $('#pair-message').replaceChildren(...(text ? [name === 'busy' ? spinner() : icon(name, 's20'), el('span', '', text)] : []));
 }
 // What Paired devices calls this phone.
 function phoneName() {
@@ -763,18 +1360,25 @@ function phoneName() {
   return /Android/.test(agent) ? t('Android phone') : t('Phone');
 }
 async function enterCode(next) {
-  if (checkingCode) return;
+  if (checkingCode || codeRest) return;
   code = next.replace(/\D/g, '').slice(0, 6);
-  $('#pair-err').textContent = '';
   $('#digits').classList.remove('wrong');
-  if (code.length < 6) { showCode(); return; }
+  if (code.length < 6) { pairMessage(''); showCode(); return; }
   checkingCode = true;
+  pairMessage(t('Checking…'), '', 'busy');
   showCode();
   try { await pair(code, phoneName()); haptic('tap'); }
   catch (e) {
     haptic('error');
-    $('#pair-err').textContent = e.message;
-    $('#digits').classList.add('wrong');
+    if (e.status === 429) {
+      // The Mac takes no codes for a minute, so neither does the keypad.
+      pairMessage(t('Too many tries. Wait a minute, then try again.'), 'fix', 'clock');
+      codeRest = setTimeout(() => { codeRest = 0; pairMessage(''); showCode(); }, 60000);
+    } else if (e.status === 401) {
+      pairMessage(t("That code didn't work. Enter the one on the TV now."), 'fail');
+      $('#digits').classList.add('wrong');
+    } else if (unreachable(e)) pairMessage(problemText(e), 'fix', 'wifi-off');
+    else pairMessage(e.status === 500 ? t("The Mac couldn't save this phone. Check its storage.") : e.message, 'fail');
   } finally {
     code = '';
     checkingCode = false;
@@ -790,74 +1394,84 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('paste', e => { if ($('#pair').classList.contains('show')) enterCode(e.clipboardData.getData('text')); });
 showCode();
-// A list row: a name with a detail under it, and its buttons on the right.
-function itemRow(title, detail, buttons) {
-  const row = document.createElement('div');
-  row.className = 'row item';
-  const text = document.createElement('span'); text.className = 'text';
-  const name = document.createElement('span'); name.textContent = title; text.appendChild(name);
-  if (detail) { const sub = document.createElement('span'); sub.className = 'detail'; sub.textContent = detail; text.appendChild(sub); }
-  const actions = document.createElement('div'); actions.className = 'item-actions';
-  actions.append(...buttons);
-  row.append(text, actions);
-  return row;
-}
-function linkButton(label, onClick, danger = false, aria = '') {
-  const button = document.createElement('button');
-  button.className = danger ? 'link danger' : 'link';
-  button.textContent = label;
-  if (aria) button.setAttribute('aria-label', aria);
-  button.onclick = onClick;
-  return button;
+
+// A list row: a name with a detail under it, what fixes it, and a way to remove it.
+function itemRow(title, detail, { tone = '', fix = null, remove, removeLabel }) {
+  return el('div', 'row', el('span', '', title, detail && el('span', `detail ${tone}`, detail)), fix,
+    iconButton('trash-2', 's20', removeLabel, () => { haptic('tick'); remove(); }, 'bare'));
 }
 const countLabel = count => count ? String(count) : t('None');
 
 async function loadDevices() {
-  const box = $('#devices');
+  const box = $('#devices'), note = $('#devices-msg');
   try {
     const devices = await api('/devices');
-    box.replaceChildren(...devices.map(device => itemRow(device.name + (device.current ? t(' · this phone') : ''),
-      device.guest ? t('Guest until {0}', new Date(device.expiresAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })) : '',
-      [linkButton(t('Remove'), async () => {
+    box.replaceChildren(...devices.map(device => itemRow(device.name,
+      [device.current && t('This phone'), device.guest && t('Guest until {0}', new Date(device.expiresAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))].filter(Boolean).join(' · '),
+      { removeLabel: t('Remove {0}', device.name), remove: async () => {
         if (!confirm(t('Remove {0}?', device.name))) return;
         try {
           await api('/devices/revoke', { id: device.id });
           if (device.current) { key = ''; store.set(''); closeSheets(); showPair(); }
           else await loadDevices();
-        } catch (e) { $('#devices-msg').textContent = e.message; }
-      }, true, t('Remove {0}', device.name))])));
-    box.hidden = devices.length === 0;
+        } catch (e) { hint(note, notSaved(e), 'fail'); }
+      } })));
     $('#devices-count').textContent = countLabel(devices.length);
-    $('#revoke-all').hidden = false;
-    $('#devices-msg').textContent = '';
+    $('#revoke-all').hidden = devices.length === 0;
+    hint(note, '');
   } catch (e) {
     box.replaceChildren();
     $('#revoke-all').hidden = true;
-    $('#devices-msg').textContent = e.message === 'Guests cannot manage devices' ? t('Guest devices cannot manage pairing.') : e.message;
+    hint(note, problemText(e), 'fail');
   }
 }
+const notSaved = e => e.status === 500 ? t("The Mac couldn't save it. Check its storage.") : e.status === 400 ? t('That was removed on another phone.') : problemText(e);
+
+// A note under a field: the usual word, or what's wrong with what was typed.
+function fieldNote(field, note, text, usual) {
+  $(field).parentNode.classList.toggle('wrong', !!text);
+  hint($(note), text || usual, text ? 'fail' : '');
+}
+const libraryNote = t('Its movies appear in Movies on the TV.');
+const shareWrong = text => fieldNote('#share-address', '#shares-msg', text, libraryNote);
 let sharesPoll = 0;
 async function loadShares() {
   const box = $('#shares');
   let list;
-  try { list = await api('/shares'); } catch (e) { $('#shares-msg').textContent = e.message; return; }
+  try { list = await api('/shares'); } catch (e) { hint($('#shares-msg'), problemText(e), 'fail'); return; }
   box.replaceChildren(...list.map(share => {
-    const buttons = [];
-    if (!share.connected && !share.connecting) {
-      buttons.push(linkButton(t('Connect'), async () => { try { await api('/shares/connect', { id: share.id }); } catch {} watchShares(); }));
-    }
-    buttons.push(linkButton(t('Remove'), async () => {
-      if (!confirm(t('Remove {0} from Mac TV?', share.name))) return;
-      try { await api('/shares/remove', { id: share.id }); } catch (e) { $('#shares-msg').textContent = e.message; }
-      loadShares();
-    }, true, t('Remove {0}', share.name)));
-    const row = itemRow(share.name, share.status, buttons);
+    const offline = !share.connected && !share.connecting;
+    const row = itemRow(share.name, share.status, {
+      tone: offline ? share.needsSignIn ? 'fix' : 'fail' : '',
+      fix: share.connecting ? spinner() : !offline ? null : share.needsSignIn
+        ? pill(t('Sign in'), () => signInToShare(share), 'quiet small')
+        : pill(t('Try again'), async () => { try { await api('/shares/connect', { id: share.id }); } catch {} watchShares(); }, 'quiet small'),
+      removeLabel: t('Remove {0}', share.name), remove: async () => {
+        if (!confirm(t('Remove {0} from Mac TV?', share.name))) return;
+        try { await api('/shares/remove', { id: share.id }); } catch (e) { hint($('#shares-msg'), notSaved(e), 'fail'); }
+        loadShares();
+      } });
     row.title = share.address || '';
     return row;
   }));
   box.hidden = list.length === 0;
   $('#shares-count').textContent = countLabel(list.length);
   return list;
+}
+// Signing in again is adding the same folder with a new password.
+function signInToShare(share) {
+  $('#share-form-label').textContent = t('Sign in to {0}', share.name);
+  $('#share-add').textContent = t('Sign in');
+  $('#share-address').value = share.address || '';
+  $('#share-user').value = share.user || '';
+  $('#share-password').value = '';
+  shareWrong('');
+  $(share.user ? '#share-password' : '#share-user').focus();
+}
+function resetShareForm() {
+  $('#share-form-label').textContent = t('Add a folder');
+  $('#share-add').textContent = t('Add');
+  $('#share-address').value = ''; $('#share-user').value = ''; $('#share-password').value = '';
 }
 // Connecting takes a few seconds: refresh the list until it settles.
 function watchShares() {
@@ -869,36 +1483,41 @@ function watchShares() {
   };
   tick();
 }
+$('#share-address').addEventListener('input', () => shareWrong(''));
 $('#share-form').onsubmit = async e => {
   e.preventDefault();
   const address = $('#share-address').value.trim();
-  if (!address) { $('#shares-msg').textContent = t('Enter a shared folder, e.g. nas.local/Movies.'); return; }
+  if (!address) { haptic('error'); shareWrong(t('Type it like nas.local/Movies.')); return; }
+  $('#share-add').disabled = true;
   try {
     await api('/shares/add', { address, user: $('#share-user').value.trim(), password: $('#share-password').value });
-    $('#share-address').value = ''; $('#share-password').value = '';
-    $('#shares-msg').textContent = t('Its movies appear in Movies on the TV.');
+    resetShareForm();
+    shareWrong('');
     haptic('tap');
-  } catch (err) { $('#shares-msg').textContent = err.message; haptic('error'); }
+  } catch (err) { shareWrong(err.status === 400 ? t('Type it like nas.local/Movies.') : problemText(err)); haptic('error'); }
+  finally { $('#share-add').disabled = false; }
   watchShares();
 };
+
 let jellyfinPoll = 0;
-const jellyfinNote = t('Its movies appear in Movies on the TV.');
+const jellyfinWrong = text => fieldNote('#jellyfin-address', '#jellyfin-msg', text, libraryNote);
 async function loadJellyfin() {
   const box = $('#jellyfin');
   let reply;
-  try { reply = await api('/jellyfin'); } catch (e) { $('#jellyfin-msg').textContent = e.message; return; }
+  try { reply = await api('/jellyfin'); } catch (e) { hint($('#jellyfin-msg'), problemText(e), 'fail'); return; }
   box.replaceChildren(...reply.servers.map(server => {
-    const row = itemRow(server.name, server.status, [linkButton(t('Remove'), async () => {
+    const row = itemRow(server.name, server.status, { tone: server.connected === false ? 'fail' : '', removeLabel: t('Remove {0}', server.name), remove: async () => {
       if (!confirm(t('Sign out of {0} and remove it from Mac TV?', server.name))) return;
-      try { await api('/jellyfin/remove', { id: server.id }); } catch (e) { $('#jellyfin-msg').textContent = e.message; }
+      try { await api('/jellyfin/remove', { id: server.id }); } catch (e) { hint($('#jellyfin-msg'), notSaved(e), 'fail'); }
       loadJellyfin();
-    }, true, t('Remove {0}', server.name))]);
+    } });
     row.title = t('{0} on {1}', server.user, server.address);
     return row;
   }));
   box.hidden = reply.servers.length === 0;
   $('#jellyfin-count').textContent = countLabel(reply.servers.length);
-  if (reply.signingIn) $('#jellyfin-msg').textContent = t('Signing in…');
+  $('#jellyfin-add').disabled = reply.signingIn === true;
+  if (reply.signingIn) hint($('#jellyfin-msg'), t('Signing in…'));
   return reply;
 }
 // Signing in takes a moment: check until it's done, then say how it went.
@@ -909,50 +1528,64 @@ function watchJellyfin() {
     const reply = await loadJellyfin();
     if (!reply) return;
     if (reply.signingIn && ++tries < 40) { jellyfinPoll = setTimeout(tick, 1000); return; }
-    if (reply.error) { $('#jellyfin-msg').textContent = reply.error; haptic('error'); }
-    else { $('#jellyfin-msg').textContent = jellyfinNote; $('#jellyfin-password').value = ''; }
+    if (reply.error) { jellyfinWrong(reply.error); haptic('error'); }
+    else { jellyfinWrong(''); $('#jellyfin-password').value = ''; }
   };
   tick();
 }
+$('#jellyfin-address').addEventListener('input', () => jellyfinWrong(''));
 $('#jellyfin-form').onsubmit = async e => {
   e.preventDefault();
   const address = $('#jellyfin-address').value.trim();
   const user = $('#jellyfin-user').value.trim();
-  if (!address || !user) { $('#jellyfin-msg').textContent = t('Enter the server and your user name.'); return; }
+  if (!address || !user) { haptic('error'); jellyfinWrong(t('Add the server and your name.')); return; }
   try {
     await api('/jellyfin/add', { address, user, password: $('#jellyfin-password').value });
     haptic('tap');
-  } catch (err) { $('#jellyfin-msg').textContent = err.message; haptic('error'); return; }
+  } catch (err) { jellyfinWrong(err.status === 400 ? t('Type it like 192.168.1.5:8096.') : problemText(err)); haptic('error'); return; }
   watchJellyfin();
 };
 $('#revoke-all').onclick = async () => {
   if (!confirm(t('Remove all paired devices, including this one?'))) return;
   try { await api('/devices/revoke-all', {}); key = ''; store.set(''); closeSheets(); showPair(); }
-  catch (e) { $('#devices-msg').textContent = e.message; }
+  catch (e) { hint($('#devices-msg'), notSaved(e), 'fail'); }
 };
 
-// Buttons
-document.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => send(b.dataset.a, {}, b.dataset.h || 'tick').then(() => { if (b.dataset.a === 'playpause') refresh(); })));
-$('#browser-retry').onclick = () => send('retrybrowser', {}, 'tap').then(refresh);
+// Buttons. The bar and the player come and go, so one listener serves them all.
+document.addEventListener('click', e => {
+  const button = e.target.closest?.('[data-a]');
+  if (!button) return;
+  const action = button.dataset.a;
+  if (action === 'playpause') playOrPause();
+  else if (action === 'rewind') skip(-10);
+  else if (action === 'forward') skip(10);
+  else if (action === 'home') send(action).then(refresh);
+  else send(action);
+});
 let websiteOpening = false;
+$('#website-address').addEventListener('input', () => websiteWrong(''));
+function websiteWrong(text) {
+  $('#website-address').parentNode.classList.toggle('wrong', !!text);
+  hint($('#website-error'), text, 'fail');
+}
 $('#open-website').onsubmit = async e => {
   e.preventDefault();
   if (websiteOpening) return;
-  const input = $('#website-address'), note = $('#website-open-error');
-  const url = input.value.trim();
-  if (!url) { note.textContent = t('Enter a website address.'); note.hidden = false; return; }
+  const input = $('#website-address'), url = input.value.trim();
+  if (!url) { haptic('error'); websiteWrong(t('Type its address, like youtube.com.')); return; }
   websiteOpening = true;
   $('#website-go').disabled = true;
-  note.hidden = true;
+  websiteWrong('');
   try {
     await api('/browser/open', { url });
     input.value = '';
     haptic('tap');
+    closeSheets();
     await refresh();
   } catch (error) {
     if (error.message !== 'unpaired') {
-      note.textContent = error.message || t('Could not open website.');
-      note.hidden = false;
+      websiteWrong(error.status === 400 ? t("That isn't a website address. Try {0}.", meantAddress(url))
+        : error.status === 409 ? t('The TV is still opening something. Try again in a moment.') : problemText(error));
       haptic('error');
     }
   } finally {
@@ -962,8 +1595,8 @@ $('#open-website').onsubmit = async e => {
 };
 $('#type').onsubmit = e => {
   e.preventDefault();
-  const t = $('#typed').value;
-  if (t) send('text', { t }, 'tap');
+  const typed = $('#typed').value;
+  if (typed) send('text', { t: typed }, 'tap');
   $('#typed').value = '';
 };
 
@@ -991,85 +1624,90 @@ function updateWakeInfo(info) {
   }
   note.textContent = parts.join(' ');
 }
-async function wakeScreen(fromSettings = false) {
+// The pad's place shows how it's going: waking, then back to the pad, or why not.
+async function wakeScreen() {
   if (wakingScreen) return;
   wakingScreen = true;
-  const button = fromSettings ? $('#screen-on') : $('#status-wake');
-  const note = $('#wake-status');
-  if (button) button.disabled = true;
-  if (fromSettings && note) { note.className = 'footnote'; note.textContent = t('Waking display…'); note.hidden = false; }
+  wake = 'waking';
+  paint();
   try {
-    const reply = await api('/wake', {});
+    await api('/wake', {});
     haptic('tap');
-    if (fromSettings && note) {
-      note.className = reply.screenLocked ? 'footnote' : 'footnote ok';
-      note.textContent = reply.message || t('Display wake requested.');
-      note.hidden = false;
-    }
-    if (fromSettings && !reply.screenLocked) closeSheets();
-    await refresh();
+    // A display can take a few seconds to say it's on.
+    for (let tries = 0; tries < 6 && await refresh() && screenAsleep; tries++) await pause(800);
+    wake = screenAsleep ? 'failed' : '';
   } catch (error) {
+    // Only a request that never got an answer means the Mac is out of reach.
+    wake = error.status ? 'failed' : '';
     if (error.message !== 'unpaired') {
       haptic('error');
-      if (fromSettings && note) {
-        note.className = 'footnote err';
-        note.textContent = error.message || t('Could not wake the display.');
-        note.hidden = false;
-      } else if (error.message === timedOut || error instanceof TypeError) {
-        // Only a request that never got an answer means the Mac is out of reach.
-        online(false);
-      }
+      if (!error.status) online(false);
     }
   } finally {
     wakingScreen = false;
-    if (button) button.disabled = false;
+    paint();
   }
 }
 async function openLockScreenSettings() {
   if (openingLockSettings) return;
   openingLockSettings = true;
   const button = $('#open-lock-settings'), note = $('#lock-settings-msg');
-  if (button) button.disabled = true;
-  if (note) { note.className = 'footnote'; note.textContent = t('Opening Lock Screen settings…'); note.hidden = false; }
+  button.disabled = true;
+  hint(note, t('Opening it on the Mac…'));
   try {
     const reply = await api('/system/lock-screen-settings', {});
     haptic('tap');
-    if (note) {
-      note.className = 'footnote ok';
-      note.textContent = reply.message || t('Opened Lock Screen settings on the Mac.');
-      note.hidden = false;
-    }
+    hint(note, reply.message || t('Opened Lock Screen settings on the Mac.'), 'done');
     await refresh();
   } catch (error) {
     if (error.message !== 'unpaired') {
       haptic('error');
-      if (note) {
-        note.className = 'footnote err';
-        note.textContent = error.message || t('Could not open Lock Screen settings.');
-        note.hidden = false;
-      }
+      if (error.status === 409) hint(note, t('Unlock the Mac first.'), 'fix');
+      else hint(note, error.status ? t("The Mac couldn't open that page.") : problemText(error), 'fail');
     }
   } finally {
     openingLockSettings = false;
-    if (button) button.disabled = false;
+    button.disabled = false;
   }
 }
-$('#status-wake').onclick = () => wakeScreen(false);
 $('#open-lock-settings').onclick = () => openLockScreenSettings();
 updateWakeInfo();
 
 // Sheets
+let sheetOpener = null;
+function showSheet(id) {
+  if (!document.querySelector('.scrim.show')) sheetOpener = document.activeElement;
+  document.querySelectorAll('.scrim').forEach(s => s.classList.toggle('show', s.id === id));
+  const sheet = $(`#${id} .sheet`);
+  sheet.tabIndex = -1;
+  sheet.scrollTop = 0;
+  sheet.focus({ preventScroll: true });
+}
 const closeSheets = () => {
-  const closingText = $('#text-sheet').classList.contains('show');
+  const open = document.querySelector('.scrim.show');
   document.querySelectorAll('.scrim').forEach(s => s.classList.remove('show'));
-  if (closingText) $('#open-text').focus();
+  if (open && sheetOpener?.isConnected) sheetOpener.focus({ preventScroll: true });
+  sheetOpener = null;
 };
 document.querySelectorAll('.scrim').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeSheets(); }));
-document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheets);
-$('#open-text').onclick = () => { haptic('tick'); $('#text-sheet').classList.add('show'); $('#text-sheet [data-close]').focus(); };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { haptic('tick'); closeSheets(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); });
+$('#open-files').onclick = () => { haptic('tick'); openFiles(); };
+$('#open-add').onclick = () => { haptic('tick'); openAdd(); };
+$('#open-text').onclick = () => { haptic('tick'); websiteWrong(''); showSheet('text-sheet'); };
 // Like a TV remote's power key: the screen goes off, and the same key wakes it.
 $('#power').onclick = () => { if (screenAsleep) wakeScreen(); else send('screenoff', {}, 'tap').then(refresh); };
-$('#open-power').onclick = () => { haptic('tick'); resetSleep(); showPage('settings-main'); refresh(); loadDevices(); loadShares(); loadJellyfin(); $('#power-sheet').classList.add('show'); };
+$('#open-power').onclick = () => { haptic('tick'); openSettings(); };
+function openSettings(page = 'settings-main') {
+  resetSleep();
+  resetShareForm();
+  shareWrong('');
+  jellyfinWrong('');
+  hint($('#lock-settings-msg'), '');
+  showSheet('power-sheet');
+  showPage(page);
+  refresh(); loadDevices(); loadShares(); loadJellyfin();
+}
 // Settings opens sub-pages in place, each with a way back.
 function showPage(id) {
   document.querySelectorAll('#power-sheet .page').forEach(page => { page.hidden = page.id !== id; });
@@ -1086,16 +1724,14 @@ async function chooseDisplay(display) {
   if (displayChanging) return;
   const note = $('#display-msg');
   displayChanging = true;
-  note.hidden = true;
+  hint(note, '');
   updateDisplays({ displays: availableDisplays.map(item => ({ ...item, preferred: item === display })) });
   try {
     await api('/display/select', { id: display.id });
     haptic('tap');
   } catch (error) {
     if (error.message !== 'unpaired') {
-      note.textContent = error.message || t('Could not change display.');
-      note.className = 'footnote err';
-      note.hidden = false;
+      hint(note, error.status === 400 ? t("{0} isn't connected.", display.name) : problemText(error), 'fail');
       haptic('error');
     }
   } finally {
@@ -1105,14 +1741,13 @@ async function chooseDisplay(display) {
 }
 async function choosePlayer(player) {
   const note = $('#browser-msg');
-  note.hidden = true;
+  hint(note, '');
   try {
     await api('/browser/preference', { player });
     haptic('tap');
   } catch (error) {
     if (error.message !== 'unpaired') {
-      note.textContent = error.message || t('Could not change website player.');
-      note.hidden = false;
+      hint(note, error.status === 400 ? t("That browser isn't on the Mac any more.") : problemText(error), 'fail');
       haptic('error');
     }
   }
@@ -1129,8 +1764,8 @@ function showSleep(minutes) {
   $('#sleep-left').hidden = !minutes;
   if (minutes) document.querySelectorAll('#sleep-chips button').forEach(b => b.classList.toggle('on', b.dataset.m !== '0' && Number(b.dataset.m) >= minutes && Number(b.dataset.m) - minutes < 15));
 }
-$('#screen-on').onclick = () => wakeScreen(true);
-$('#screen-off').onclick = () => { closeSheets(); send('screenoff', {}, 'tap'); };
+$('#screen-on').onclick = () => { closeSheets(); tab('remote'); wakeScreen(); };
+$('#screen-off').onclick = () => { closeSheets(); send('screenoff', {}, 'tap').then(refresh); };
 
 let sleepArmed = false;
 function resetSleep() { sleepArmed = false; $('#sleep').classList.remove('armed'); $('#sleep').textContent = t('Sleep Mac'); }
@@ -1144,15 +1779,12 @@ $('#sleep').onclick = () => {
 
 // Tabs
 function tab(which) {
-  const onApps = which === 'apps';
-  $('#remote-view').hidden = onApps;
-  $('#apps-view').hidden = !onApps;
-  document.body.classList.toggle('on-apps', onApps);
-  for (const [button, on] of [[$('#tab-remote'), !onApps], [$('#tab-apps'), onApps]]) {
-    button.classList.toggle('on', on);
-    button.setAttribute('aria-selected', String(on));
-  }
-  if (editing) setEditing(false);
+  onApps = which === 'apps';
+  playerOpen = false;
+  editing = false;
+  chosenApp = '';
+  if (said) { clearTimeout(saidTimer); said = null; }
+  paint();
 }
 $('#tab-remote').onclick = () => { haptic('tick'); tab('remote'); };
 $('#tab-apps').onclick = () => { haptic('tick'); refresh(); tab('apps'); };
@@ -1239,10 +1871,6 @@ function updateTouchpadPermission(state) {
   systemPointerAllowed = state.systemPointerAllowed !== false && state.guest !== true;
   $('#touchpad-hint').hidden = !systemPointerAllowed;
   $('#touchpad-permission').hidden = systemPointerAllowed || state.guest === true;
-  if (!systemPointerAllowed && state.guest !== true) {
-    const pane = state.pointerPermissionPane || t('Accessibility');
-    $('#touchpad-permission-note').textContent = t('Works in Mac TV. To use it in other apps too, allow Mac TV in Privacy & Security → {0}.', pane);
-  }
 }
 $('#touchpad-settings').onclick = async () => {
   const button = $('#touchpad-settings');
@@ -1250,7 +1878,7 @@ $('#touchpad-settings').onclick = async () => {
   try {
     await api('/system/pointer-settings', {});
   } catch (e) {
-    $('#touchpad-permission-note').textContent = e.message;
+    $('#touchpad-permission-note').textContent = problemText(e);
   } finally {
     button.disabled = false;
   }
@@ -1309,6 +1937,7 @@ $('#touchpad-settings').onclick = async () => {
 })();
 
 // Old installations stored the shared six-digit code; exchange it automatically during migration.
+paint();
 const initialCode = /^\d{6}$/.test(qrCode) ? qrCode : (/^\d{6}$/.test(key) ? key : '');
 if (initialCode) {
   if (/^\d{6}$/.test(key)) { key = ''; store.set(''); }
@@ -1317,4 +1946,9 @@ if (initialCode) {
 let pausedForSleep = false;
 document.addEventListener('pointerdown', () => { pausedForSleep = false; }, true);
 setInterval(() => { if (document.visibilityState === 'visible' && !pausedForSleep) refresh(); }, 3000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  // Time spent out of sight isn't time without the Mac.
+  troubleSince = 0;
+  refresh();
+});

@@ -41,6 +41,8 @@ node Tests/WebPlayback/wake.test.cjs     # phone display wake and Lock Screen se
 MACTV_LIVE_REMOTE_TEST=1 swift test --filter RemoteReconnectLive   # the whole move in WebKit; needs a network and Bonjour
 node Tests/WebPlayback/localization.test.cjs # phone text is translated
 node Tests/WebPlayback/layout.test.cjs    # phone layout (needs Chrome or Brave, or BROWSER_BIN); MACTV_LANGUAGE=zh-Hans for Chinese
+node Tests/WebPlayback/states.test.cjs    # every state of the phone remote, on four phones (same browser needs)
+node Tests/WebPlayback/flows.test.cjs     # phone remote used with real touches (same browser needs)
 ```
 
 Some Swift 6.4 Command Line Tools installs have a [TestingMacros loading issue](https://github.com/swiftlang/swift-build/issues/1870). If the plugin is reported missing:

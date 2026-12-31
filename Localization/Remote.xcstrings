@@ -1,17 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    " · this phone": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " · 这部手机"
-          }
-        }
-      }
-    },
     "15m": {
       "extractionState": "manual",
       "localizations": {
@@ -56,6 +45,17 @@
         }
       }
     },
+    "A file on this phone": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这部手机上的文件"
+          }
+        }
+      }
+    },
     "Accessibility": {
       "extractionState": "manual",
       "localizations": {
@@ -78,24 +78,24 @@
         }
       }
     },
-    "Add a share": {
+    "Add a folder": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加共享"
+            "value": "添加文件夹"
           }
         }
       }
     },
-    "Add an app": {
+    "Add a streaming app or any website.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加 App"
+            "value": "添加流媒体 App 或任意网站。"
           }
         }
       }
@@ -111,57 +111,68 @@
         }
       }
     },
-    "Add share": {
+    "Add it by its website instead.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加共享"
+            "value": "改为用网站添加。"
           }
         }
       }
     },
-    "Add to TV": {
+    "Add one in Movies on the TV.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加到电视"
+            "value": "请在电视的“影片”中添加。"
           }
         }
       }
     },
-    "Added {0}. It's on the TV now.": {
+    "Add the server and your name.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已添加“{0}”，现在就在电视上。"
+            "value": "请输入服务器和你的用户名。"
           }
         }
       }
     },
-    "Adding…": {
+    "Add {0}": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在添加…"
+            "value": "添加{0}"
           }
         }
       }
     },
-    "Allow Mac TV in Privacy & Security > {0} to open, place and send input to {1}.": {
+    "Adding it to the TV…": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在“隐私与安全” > “{0}”中允许 Mac TV，以便打开、放置和控制 {1}。"
+            "value": "正在添加到电视…"
+          }
+        }
+      }
+    },
+    "All apps": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有 App"
           }
         }
       }
@@ -177,6 +188,28 @@
         }
       }
     },
+    "Another phone changed the list.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一部手机更改了列表。"
+          }
+        }
+      }
+    },
+    "Any button wakes it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按任意按钮即可唤醒。"
+          }
+        }
+      }
+    },
     "Apps": {
       "extractionState": "manual",
       "localizations": {
@@ -184,6 +217,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "App"
+          }
+        }
+      }
+    },
+    "Asleep and locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已睡眠并锁定"
           }
         }
       }
@@ -232,24 +276,13 @@
         }
       }
     },
-    "Browser": {
+    "Back to the remote": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "浏览器"
-          }
-        }
-      }
-    },
-    "Browser controls": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "浏览器控制"
+            "value": "返回遥控器"
           }
         }
       }
@@ -265,123 +298,123 @@
         }
       }
     },
-    "Can't reach the Mac. If it's asleep, wake it with its keyboard, lid, or Wake for network access.": {
+    "Can't find this movie": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法连接 Mac。如果它正在睡眠，请用键盘、打开盖子或“唤醒以供网络访问”将其唤醒。"
+            "value": "找不到此影片"
           }
         }
       }
     },
-    "Cancel": {
+    "Can't open {0}": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消"
+            "value": "无法打开“{0}”"
           }
         }
       }
     },
-    "Choose a non-empty .srt file up to 256 KB.": {
+    "Can't reach the Mac": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请选取不超过 256 KB 的非空 .srt 文件。"
+            "value": "无法连接 Mac"
           }
         }
       }
     },
-    "Choose a player or subtitle option.": {
+    "Can't reach the Mac. Check this phone's Wi-Fi.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请选取播放器或字幕选项。"
+            "value": "无法连接 Mac。请检查这部手机的 Wi-Fi。"
           }
         }
       }
     },
-    "Choose a subtitle from this folder or upload a UTF-8 .srt file from your phone (up to 256 KB). Applying a subtitle opens the video in IINA.": {
+    "Change {0}": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从此文件夹选取字幕，或从手机上传 UTF-8 编码的 .srt 文件（不超过 256 KB）。应用字幕后会在 IINA 中打开视频。"
+            "value": "更改{0}"
           }
         }
       }
     },
-    "Connect": {
+    "Check its cable, or use another screen.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接"
+            "value": "请检查线缆，或使用其他屏幕。"
           }
         }
       }
     },
-    "Could not change display.": {
+    "Checking…": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法更改显示器。"
+            "value": "正在检查…"
           }
         }
       }
     },
-    "Could not change website player.": {
+    "Choose": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法更改网站播放器。"
+            "value": "选取"
           }
         }
       }
     },
-    "Could not open Lock Screen settings.": {
+    "Choose a screen": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法打开“锁屏”设置。"
+            "value": "选取屏幕"
           }
         }
       }
     },
-    "Could not open website.": {
+    "Close": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法打开网站。"
+            "value": "关闭"
           }
         }
       }
     },
-    "Could not wake the display.": {
+    "Connect one and it appears here.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法唤醒显示器。"
+            "value": "连接后会显示在这里。"
           }
         }
       }
@@ -397,28 +430,6 @@
         }
       }
     },
-    "Display": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示器"
-          }
-        }
-      }
-    },
-    "Display wake requested.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已请求唤醒显示器。"
-          }
-        }
-      }
-    },
     "Done": {
       "extractionState": "manual",
       "localizations": {
@@ -430,13 +441,13 @@
         }
       }
     },
-    "Download a subtitle on your phone, then upload the .srt here.": {
+    "Download one, then choose it here.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在手机上下载字幕，然后在这里上传 .srt 文件。"
+            "value": "请先下载，然后在这里选取。"
           }
         }
       }
@@ -452,6 +463,28 @@
         }
       }
     },
+    "Earlier": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前移"
+          }
+        }
+      }
+    },
+    "Edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑"
+          }
+        }
+      }
+    },
     "Edit apps": {
       "extractionState": "manual",
       "localizations": {
@@ -463,46 +496,13 @@
         }
       }
     },
-    "Enter a shared folder, e.g. nas.local/Movies.": {
+    "Enter the code shown on the TV.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入共享文件夹，例如 nas.local/Movies。"
-          }
-        }
-      }
-    },
-    "Enter a website address.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请输入网站地址。"
-          }
-        }
-      }
-    },
-    "Enter the code on your TV": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "输入电视上的配对码"
-          }
-        }
-      }
-    },
-    "Enter the server and your user name.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请输入服务器和你的用户名。"
+            "value": "输入电视上显示的配对码。"
           }
         }
       }
@@ -518,35 +518,46 @@
         }
       }
     },
-    "Files on Mac": {
+    "Favourites": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac 上的文件"
+            "value": "个人收藏"
           }
         }
       }
     },
-    "Filter filenames": {
+    "Files": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "筛选文件名"
+            "value": "文件"
           }
         }
       }
     },
-    "Finish": {
+    "Find a file here": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "完成"
+            "value": "在此查找文件"
+          }
+        }
+      }
+    },
+    "Find an app on the Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找 Mac 上的 App"
           }
         }
       }
@@ -562,17 +573,6 @@
         }
       }
     },
-    "Folder ›": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文件夹 ›"
-          }
-        }
-      }
-    },
     "Forward 10 seconds": {
       "extractionState": "manual",
       "localizations": {
@@ -584,24 +584,24 @@
         }
       }
     },
-    "Full screen on/off": {
+    "Full screen": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "全屏幕开/关"
+            "value": "全屏幕"
           }
         }
       }
     },
-    "Go": {
+    "Go back": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "前往"
+            "value": "返回"
           }
         }
       }
@@ -613,28 +613,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "访客"
-          }
-        }
-      }
-    },
-    "Guest devices cannot manage pairing.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "访客设备无法管理配对。"
-          }
-        }
-      }
-    },
-    "Guest remote · playback controls only": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "访客遥控器 · 仅限播放控制"
           }
         }
       }
@@ -672,24 +650,90 @@
         }
       }
     },
-    "IINA controls": {
+    "IINA didn't open.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "IINA 控制"
+            "value": "IINA 未能打开。"
           }
         }
       }
     },
-    "IINA not installed": {
+    "IINA isn't on the Mac": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未安装 IINA"
+            "value": "Mac 上没有 IINA"
+          }
+        }
+      }
+    },
+    "In {0}": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 {0} 中"
+          }
+        }
+      }
+    },
+    "Install it to play {0}.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装后才能播放“{0}”。"
+          }
+        }
+      }
+    },
+    "It didn't wake": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能唤醒"
+          }
+        }
+      }
+    },
+    "It opened on another screen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它在其他屏幕上打开了。"
+          }
+        }
+      }
+    },
+    "It was moved, or its disk isn't connected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它已被移动，或所在磁盘未连接。"
+          }
+        }
+      }
+    },
+    "Its disk or server isn't connected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所在磁盘或服务器未连接。"
           }
         }
       }
@@ -709,6 +753,17 @@
       "extractionState": "manual",
       "shouldTranslate": false
     },
+    "Jellyfin can't play this": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jellyfin 无法播放此影片"
+          }
+        }
+      }
+    },
     "Keep Mac awake": {
       "extractionState": "manual",
       "localizations": {
@@ -716,6 +771,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "让 Mac 保持唤醒"
+          }
+        }
+      }
+    },
+    "Keyboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "键盘"
+          }
+        }
+      }
+    },
+    "Larger than 256 KB": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超过 256 KB"
+          }
+        }
+      }
+    },
+    "Later": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后移"
           }
         }
       }
@@ -731,39 +819,6 @@
         }
       }
     },
-    "Load more": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "载入更多"
-          }
-        }
-      }
-    },
-    "Loading…": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在载入…"
-          }
-        }
-      }
-    },
-    "Locations": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "位置"
-          }
-        }
-      }
-    },
     "Lock Screen password": {
       "extractionState": "manual",
       "localizations": {
@@ -771,6 +826,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "锁屏密码"
+          }
+        }
+      }
+    },
+    "Looking beside the movie…": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在影片旁查找…"
+          }
+        }
+      }
+    },
+    "Looking for {0}": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在查找“{0}”"
           }
         }
       }
@@ -786,17 +863,46 @@
         }
       }
     },
-    "Mac TV": {
-      "extractionState": "manual",
-      "shouldTranslate": false
-    },
-    "Mac TV looks up the app's official icon for you.": {
+    "Mac TV can't read this video. IINA can: install it on the Mac.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac TV 会为你查找该 App 的官方图标。"
+            "value": "Mac TV 无法读取此视频。请在 Mac 上安装 IINA 来播放。"
+          }
+        }
+      }
+    },
+    "Mac TV can't read this video. Try it in IINA.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac TV 无法读取此视频。请用 IINA 试试。"
+          }
+        }
+      }
+    },
+    "Mac TV finds the icon for you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac TV 会为你找到图标。"
+          }
+        }
+      }
+    },
+    "Mac TV needs access": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac TV 需要权限"
           }
         }
       }
@@ -812,13 +918,13 @@
         }
       }
     },
-    "Mac locked · unlock on the Mac, or turn off Lock Screen password in Settings": {
+    "More": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac 已锁定 · 请在 Mac 上解锁，或在设置中关闭锁屏密码"
+            "value": "更多"
           }
         }
       }
@@ -856,6 +962,17 @@
         }
       }
     },
+    "Move to the TV": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到电视"
+          }
+        }
+      }
+    },
     "Move up": {
       "extractionState": "manual",
       "localizations": {
@@ -885,28 +1002,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "将“{0}”后移"
-          }
-        }
-      }
-    },
-    "Moved {0} earlier.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已将“{0}”前移。"
-          }
-        }
-      }
-    },
-    "Moved {0} later.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已将“{0}”后移。"
           }
         }
       }
@@ -944,79 +1039,90 @@
         }
       }
     },
-    "Network shares": {
+    "Next item": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网络共享"
+            "value": "下一项"
           }
         }
       }
     },
-    "Next control": {
+    "No TV connected": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下一个控件"
+            "value": "未连接电视"
           }
         }
       }
     },
-    "No apps match.": {
+    "No app called “{0}”": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有匹配的 App。"
+            "value": "没有名为“{0}”的 App"
           }
         }
       }
     },
-    "No displays available": {
+    "No apps found on the Mac": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有可用的显示器"
+            "value": "Mac 上未找到 App"
           }
         }
       }
     },
-    "No loaded filenames match.": {
+    "No apps yet": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已载入的文件名中没有匹配项。"
+            "value": "还没有 App"
           }
         }
       }
     },
-    "No playable files or folders here.": {
+    "No file called “{0}” here": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里没有可播放的文件或文件夹。"
+            "value": "这里没有名为“{0}”的文件"
           }
         }
       }
     },
-    "No subtitles found beside this video.": {
+    "No folders yet": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未在此视频旁找到字幕。"
+            "value": "还没有文件夹"
+          }
+        }
+      }
+    },
+    "No subtitles next to this movie": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此影片旁没有字幕"
           }
         }
       }
@@ -1032,6 +1138,17 @@
         }
       }
     },
+    "Not a subtitle file": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不是字幕文件"
+          }
+        }
+      }
+    },
     "Not installed": {
       "extractionState": "manual",
       "localizations": {
@@ -1039,6 +1156,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "未安装"
+          }
+        }
+      }
+    },
+    "Not installed on the Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 上未安装"
+          }
+        }
+      }
+    },
+    "Nothing playing": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未在播放"
+          }
+        }
+      }
+    },
+    "Nothing to play here": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里没有可播放的内容"
+          }
+        }
+      }
+    },
+    "OK": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "好"
           }
         }
       }
@@ -1054,24 +1215,46 @@
         }
       }
     },
-    "On TV": {
+    "On the TV": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已添加"
+            "value": "在电视上"
           }
         }
       }
     },
-    "Open Mac settings": {
+    "On the TV now": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Mac 设置"
+            "value": "正在电视上"
+          }
+        }
+      }
+    },
+    "Open": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开"
+          }
+        }
+      }
+    },
+    "Open Files": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开文件"
           }
         }
       }
@@ -1087,13 +1270,35 @@
         }
       }
     },
-    "Open a website…": {
+    "Open again": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开网站…"
+            "value": "重新打开"
+          }
+        }
+      }
+    },
+    "Open in IINA": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 IINA 中打开"
+          }
+        }
+      }
+    },
+    "Open on the Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Mac 上打开"
           }
         }
       }
@@ -1120,17 +1325,6 @@
         }
       }
     },
-    "Open {0}, favourite": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开“{0}”，已收藏"
-          }
-        }
-      }
-    },
     "Opened Lock Screen settings on the Mac.": {
       "extractionState": "manual",
       "localizations": {
@@ -1142,46 +1336,46 @@
         }
       }
     },
-    "Opening Lock Screen settings…": {
+    "Opening it on the Mac…": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在打开“锁屏”设置…"
+            "value": "正在 Mac 上打开…"
           }
         }
       }
     },
-    "Opening the video with subtitles in IINA.": {
+    "Opening {0}…": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在 IINA 中打开视频和字幕。"
+            "value": "正在打开“{0}”…"
           }
         }
       }
     },
-    "Opening video…": {
+    "Opening…": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在打开视频…"
+            "value": "正在打开…"
           }
         }
       }
     },
-    "Optional": {
+    "Pair with the TV": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可选"
+            "value": "与电视配对"
           }
         }
       }
@@ -1230,6 +1424,28 @@
         }
       }
     },
+    "Password (optional)": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码（可选）"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停"
+          }
+        }
+      }
+    },
     "Phone": {
       "extractionState": "manual",
       "localizations": {
@@ -1241,6 +1457,17 @@
         }
       }
     },
+    "Pin": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "固定"
+          }
+        }
+      }
+    },
     "Pin {0}": {
       "extractionState": "manual",
       "localizations": {
@@ -1248,17 +1475,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "置顶“{0}”"
-          }
-        }
-      }
-    },
-    "Pinned favourites appear first. Move apps within favourites or other apps. To put a built-in app back, use Add App on the TV.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "置顶的收藏排在最前。你可以在收藏或其他 App 中调整顺序。要恢复内建 App，请使用电视上的“添加 App”。"
           }
         }
       }
@@ -1307,24 +1523,13 @@
         }
       }
     },
-    "Playback requested in IINA on the Mac.": {
+    "Play something on the TV to control it here.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已请求在 Mac 的 IINA 中播放。"
-          }
-        }
-      }
-    },
-    "Playback requested on Mac TV.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已请求在 Mac TV 上播放。"
+            "value": "在电视上播放内容，即可在这里控制。"
           }
         }
       }
@@ -1340,6 +1545,17 @@
         }
       }
     },
+    "Position": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放位置"
+          }
+        }
+      }
+    },
     "Power": {
       "extractionState": "manual",
       "localizations": {
@@ -1351,13 +1567,35 @@
         }
       }
     },
-    "Previous control": {
+    "Press a key on the Mac.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上一个控件"
+            "value": "请按 Mac 上的任意键。"
+          }
+        }
+      }
+    },
+    "Previous item": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一项"
+          }
+        }
+      }
+    },
+    "Refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新"
           }
         }
       }
@@ -1461,17 +1699,6 @@
         }
       }
     },
-    "Removed {0}.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已移除“{0}”。"
-          }
-        }
-      }
-    },
     "Request timed out.": {
       "extractionState": "manual",
       "localizations": {
@@ -1483,68 +1710,13 @@
         }
       }
     },
-    "Requested subtitle search in IINA.": {
+    "Saved on the TV": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已请求在 IINA 中搜索字幕。"
-          }
-        }
-      }
-    },
-    "Retry": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重试"
-          }
-        }
-      }
-    },
-    "Return to Brave": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "返回 Brave"
-          }
-        }
-      }
-    },
-    "Return to IINA": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "返回 IINA"
-          }
-        }
-      }
-    },
-    "Return to {0}": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "返回 {0}"
-          }
-        }
-      }
-    },
-    "Saved on the TV. Reconnect to refresh the app list.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已在电视上存储。重新连接后可刷新 App 列表。"
+            "value": "已存储到电视"
           }
         }
       }
@@ -1560,24 +1732,13 @@
         }
       }
     },
-    "Screen asleep and locked · Wake turns the display on; unlock on the Mac": {
+    "Screen asleep": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "屏幕已睡眠并锁定 · “唤醒”可打开显示器，请在 Mac 上解锁"
-          }
-        }
-      }
-    },
-    "Screen asleep · tap Wake or any control": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "屏幕已睡眠 · 轻点“唤醒”或任意按钮"
+            "value": "屏幕已睡眠"
           }
         }
       }
@@ -1593,17 +1754,6 @@
         }
       }
     },
-    "Search apps on the Mac": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "搜索 Mac 上的 App"
-          }
-        }
-      }
-    },
     "Search in IINA": {
       "extractionState": "manual",
       "localizations": {
@@ -1615,13 +1765,13 @@
         }
       }
     },
-    "Search subtitles on phone": {
+    "Search on this phone": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在手机上搜索字幕"
+            "value": "在这部手机上搜索"
           }
         }
       }
@@ -1633,28 +1783,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择"
-          }
-        }
-      }
-    },
-    "Select a video first, then choose a subtitle.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先选择视频，再选取字幕。"
-          }
-        }
-      }
-    },
-    "Selected video": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所选视频"
           }
         }
       }
@@ -1681,6 +1809,39 @@
         }
       }
     },
+    "Shared folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享文件夹"
+          }
+        }
+      }
+    },
+    "Show more": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示更多"
+          }
+        }
+      }
+    },
+    "Show {0}": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示 {0}"
+          }
+        }
+      }
+    },
     "Showing now": {
       "extractionState": "manual",
       "localizations": {
@@ -1703,6 +1864,17 @@
         }
       }
     },
+    "Sign in to Jellyfin": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录 Jellyfin"
+          }
+        }
+      }
+    },
     "Sign in to a server": {
       "extractionState": "manual",
       "localizations": {
@@ -1710,6 +1882,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录服务器"
+          }
+        }
+      }
+    },
+    "Sign in to {0}": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录“{0}”"
           }
         }
       }
@@ -1769,35 +1952,24 @@
         }
       }
     },
-    "Subtitle": {
+    "Something else is covering it.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "字幕"
+            "value": "它被其他内容挡住了。"
           }
         }
       }
     },
-    "Subtitle options": {
+    "Subtitle for {0}": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "字幕选项"
-          }
-        }
-      }
-    },
-    "Subtitle uploaded; opening the video in IINA.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字幕已上传，正在 IINA 中打开视频。"
+            "value": "“{0}”的字幕"
           }
         }
       }
@@ -1846,6 +2018,17 @@
         }
       }
     },
+    "TV screen": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电视屏幕"
+          }
+        }
+      }
+    },
     "Tap again to sleep the Mac": {
       "extractionState": "manual",
       "localizations": {
@@ -1853,6 +2036,259 @@
           "stringUnit": {
             "state": "translated",
             "value": "再轻点一次让 Mac 睡眠"
+          }
+        }
+      }
+    },
+    "Tap an app to change it": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点 App 进行更改"
+          }
+        }
+      }
+    },
+    "Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本"
+          }
+        }
+      }
+    },
+    "That browser isn't on the Mac any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 上已没有此浏览器。"
+          }
+        }
+      }
+    },
+    "That code didn't work. Enter the one on the TV now.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对码无效。请输入电视上当前的配对码。"
+          }
+        }
+      }
+    },
+    "That file isn't there any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此文件已不在原处。"
+          }
+        }
+      }
+    },
+    "That isn't a website address. Try {0}.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这不是网站地址。试试 {0}。"
+          }
+        }
+      }
+    },
+    "That was removed on another phone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它已在另一部手机上移除。"
+          }
+        }
+      }
+    },
+    "The Mac couldn't open that page.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 无法打开该页面。"
+          }
+        }
+      }
+    },
+    "The Mac couldn't save it. Check its storage.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 无法存储。请检查储存空间。"
+          }
+        }
+      }
+    },
+    "The Mac couldn't save this phone. Check its storage.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 无法存储这部手机。请检查储存空间。"
+          }
+        }
+      }
+    },
+    "The Mac is locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 已锁定"
+          }
+        }
+      }
+    },
+    "The TV is still opening something. Try again in a moment.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电视仍在打开内容。请稍后再试。"
+          }
+        }
+      }
+    },
+    "The TV isn't connected": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电视未连接"
+          }
+        }
+      }
+    },
+    "The server couldn't send the video.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务器无法传送视频。"
+          }
+        }
+      }
+    },
+    "These need IINA on the Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要 Mac 上的 IINA"
+          }
+        }
+      }
+    },
+    "This file is empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此文件是空的"
+          }
+        }
+      }
+    },
+    "This folder has no videos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此文件夹中没有视频。"
+          }
+        }
+      }
+    },
+    "This list hasn't caught up yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此列表尚未更新。"
+          }
+        }
+      }
+    },
+    "This movie won't play": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此影片无法播放"
+          }
+        }
+      }
+    },
+    "This phone": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这部手机"
+          }
+        }
+      }
+    },
+    "This subtitle can't be read. Try another file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取此字幕。请试试其他文件。"
+          }
+        }
+      }
+    },
+    "To control {0}, turn it on under {1}.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要控制 {0}，请在“{1}”中允许 Mac TV。"
+          }
+        }
+      }
+    },
+    "To use it in other apps, allow Mac TV on the Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要在其他 App 中使用，请在 Mac 上允许 Mac TV。"
           }
         }
       }
@@ -1868,6 +2304,17 @@
         }
       }
     },
+    "Too many tries. Wait a minute, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尝试次数过多。请等待一分钟再试。"
+          }
+        }
+      }
+    },
     "Touchpad": {
       "extractionState": "manual",
       "localizations": {
@@ -1879,13 +2326,57 @@
         }
       }
     },
-    "Type on TV": {
+    "Try again": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在电视上输入"
+            "value": "再试一次"
+          }
+        }
+      }
+    },
+    "Type it like 192.168.1.5:8096.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请按 192.168.1.5:8096 的格式输入。"
+          }
+        }
+      }
+    },
+    "Type it like nas.local/Movies.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请按 nas.local/Movies 的格式输入。"
+          }
+        }
+      }
+    },
+    "Type its address, like netflix.com.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入地址，例如 netflix.com。"
+          }
+        }
+      }
+    },
+    "Type its address, like youtube.com.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入地址，例如 youtube.com。"
           }
         }
       }
@@ -1901,13 +2392,35 @@
         }
       }
     },
-    "Type on the TV…": {
+    "Unlock it on the Mac. Settings can stop it locking.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在电视上输入…"
+            "value": "请在 Mac 上解锁。可在设置中停用锁定。"
+          }
+        }
+      }
+    },
+    "Unlock the Mac first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先解锁 Mac。"
+          }
+        }
+      }
+    },
+    "Unpin": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消固定"
           }
         }
       }
@@ -1956,6 +2469,28 @@
         }
       }
     },
+    "Use an .srt file up to 256 KB. The movie opens in IINA with it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请使用不超过 256 KB 的 .srt 文件。影片会在 IINA 中连同字幕打开。"
+          }
+        }
+      }
+    },
+    "Use {0}": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 {0}"
+          }
+        }
+      }
+    },
     "User": {
       "extractionState": "manual",
       "localizations": {
@@ -1967,13 +2502,13 @@
         }
       }
     },
-    "Video": {
+    "User (optional)": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "视频"
+            "value": "用户（可选）"
           }
         }
       }
@@ -2033,6 +2568,28 @@
         }
       }
     },
+    "Wake it, and check this phone's Wi-Fi.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请唤醒它，并检查这部手机的 Wi-Fi。"
+          }
+        }
+      }
+    },
+    "Wake it, then unlock it on the Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先唤醒，再在 Mac 上解锁。"
+          }
+        }
+      }
+    },
     "Wake screen": {
       "extractionState": "manual",
       "localizations": {
@@ -2044,13 +2601,13 @@
         }
       }
     },
-    "Waking display…": {
+    "Waking…": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在唤醒显示器…"
+            "value": "正在唤醒…"
           }
         }
       }
@@ -2088,17 +2645,6 @@
         }
       }
     },
-    "Website and keyboard": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "网站与键盘"
-          }
-        }
-      }
-    },
     "Website player": {
       "extractionState": "manual",
       "localizations": {
@@ -2110,24 +2656,13 @@
         }
       }
     },
-    "Website, e.g. crunchyroll.com": {
+    "Works in Mac TV only": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网站，例如 crunchyroll.com"
-          }
-        }
-      }
-    },
-    "Works in Mac TV. To use it in other apps too, allow Mac TV in Privacy & Security → {0}.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可在 Mac TV 中使用。要在其他 App 中使用，请在“隐私与安全” → “{0}”中允许 Mac TV。"
+            "value": "仅在 Mac TV 中可用"
           }
         }
       }
@@ -2147,6 +2682,17 @@
       "extractionState": "manual",
       "shouldTranslate": false
     },
+    "netflix.com": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "netflix.com"
+          }
+        }
+      }
+    },
     "the browser": {
       "extractionState": "manual",
       "localizations": {
@@ -2154,6 +2700,171 @@
           "stringUnit": {
             "state": "translated",
             "value": "浏览器"
+          }
+        }
+      }
+    },
+    "youtube.com": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "youtube.com"
+          }
+        }
+      }
+    },
+    "{0} added": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加“{0}”"
+          }
+        }
+      }
+    },
+    "{0} closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} 已关闭"
+          }
+        }
+      }
+    },
+    "{0} didn't load": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“{0}”未能载入"
+          }
+        }
+      }
+    },
+    "{0} didn't move": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“{0}”未能移动"
+          }
+        }
+      }
+    },
+    "{0} hadn't finished.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“{0}”尚未播完。"
+          }
+        }
+      }
+    },
+    "{0} is on that server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“{0}”在该服务器上。"
+          }
+        }
+      }
+    },
+    "{0} is on the TV": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0}已在电视上"
+          }
+        }
+      }
+    },
+    "{0} is still pinned": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“{0}”仍为固定状态"
+          }
+        }
+      }
+    },
+    "{0} is still there": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“{0}”仍在列表中"
+          }
+        }
+      }
+    },
+    "{0} isn't connected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“{0}”未连接。"
+          }
+        }
+      }
+    },
+    "{0} isn't in front": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} 不在最前面"
+          }
+        }
+      }
+    },
+    "{0} isn't on the TV": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} 不在电视上"
+          }
+        }
+      }
+    },
+    "{0} min left": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余 {0} 分钟"
+          }
+        }
+      }
+    },
+    "{0} needs a look": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} 需要查看"
           }
         }
       }
@@ -2169,68 +2880,57 @@
         }
       }
     },
-    "{0} pinned as a favourite.": {
+    "{0} removed": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "“{0}”已置顶为收藏。"
+            "value": "已移除“{0}”"
           }
         }
       }
     },
-    "{0} unpinned.": {
+    "{0} was playing in it.": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "“{0}”已取消置顶。"
+            "value": "“{0}”正在其中播放。"
           }
         }
       }
     },
-    "↑ Earlier": {
+    "{0} wasn't pinned": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "↑ 前移"
+            "value": "“{0}”未能固定"
           }
         }
       }
     },
-    "↓ Later": {
+    "{0}, on the TV now": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "↓ 后移"
+            "value": "{0}，正在电视上"
           }
         }
       }
     },
-    "★ Unpin": {
+    "{0}, show the player": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "★ 取消置顶"
-          }
-        }
-      }
-    },
-    "☆ Pin favourite": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "☆ 置顶收藏"
+            "value": "{0}，显示播放器"
           }
         }
       }
