@@ -21,7 +21,7 @@ async function withRemote(mock, run) {
   fs.chmodSync(profile, 0o700);
   const server = http.createServer((req, res) => {
     const [, kind, name = ''] = req.url.split('?')[0].split('/');
-    if (kind === 'appicon.png') { res.writeHead(200, { 'Content-Type': 'image/png' }); res.end(fs.readFileSync('Assets/AppIcon.png')); return; }
+    if (kind === 'appicon.png') { res.writeHead(200, { 'Content-Type': 'image/png' }); res.end(fs.readFileSync('Assets/PhoneIcon.png')); return; }
     if (kind === 'tile') {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
       res.end(tile(colours[[...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % colours.length]));

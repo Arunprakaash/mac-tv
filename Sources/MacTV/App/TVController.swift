@@ -1,3 +1,4 @@
+import AppIcons
 import AppKit
 import SwiftUI
 import WebKit
@@ -40,6 +41,7 @@ final class TVController: NSObject {
     let updater: Updater
     let topShelf: TopShelfFeed
     let feedback: Feedback
+    @ObservationIgnored let showInDock: @MainActor (AppIcon) -> Void
 
     // MARK: - State
 
@@ -364,6 +366,7 @@ final class TVController: NSObject {
         updater = appServices.updater
         topShelf = appServices.topShelf
         feedback = appServices.feedback
+        showInDock = appServices.showInDock
         self.browserPreferences = browserPreferences ?? BrowserPreferences()
         let store = profiles ?? ProfileStore(folder: library.storageFolder)
         self.profiles = store

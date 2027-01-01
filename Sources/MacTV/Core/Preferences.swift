@@ -1,3 +1,4 @@
+import AppIcons
 import Foundation
 import Observation
 
@@ -46,6 +47,7 @@ final class Preferences {
         showPairingAtLaunch = defaults.object(forKey: Key.showPairingAtLaunch) as? Bool ?? true
         // Pages stays off until the viewer picks it (Scroll is the familiar dock + grid).
         homeLayout = defaults.string(forKey: Key.homeLayout) ?? HomeLayout.scroll.rawValue
+        appIcon = defaults.string(forKey: Key.appIcon)
         // Off until turned on: it's an open service on the network (no pairing, by DIAL's design),
         // and it brings the Local Network prompt.
         youtubeCastingEnabled = defaults.object(forKey: Key.youtubeCastingEnabled) as? Bool ?? false
@@ -130,6 +132,9 @@ final class Preferences {
     /// `HomeLayout` raw value: `scroll` or `pages`.
     var homeLayout: String { didSet { save(homeLayout, Key.homeLayout) } }
 
+    /// `AppIcon` raw value; nil for Mac TV's own.
+    var appIcon: String? { didSet { save(appIcon, Key.appIcon) } }
+
     private func save(_ value: Any?, _ key: String) {
         if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
     }
@@ -161,6 +166,8 @@ final class Preferences {
         static let autoShowOnScreenKeyboard = "autoShowOnScreenKeyboard"
         static let showPairingAtLaunch = "showPairingAtLaunch"
         static let homeLayout = "homeLayout"
+        /// The Dock tile plug-in reads this one too.
+        static let appIcon = AppIcon.preferenceKey
         static let youtubeCastingEnabled = "youtubeCastingEnabled"
     }
 }

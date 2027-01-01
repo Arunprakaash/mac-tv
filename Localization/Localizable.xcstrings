@@ -482,6 +482,16 @@
         }
       }
     },
+    "App Icon": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 图标"
+          }
+        }
+      }
+    },
     "Apply": {
       "localizations": {
         "zh-Hans": {
@@ -966,6 +976,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "选取你的 App"
+          }
+        }
+      }
+    },
+    "Clicker": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遥控器"
           }
         }
       }
@@ -1500,6 +1520,16 @@
         }
       }
     },
+    "Desert Moon": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沙漠之月"
+          }
+        }
+      }
+    },
     "Desktop": {
       "localizations": {
         "zh-Hans": {
@@ -1822,6 +1852,16 @@
         }
       }
     },
+    "Golden Hour": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黄金时刻"
+          }
+        }
+      }
+    },
     "Guest": {
       "localizations": {
         "zh-Hans": {
@@ -1948,6 +1988,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "主屏幕"
+          }
+        }
+      }
+    },
+    "How Mac TV looks in the Dock.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac TV 在程序坞中的样子。"
           }
         }
       }
@@ -2138,6 +2188,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "键盘"
+          }
+        }
+      }
+    },
+    "Late Night": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深夜"
           }
         }
       }
@@ -2400,6 +2460,24 @@
         }
       }
     },
+    "Mono (app icon)": {
+      "comment": "An app icon in black and white, not mono sound.",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Mono"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黑白"
+          }
+        }
+      }
+    },
     "More services": {
       "localizations": {
         "zh-Hans": {
@@ -2516,6 +2594,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "新用户"
+          }
+        }
+      }
+    },
+    "No Signal": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无信号"
           }
         }
       }
@@ -4112,6 +4200,16 @@
         }
       }
     },
+    "Test Card": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "测试图"
+          }
+        }
+      }
+    },
     "That app can't move further in this group.": {
       "localizations": {
         "zh-Hans": {
@@ -4754,6 +4852,16 @@
         }
       }
     },
+    "Velvet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "丝绒"
+          }
+        }
+      }
+    },
     "Version": {
       "localizations": {
         "zh-Hans": {
@@ -4820,6 +4928,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "请等待网站打开，然后重试。"
+          }
+        }
+      }
+    },
+    "Walnut": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "胡桃木"
           }
         }
       }

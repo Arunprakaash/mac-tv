@@ -21,7 +21,7 @@ open "build/Mac TV.app"
 ./scripts/make-dmg.sh            # builds build/MacTV-<version>.dmg (asks once to let your terminal control Finder, to lay out its window)
 swift scripts/make-dmg-background.swift   # redraws the DMG window's background (variants sheet.png shows all designs)
 ./scripts/make-signing-cert.sh   # once: a local signing certificate, so macOS keeps permissions across builds
-swift scripts/make-icon.swift    # redraws Assets/AppIcon.png and .icns
+node scripts/make-app-icons.cjs  # redraws every app icon (needs Xcode 26 or later, and Chrome or Brave)
 ```
 
 - `MACTV_BUILD_DIR` keeps the build database off a cloud-synced drive; the app still lands in `build`.
@@ -89,6 +89,8 @@ A feature with state of its own keeps it in an `@Observable` coordinator (`Playb
 State uses Observation (`@Observable`), not `ObservableObject`: a view then redraws only for the properties it reads, so pass objects as plain `let`s. Mark timers, callbacks, caches and other things no view shows `@ObservationIgnored`. A property that reads the system or a file tells Observation itself, with `access(keyPath:)` and `withMutation(keyPath:)`.
 
 Screens take sizes, colours and controls from DesignSystem rather than typing their own, and everything that can be clicked is a real `Button` with a label for VoiceOver (`tvButton`). Glass stays on controls over content, never on other glass, and neighbouring glass shares one `GlassGroup`.
+
+`Sources/AppIcons` lists the app icons, for the app and for `Sources/DockTile`, the Dock tile plug-in that keeps the chosen one in the Dock while Mac TV is closed. To add one: draw a scene in `scripts/app-icons/scenes.html`, run `scripts/make-app-icons.cjs`, and add its case to `AppIcon` and its name in `AppIconSettings.swift`.
 
 ## Translations
 

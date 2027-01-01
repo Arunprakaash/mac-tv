@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLineTools.run(.current, tv: tv) { return }
 
         NSApp.mainMenu = MainMenu.make()
+        tv.showAppIcon()
 
         window = Self.makeWindow()
         window.contentView = NSHostingView(rootView: RootView(tv: tv))

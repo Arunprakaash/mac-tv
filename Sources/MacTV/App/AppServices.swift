@@ -1,3 +1,4 @@
+import AppIcons
 import Foundation
 
 /// The app-wide services TVController and its features use, handed in rather than reached for, so
@@ -11,4 +12,6 @@ struct AppServices {
     var updater: Updater = .shared
     var topShelf: TopShelfFeed = .shared
     var feedback: Feedback = .shared
+    /// Puts an icon in the Dock.
+    var showInDock: @MainActor (AppIcon) -> Void = { $0.showInDock() }
 }

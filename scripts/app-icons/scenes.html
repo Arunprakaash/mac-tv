@@ -1,0 +1,156 @@
+<!doctype html>
+<!-- Draws Mac TV's alternate app icons: the remote from Assets/AppIcon.icon in different scenes.
+     scripts/make-app-icons.cjs opens this page and saves what compose() returns. Open it in a browser
+     and run `preview('velvet')` in the console to work on one. -->
+<canvas id="gl" hidden></canvas>
+<script id="shader" type="x-shader/x-fragment">
+#version 300 es
+precision highp float; uniform int scene; uniform float R; out vec4 O;
+#define PI 3.14159265
+float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
+vec3 hx(int c){return pow(vec3((c>>16)&255,(c>>8)&255,c&255)/255.,vec3(2.2));}
+vec2 rot(vec2 p){float a=PI/6.;return vec2(cos(a)*p.x-sin(a)*p.y,sin(a)*p.x+cos(a)*p.y);}
+const float HL=.41,RAD=.292;
+float cap(vec2 q,float y0,float y1,float r){q.y-=clamp(q.y,y0,y1);return length(q)-r;}
+float body(vec2 p){return cap(rot(p),-HL,HL,RAD);}
+float btn(vec2 p){return length(rot(p)-vec2(0,HL))-.170;}
+float slot(vec2 p){return cap(rot(p),-.185,.075,.073);}
+float mk(vec2 p){return max(body(p),-min(btn(p),slot(p)));}
+float F(float d){return smoothstep(.0015,-.0015,d);}
+float sh(vec2 p,vec2 o,float b){return smoothstep(b,-b,mk(p-o));}
+float hgt(float d,float w){float t=clamp(-d/w,0.,1.);return sqrt(1.-(1.-t)*(1.-t))*w;}
+vec3 nrm(vec2 p,float w){float e=.003;float a=hgt(mk(p),w);return normalize(vec3(a-hgt(mk(p+vec2(e,0)),w),a-hgt(mk(p+vec2(0,e)),w),e));}
+float spec(vec3 n,vec3 l,float k){return pow(max(dot(n,normalize(normalize(l)+vec3(0,0,1))),0.),k);}
+vec3 bar(float x){vec3 c[6]=vec3[6](hx(0xF7C531),hx(0x23BDB8),hx(0x3DB54A),hx(0xE8478B),hx(0xE5392F),hx(0x2F62E8));
+ float u=clamp((x+1.)*3.,0.,5.999);int i=int(u);float f=fract(u);vec3 a=c[i],b=c[min(i+1,5)];return mix(a,b,smoothstep(.72,1.,f));}
+vec3 dunes(vec2 p){vec3 c=mix(hx(0xF2A07A),hx(0x1D1E52),smoothstep(-.35,.72,p.y));c=mix(c,hx(0x6A4580),.35*smoothstep(-.1,.5,p.y));
+ vec2 m=p-vec2(.205,.355);float md=length(m)-.118;c+=hx(0xFFE3C0)*.35*exp(-max(md,0.)*5.);
+ if(p.y>.2&&md>.06)c+=step(.9975,h1(floor(p*130.)))*.5*smoothstep(.2,.8,p.y);
+ float y1=-.18+.10*sin(p.x*2.3+.6),y2=-.42+.13*sin(p.x*1.9+2.6),y3=-.70+.12*sin(p.x*2.1+4.6);
+ c=mix(c,mix(hx(0xC4625A),hx(0x8C3F57),smoothstep(0.,.5,y1-p.y)),F(p.y-y1));
+ c=mix(c,mix(hx(0xA4474F),hx(0x5E2B4B),smoothstep(0.,.5,y2-p.y)),F(p.y-y2));
+ c=mix(c,mix(hx(0x6E2F49),hx(0x35193A),smoothstep(0.,.4,y3-p.y)),F(p.y-y3));c=mix(c,hx(0xFFF3DF)*(.88+.16*fbm(m*16.)),F(md));return c;}
+vec3 col(vec2 p){
+ float d=mk(p),b=body(p);vec2 q=rot(p);vec3 c=vec3(0);
+ if(scene==0){ // Mono
+  c=mix(vec3(.0),hx(0x17181B),smoothstep(-1.,1.,p.y));c=mix(c,hx(0xF6F6F4),F(d));}
+ else if(scene==1){ // Test card
+  float u=(p.x+1.)*3.;float f=fract(u);c=bar((floor(u)+.3)/3.-1.);
+  c*=.70+.44*smoothstep(1.,.0,f);c+=pow(smoothstep(.16,.0,f),2.)*.13;c*=mix(.60,1.10,smoothstep(-1.,1.,p.y));
+  c*=1.-.45*sh(p,vec2(.02,-.05),.10);c=mix(c,mix(hx(0xE9E9EC),vec3(1),smoothstep(-.7,.7,p.y)),F(d));
+ }
+ else if(scene==2){ // Late night
+  c=mix(hx(0x05060D),hx(0x0A0E22),smoothstep(-1.,1.,p.y));
+  float td=length((p-vec2(-1.05,1.05))*vec2(.9,1.1));c+=hx(0x2F86FF)*1.15*exp(-td*td*1.25)+hx(0x1E3F9E)*.45*exp(-td*.9);
+  c*=1.-.75*sh(p,vec2(.07,-.09),.12);vec3 nn=nrm(p,.075);vec3 k=hx(0x1A2140);
+  k+=hx(0x7FA8FF)*(pow(max(dot(nn,normalize(vec3(-.62,.75,.12))),0.),2.2)*1.5)+hx(0x2A3E88)*.55*smoothstep(1.3,.0,length(p-vec2(-.5,.9)));
+  c=mix(c,k,F(d));float bt=btn(p);float gl=exp(-max(bt,0.)*7.);c+=hx(0xFF6A1F)*gl*.34*(1.-F(bt));
+  c=mix(c,mix(hx(0xFF5A14),hx(0xFFC48A),smoothstep(.17,.0,length(q-vec2(0,HL)))),F(bt+.022));
+  c=mix(c,hx(0x06070C),F(slot(p))*.8);
+ }
+ else if(scene==3){ // Velvet
+  float x=p.x*1.05+.05*sin(p.y*1.7+p.x*3.);float w=x*13.+1.3*ns(vec2(x*3.,p.y*.35));float f=.5+.5*sin(w);f=pow(f,1.5);
+  c=mix(hx(0x2A0208),hx(0xC9142B),f);c+=hx(0xFF6A5E)*pow(f,9.)*.22;c*=.88+.24*ns(p*vec2(260.,120.));
+  float l=smoothstep(1.35,.1,length(p-vec2(-.05,.25)));c*=.30+1.0*l;c*=1.-.72*sh(p,vec2(.035,-.075),.085);
+  vec3 k=mix(hx(0xE9D3AE),hx(0xFFF7E6),smoothstep(-.8,.7,p.y));c=mix(c,k,F(d));
+ }
+ else if(scene==4){ // Walnut + brass
+  vec2 g=p*vec2(.55,1.)+vec2(0,.10*sin(p.x*1.5+.4));float r=fbm(vec2(g.x*1.3,g.y*5.)+4.);float ring=.5+.5*sin((g.y*9.+r*9.)*1.6);
+  float fi=ns(vec2(p.x*9.,p.y*210.+40.*r));c=mix(hx(0x3A1C0E),hx(0x8F5329),.2+.55*ring*r*1.5);c*=.78+.34*fi;c*=mix(.7,1.15,smoothstep(-1.,1.,p.y+p.x*-.3));
+  c=mix(c,vec3(.006,.002,.001),F(d-.014)*.85);
+  float an=q.x*3.2+q.y*.9;float br=ns(vec2(q.x*300.,q.y*5.));vec3 k=mix(hx(0x9C6B22),hx(0xFFE7A6),.5+.5*sin(an*2.1+1.9));k*=.88+.2*br;
+  vec3 n=nrm(p,.022);k+=spec(n,vec3(-.5,1,.5),14.)*.35;k*=mix(1.,.72,smoothstep(.0,-.7,dot(n.xy,vec2(-.4,.9))));c=mix(c,k,F(d+.002));
+ }
+ else if(scene==5){ // No signal
+  float y=floor(p.y*96.)/96.;float tear=(step(abs(y-.20),.045)*.10-step(abs(y+.34),.035)*.13)+(h1(vec2(y,3.))-.5)*.012;
+  vec2 g=floor(vec2((p.x+tear)*88.,p.y*176.));float n=h1(g+.5);n=pow(n,2.2);c=vec3(n)*vec3(.19,.205,.235)+.008;c*=.55+.75*smoothstep(-.5,.5,sin(p.y*2.4+1.2));
+  c*=1.-.6*smoothstep(.12,-.1,b);
+  vec2 s=vec2(tear,0);float a=F(mk(p+s-vec2(.022,0))),e=F(mk(p+s)),f=F(mk(p+s+vec2(.022,0)));c=mix(c,vec3(a,e,f)*.94,max(a,max(e,f)));
+  c*=.80+.20*smoothstep(-.3,.3,sin(p.y*PI*128.));
+ }
+ else if(scene==6){ // Golden hour: sun through blinds
+  c=mix(hx(0xB4552F),hx(0xCF6E3C),smoothstep(-1.,1.,p.y))*(.93+.1*fbm(p*42.));c*=.46;
+  vec2 w=p;w.y+=w.x*.42;float sl=fract(w.y*3.6+.1);float bl=.10;float s=smoothstep(.22,.22+bl,sl)*smoothstep(1.,1.-bl,sl);
+  float win=smoothstep(-.95,-.86,w.x+.10*w.y)*smoothstep(1.02,.94,w.x);float mul=1.-smoothstep(.055,.035,abs(w.x-.02+.10*w.y));
+  float lit=s*win*mul;vec3 sun=hx(0xFFD08A);float shd=1.-sh(p,vec2(.10,-.13),.03);
+  c+=c*sun*lit*shd*3.6;vec3 k=hx(0xFFF4E2)*(.62+.50*lit)*mix(vec3(.90,.74,.70),vec3(1),lit);c=mix(c,k,F(d));
+ }
+ else if(scene==7){ // Desert moon
+  c=dunes(p);float s=sh(p,vec2(.05,-.07),.08);c*=1.-.35*s*step(.0,length(p-vec2(.205,.355))-.118);c=mix(c,mix(hx(0xFFD9BD),hx(0xFFFAF2),smoothstep(-.7,.6,p.y)),F(d));
+ }
+ return c;}
+void main(){vec3 s=vec3(0);for(int i=0;i<9;i++){vec2 o=(vec2(i%3,i/3)+.5)/3.;vec2 p=(floor(gl_FragCoord.xy)+o)/R*2.-1.;s+=min(col(p),vec3(1.6));}
+ s/=9.;s=s/(1.+max(s-.85,0.)*.35);s=pow(clamp(s,0.,1.),vec3(1./2.2));s+=(h1(gl_FragCoord.xy*.731)-.5)/170.;O=vec4(s,1);}
+</script>
+<script>
+// In the shader's `scene` order; each name is an AppIcon raw value.
+const scenes = ['mono', 'test-card', 'late-night', 'velvet', 'walnut', 'no-signal', 'golden-hour', 'desert-moon'];
+const size = 1024, saved = 512;
+// Apple's icon grid: an 824-point shape on a 1024-point canvas, with a soft shadow.
+const grid = { shape: 824 / 1024, shadow: { offset: 10 / 1024, blur: 20 / 1024, colour: 'rgba(0, 0, 0, 0.3)' } };
+
+const canvas = document.getElementById('gl');
+canvas.width = canvas.height = size;
+const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true });
+const compile = (type, source) => {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source); gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+  return shader;
+};
+const program = gl.createProgram();
+gl.attachShader(program, compile(gl.VERTEX_SHADER, `#version 300 es
+void main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(v * 2.0 - 1.0, 0, 1); }`));
+gl.attachShader(program, compile(gl.FRAGMENT_SHADER, document.getElementById('shader').textContent.trim()));
+gl.linkProgram(program); gl.useProgram(program); gl.viewport(0, 0, size, size);
+
+const layer = (pixels, draw) => {
+  const layer = Object.assign(document.createElement('canvas'), { width: pixels, height: pixels });
+  const context = layer.getContext('2d');
+  context.imageSmoothingQuality = 'high';
+  draw(context);
+  return layer;
+};
+const load = async url => { const image = new Image(); image.src = url; await image.decode(); return image; };
+
+function render(name) {
+  const scene = scenes.indexOf(name);
+  if (scene < 0) throw new Error(`No scene called ${name}`);
+  gl.uniform1i(gl.getUniformLocation(program, 'scene'), scene);
+  gl.uniform1f(gl.getUniformLocation(program, 'R'), size);
+  gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish();
+  return canvas;
+}
+
+// `main` is the main icon drawn edge to edge. Its outline shapes every other icon.
+async function compose(name, main) {
+  const icon = await load(main);
+  const shape = name === 'clicker' ? icon : layer(size, context => {
+    context.drawImage(icon, 0, 0, size, size);
+    context.globalCompositeOperation = 'source-in';
+    context.drawImage(render(name), 0, 0);
+  });
+  return layer(saved, context => {
+    const side = saved * grid.shape, edge = (saved - side) / 2;
+    Object.assign(context, { shadowColor: grid.shadow.colour, shadowBlur: saved * grid.shadow.blur, shadowOffsetY: saved * grid.shadow.offset });
+    context.drawImage(shape, edge, edge, side, side);
+  }).toDataURL('image/png');
+}
+
+// The phone rounds the corners of its home-screen icons itself, so this one fills its square, drawn
+// slightly large to leave the Mac icon's bright rim outside.
+async function composePhone(main, [top, bottom]) {
+  const icon = await load(main);
+  return layer(saved, context => {
+    const fill = context.createLinearGradient(0, 0, 0, saved);
+    fill.addColorStop(0, top); fill.addColorStop(1, bottom);
+    context.fillStyle = fill; context.fillRect(0, 0, saved, saved);
+    const side = saved * 1.04, edge = (saved - side) / 2;
+    context.drawImage(icon, edge, edge, side, side);
+  }).toDataURL('image/png');
+}
+
+const preview = name => { document.body.append(layer(saved, context => context.drawImage(render(name), 0, 0, saved, saved))); };
+</script>
