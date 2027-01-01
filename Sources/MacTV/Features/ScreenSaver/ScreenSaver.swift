@@ -1,6 +1,4 @@
-import AVFoundation
 import AppKit
-import ImageIO
 import SwiftUI
 
 /// What the screen saver shows, when it starts and whether the clock is on top; kept in UserDefaults.

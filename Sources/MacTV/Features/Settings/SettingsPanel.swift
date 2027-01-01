@@ -338,15 +338,10 @@ extension TVController {
 // MARK: Views
 
 struct SettingsSheet: View {
-    @ObservedObject var tv: TVController
-    @ObservedObject private var updater: Updater
+    let tv: TVController
+    private var updater: Updater { tv.updater }
     @Environment(\.canvasSize) private var canvas
     @Namespace private var focusSpace
-
-    init(tv: TVController) {
-        _tv = ObservedObject(wrappedValue: tv)
-        _updater = ObservedObject(wrappedValue: tv.updater)
-    }
 
     var body: some View {
         let panel = tv.settings ?? SettingsPanel()
@@ -399,15 +394,16 @@ struct SettingsSheet: View {
     }
 
     private func hero(_ section: SettingsPanel.Section) -> some View {
-        VStack(alignment: .leading, spacing: 34) {
+        let heroTile = RoundedRectangle.tv(72)
+        return VStack(alignment: .leading, spacing: 34) {
             Text("SETTINGS").font(.tv(.caption2, emphasized: true)).tracking(1.6).opacity(0.5)
             Image(systemName: section.symbol)
                 .font(.system(size: 130, weight: .regular))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 300, height: 300)
                 // A plain tile, not glass: Settings sits on a frosted backdrop, and glass there would read flat.
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 72, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 72, style: .continuous).strokeBorder(.white.opacity(0.14)))
+                .background(.white.opacity(0.08), in: heroTile)
+                .overlay(heroTile.strokeBorder(.white.opacity(0.14)))
             VStack(alignment: .leading, spacing: 14) {
                 Text(section.title).font(.tv(.title2, emphasized: true))
                 Text(section.blurb).font(.tv(.caption1)).foregroundStyle(.white.opacity(0.68))
@@ -424,12 +420,12 @@ struct SettingsSheet: View {
             ForEach(SettingsPanel.Section.allCases, id: \.self) { section in
                 let focused = panel.section == section
                 row(focused: focused, warning: false) {
-                    Image(systemName: section.symbol).font(.system(size: 27, weight: .medium))
+                    Image(systemName: section.symbol).font(.symbol(.medium, weight: .medium))
                         .frame(width: 40).opacity(0.9)
                     Text(section.title).font(.tv(.body))
                     Spacer(minLength: 16)
                     Text(tv.settingsDetail(section)).font(.tv(.caption1)).opacity(0.55).lineLimit(1)
-                    Image(systemName: "chevron.right").font(.system(size: 20, weight: .semibold)).opacity(0.4)
+                    Image(systemName: "chevron.right").font(.symbol(.small)).opacity(0.4)
                 } action: {
                     tv.settings?.section = section
                     tv.openSection(section)
@@ -477,7 +473,7 @@ struct SettingsSheet: View {
             if let controller = tv.controller {
                 title(verbatim: controller.name)
                 if let battery = controller.battery { value("Battery \(Int(battery * 100))%") } else { value("Connected") }
-                Image(systemName: controller.batterySymbol).font(.system(size: 26))
+                Image(systemName: controller.batterySymbol).font(.symbol(.medium))
             } else {
                 title("Game controller")
                 value("Not connected")
@@ -624,14 +620,14 @@ struct SettingsSheet: View {
                     VStack(alignment: .leading, spacing: 10) {
                         WallpaperThumb(wallpaper: wallpaper)
                             .frame(height: 140)
-                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .clipShape(RoundedRectangle.tv(Radius.row))
                             .overlay {
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                RoundedRectangle.tv(Radius.row)
                                     .strokeBorder(.white.opacity(selected ? (focused ? 1 : 0.6) : 0.12), lineWidth: selected ? 4 : 1)
                             }
                             .overlay(alignment: .topTrailing) {
                                 if selected {
-                                    Image(systemName: "checkmark.circle.fill").font(.system(size: 30))
+                                    Image(systemName: "checkmark.circle.fill").font(.symbol(.large))
                                         .symbolRenderingMode(.palette).foregroundStyle(.black, .white)
                                         .padding(10).transition(.scale.combined(with: .opacity))
                                 }
@@ -642,8 +638,7 @@ struct SettingsSheet: View {
                             .opacity(selected ? 1 : 0.6).padding(.leading, 4)
                     }
                     .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
+                    .tvButton(focused: selected) {
                         tv.settings?.row = 0
                         if selected, wallpaper == .photos { ScreenSaverSettings.choosePhotosFolder() }
                         ScreenSaverSettings.wallpaper = wallpaper
@@ -671,9 +666,9 @@ struct SettingsSheet: View {
                             }
                         }
                         .frame(height: 84)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .clipShape(RoundedRectangle.tv(Radius.button))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            RoundedRectangle.tv(Radius.button)
                                 .strokeBorder(.white.opacity(selected ? (focused ? 1 : 0.6) : 0.12), lineWidth: selected ? 3 : 1)
                         }
                         .scaleEffect(selected && focused ? 1.06 : 1)
@@ -681,8 +676,7 @@ struct SettingsSheet: View {
                         .opacity(selected ? 1 : 0.6).padding(.leading, 2)
                 }
                 .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
-                .onTapGesture {
+                .tvButton(focused: selected) {
                     ScreenSaverSettings.aerialCategory = choice.id
                 }
             }
@@ -694,7 +688,7 @@ struct SettingsSheet: View {
     // MARK: Pieces
 
     private var chevron: some View {
-        Image(systemName: "chevron.right").font(.system(size: 20, weight: .semibold)).opacity(0.4)
+        Image(systemName: "chevron.right").font(.symbol(.small)).opacity(0.4)
     }
 
     /// A row's title: one line, never a second line under it.
@@ -717,47 +711,13 @@ struct SettingsSheet: View {
             Text(text).monospacedDigit().contentTransition(.numericText())
             if active { Image(systemName: "chevron.right").opacity(0.5) }
         }
-        .font(.system(size: 24, weight: .semibold))
+        .font(.tv(.caption1))
     }
 
     private func row<Content: View>(focused: Bool, warning: Bool, @ViewBuilder content: () -> Content,
                                     action: @escaping () -> Void) -> some View {
         HStack(spacing: 22) { content() }
-            .padding(.horizontal, 30)
-            .frame(minHeight: 78)
-            // tvOS focus: a bright white platter with dark text; Sleep Mac turns red to confirm.
-            .foregroundStyle(focused && !warning ? .black : .white)
-            .background {
-                let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-                if focused {
-                    // One platter that glides from row to row as focus moves, like tvOS.
-                    shape.fill(warning ? Color(hex: "#FF453A") : .white)
-                        .matchedGeometryEffect(id: "focus", in: focusSpace)
-                } else {
-                    shape.fill(.white.opacity(0.07))
-                }
-            }
-            .scaleEffect(focused ? 1.03 : 1)
-            .shadow(color: .black.opacity(focused ? 0.4 : 0), radius: 20, y: 12)
-            .animation(Motion.focus, value: focused)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: action)
-    }
-}
-
-/// An on/off switch drawn like the phone remote's.
-struct SettingSwitch: View {
-    let on: Bool
-
-    var body: some View {
-        Capsule()
-            // Mid grey when off, so it shows on a dark row and on the white focus platter alike.
-            .fill(on ? Color(hex: "#3DDC84") : Color(white: 0.55, opacity: 0.5))
-            .frame(width: 64, height: 36)
-            .overlay(alignment: on ? .trailing : .leading) {
-                Circle().fill(.white).frame(width: 28, height: 28).padding(4)
-                    .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
-            }
-            .animation(.snappy(duration: 0.2), value: on)
+            .focusRow(focused: focused, destructive: warning, height: 78, in: focusSpace)
+            .tvButton(focused: focused, action: action)
     }
 }

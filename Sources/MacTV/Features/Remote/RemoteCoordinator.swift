@@ -1,16 +1,18 @@
 import AppKit
 import Network
+import Observation
 
 /// Manages remote server links, pairing tokens, remote state snapshots, and client request routing.
 @MainActor
-final class RemoteCoordinator: ObservableObject {
-    weak var tv: TVController?
+@Observable
+final class RemoteCoordinator {
+    @ObservationIgnored weak var tv: TVController?
 
-    @Published private(set) var remoteGuestToken = ""
-    @Published private(set) var remoteGuestLinks: [RemoteLink] = []
-    @Published private(set) var remoteLinks: [RemoteLink] = []
+    private(set) var remoteGuestToken = ""
+    private(set) var remoteGuestLinks: [RemoteLink] = []
+    private(set) var remoteLinks: [RemoteLink] = []
     var remoteToken = ""
-    @Published var pairingGuest = false
+    var pairingGuest = false
 
     var remotePort: UInt16 = 0 {
         didSet {
@@ -21,31 +23,34 @@ final class RemoteCoordinator: ObservableObject {
 
     /// The links change only when the network does or the pairing code rotates, so Mac TV waits
     /// for those instead of checking every few seconds.
-    private var pathMonitor: NWPathMonitor?
+    @ObservationIgnored private var pathMonitor: NWPathMonitor?
     /// Every address a phone can reach this Mac at, for the phone to move between and for the server's
     /// cross-origin checks.
     private(set) var origins: [String] = []
     /// The address a phone should save the remote at: the Mac's name, which keeps working when its IP
     /// changes. Nil off the home network.
     private(set) var homeOrigin: String?
-    private var codeTimer: Timer?
-    private var startupPairingPending = false
-    private var startupPairingVisible = false
-    private var phoneConnectedThisLaunch = false
+    @ObservationIgnored private var codeTimer: Timer?
+    @ObservationIgnored private var startupPairingPending = false
+    @ObservationIgnored private var startupPairingVisible = false
+    @ObservationIgnored private var phoneConnectedThisLaunch = false
 
     var phonePaired: Bool {
-        get { UserDefaults.standard.bool(forKey: "phonePaired") }
-        set { UserDefaults.standard.set(newValue, forKey: "phonePaired") }
+        get { preferences.phonePaired }
+        set { preferences.phonePaired = newValue }
     }
 
     /// The port paired phones last reached the remote on. Their saved remotes only work there, so
     /// it's the port Mac TV listens on first next time.
     var phonePort: Int {
-        get { UserDefaults.standard.integer(forKey: "remotePort") }
-        set { UserDefaults.standard.set(newValue, forKey: "remotePort") }
+        get { preferences.phonePort }
+        set { preferences.phonePort = newValue }
     }
 
-    init(tv: TVController? = nil) {
+    private let preferences: Preferences
+
+    init(tv: TVController? = nil, preferences: Preferences = .shared) {
+        self.preferences = preferences
         self.tv = tv
     }
 
@@ -148,7 +153,7 @@ final class RemoteCoordinator: ObservableObject {
             "keepMacAwake": tv.keepMacAwake,
             "lidOverride": tv.lidOverride,
             "lidStatus": tv.lidStatus,
-            "accessibilityAllowed": AXIsProcessTrusted(),
+            "accessibilityAllowed": Accessibility.isAllowed,
             "systemPointerAllowed": SystemPointer.isAllowed,
             "pointerPermissionPane": BrowserSession.permissionPane,
             "sleepMinutes": tv.sleepMinutesLeft,
@@ -176,7 +181,7 @@ final class RemoteCoordinator: ObservableObject {
             state["externalBrowser"] = [
                 "name": tv.externalBrowser?.name ?? String(localized: "Browser"),
                 "service": tv.externalBrowserService?.name ?? String(localized: "Website"),
-                "accessibilityAllowed": AXIsProcessTrusted(),
+                "accessibilityAllowed": Accessibility.isAllowed,
                 "permissionPane": BrowserSession.permissionPane,
                 "error": tv.externalBrowserError ?? "",
                 "opening": tv.externalBrowserOpening
@@ -186,7 +191,7 @@ final class RemoteCoordinator: ObservableObject {
             state["mode"] = "player"
             state["externalPlayer"] = ["name": "IINA", "status": tv.iinaPlaybackStatus, "error": tv.iinaPlaybackError ?? ""]
         }
-        state["iinaInstalled"] = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.colliderli.iina") != nil
+        state["iinaInstalled"] = KnownApp.iina.isInstalled
 
         if let movie = tv.currentLocalMovie {
             state["currentLocalMovie"] = ["id": PhoneFiles.id(for: movie.url), "title": movie.displayTitle, "player": tv.localMoviePlayer]
@@ -241,8 +246,7 @@ final class RemoteCoordinator: ObservableObject {
         if let response = tv.handleJellyfinRequest(request) { return response }
         // The poster of the movie that's playing, opening or in trouble, for a paired phone's remote.
         if request.method == "GET", request.path == "/artwork" {
-            guard let movie = artworkMovie, let tiff = tv.movieLibrary.posters[movie.path]?.tiffRepresentation,
-                  let jpeg = NSBitmapImageRep(data: tiff)?.representation(using: .jpeg, properties: [.compressionFactor: 0.85])
+            guard let movie = artworkMovie, let jpeg = tv.movieLibrary.posters[movie.path]?.jpegData
             else { return .json(["error": String(localized: "Not found")], status: "404 Not Found") }
             return HTTPResponse(contentType: "image/jpeg", body: jpeg)
         }

@@ -1,11 +1,8 @@
 import SwiftUI
 
 struct AddAppSheet: View {
-    @ObservedObject var tv: TVController
-    @Environment(\.canvasSize) private var canvas
+    let tv: TVController
     @Namespace private var focusSpace
-    /// Bumps as suggested logos arrive from the network / disk cache.
-    @State private var suggestionIconTick = 0
 
     var body: some View {
         let a = tv.adder ?? AppAdder()
@@ -42,21 +39,14 @@ struct AddAppSheet: View {
 
             Text(a.message ?? footer(for: a))
                 .font(.tv(.caption2, emphasized: a.message != nil))
-                .foregroundStyle(a.failed ? Color(hex: "#FF8A80") : .white.opacity(a.message == nil ? 0.55 : 0.9))
+                .foregroundStyle(a.failed ? Color.tvError : .white.opacity(a.message == nil ? 0.55 : 0.9))
             InputHintsBar(tv: tv, set: adderHints(a))
         }
-        .padding(56)
-        .frame(width: 1100, alignment: .leading)
-        .tvPanel(in: RoundedRectangle(cornerRadius: 44, style: .continuous))
-        .foregroundStyle(.white)
+        .tvSheet(width: 1100)
         .avoidsOnScreenKeyboard(tv: tv)
-        .frame(width: canvas.width, height: canvas.height)
         .task(id: "\(a.tab)-\(a.moreServicesExpanded)") {
             guard a.tab == .suggested else { return }
-            let services = tv.adderSuggestions.map(\.service)
-            await SuggestionIcons.prefetch(services) {
-                suggestionIconTick &+= 1
-            }
+            await SuggestionIcons.prefetch(tv.adderSuggestions.map(\.service))
         }
     }
 
@@ -121,8 +111,7 @@ struct AddAppSheet: View {
             .background {
                 if on { Capsule().fill(.white).matchedGeometryEffect(id: "tab", in: focusSpace) }
             }
-            .contentShape(Capsule())
-            .onTapGesture {
+            .tvButton(focused: on) {
                 tv.adder?.tab = tab
                 tv.adder?.row = 1
                 tv.adder?.moreServicesExpanded = false
@@ -130,7 +119,7 @@ struct AddAppSheet: View {
             }
     }
 
-    private static let listRow: CGFloat = 60
+    fileprivate static let listRow: CGFloat = 60
     private static let listGap: CGFloat = 6
     fileprivate static var listStride: CGFloat { listRow + listGap }
     private static let iconSlot = CGSize(width: 44, height: 44)
@@ -149,7 +138,7 @@ struct AddAppSheet: View {
             .frame(height: Self.listRow)
             .background {
                 if !onPlate {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle.tv(Radius.button)
                         .fill(.white.opacity(0.06))
                 }
             }
@@ -182,7 +171,6 @@ struct AddAppSheet: View {
         // One catalogue pass per body (not per animation frame).
         let rows = tv.adderSuggestionRows
         let window = 10
-        let _ = suggestionIconTick
         if rows.isEmpty {
             Text("Nothing to suggest right now.")
                 .font(.tv(.caption1)).opacity(0.6)
@@ -243,7 +231,7 @@ struct AddAppSheet: View {
         HStack(spacing: 18) {
             // Chevron is the control glyph — keep it on both layers (black on the plate).
             Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                .font(.system(size: 18, weight: .semibold))
+                .font(.symbol(.small))
                 .foregroundStyle(onPlate ? Color.black : Color.white)
                 .frame(width: Self.iconSlot.width, height: Self.iconSlot.height)
             Text("More services")
@@ -293,7 +281,7 @@ struct AddAppSheet: View {
                 Image(nsImage: image).resizable().clipShape(shape)
             } else {
                 Image(systemName: "play.tv.fill")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.symbol(.small))
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.35), radius: 1, y: 1)
             }
@@ -343,7 +331,7 @@ struct AddAppSheet: View {
                 } else if game == SteamLibrary.bigPicture, let url = SteamLibrary.appURL {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
                 } else {
-                    Image(systemName: "gamecontroller.fill").font(.system(size: 24))
+                    Image(systemName: "gamecontroller.fill").font(.symbol(.medium))
                 }
             }
             .frame(width: Self.iconSlot.width, height: Self.iconSlot.height)
@@ -416,9 +404,9 @@ private struct AdderRowTap: ViewModifier {
 
     func body(content: Content) -> some View {
         if enabled {
-            content.contentShape(Rectangle()).onTapGesture(perform: action)
+            content.tvButton(action: action)
         } else {
-            content.allowsHitTesting(false)
+            content.allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 }
@@ -443,12 +431,12 @@ private struct AdderScrollingList<Rows: View>: View, Animatable {
         let stride = AddAppSheet.listStride
         let start = min(max(0, selected - CGFloat(window) / 2), CGFloat(max(0, count - window)))
         let plateY = (selected - start) * stride
-        let plate = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let plate = RoundedRectangle.tv(Radius.button)
 
         ZStack(alignment: .topLeading) {
             plate
                 .fill(.white)
-                .frame(height: 60)
+                .frame(height: AddAppSheet.listRow)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .offset(y: plateY)
                 .opacity(plateVisible ? 1 : 0)
@@ -461,7 +449,7 @@ private struct AdderScrollingList<Rows: View>: View, Animatable {
                 .offset(y: -start * stride)
                 .mask(alignment: .topLeading) {
                     plate
-                        .frame(height: 60)
+                        .frame(height: AddAppSheet.listRow)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .offset(y: plateY)
                 }
@@ -496,15 +484,14 @@ struct AdderField: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .font(.system(size: 30, weight: .medium))
+                .font(.tv(.callout))
                 .padding(.horizontal, 24)
                 .frame(height: 72)
                 .foregroundStyle(focused ? .black : .white)
-                .background(focused ? .white : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(focused ? .white : .white.opacity(0.08), in: RoundedRectangle.tv(Radius.row))
             }
         }
         .reportsTypingFieldBottom(focused: focused)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: tap)
+        .tvButton(focused: focused, action: tap)
     }
 }

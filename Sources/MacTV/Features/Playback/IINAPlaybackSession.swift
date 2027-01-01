@@ -29,7 +29,7 @@ final class IINAPlaybackSession {
         guard isRunning, let process else { return nil }
         return NSRunningApplication(processIdentifier: process.processIdentifier)
     }
-    private final class Cancellation: @unchecked Sendable {
+    final class Cancellation: @unchecked Sendable {
         private let lock = NSLock()
         private var cancelled = false
         func cancel() { lock.lock(); cancelled = true; lock.unlock() }
@@ -53,7 +53,7 @@ final class IINAPlaybackSession {
 
     func launch(file: URL, subtitle: URL?, position: Double?, screen: NSScreen) throws {
         guard file.isFileURL, FileManager.default.isReadableFile(atPath: file.path) else { throw PlaybackError.invalidFile }
-        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.colliderli.iina") else { throw PlaybackError.unavailable }
+        guard let app = KnownApp.iina.url else { throw PlaybackError.unavailable }
         let executable = app.appendingPathComponent("Contents/MacOS/IINA")
         guard FileManager.default.isExecutableFile(atPath: executable.path) else { throw PlaybackError.unavailable }
         guard let index = NSScreen.screens.firstIndex(where: { $0.displayID == screen.displayID }) else { throw PlaybackError.noDisplay }
@@ -86,11 +86,11 @@ final class IINAPlaybackSession {
     func activate() throws {
         guard let process, process.isRunning,
               let app = NSRunningApplication(processIdentifier: process.processIdentifier) else { throw PlaybackError.unavailable }
-        app.activate(options: [])
+        app.activate()
     }
 
     private func placeWindow(on screenID: CGDirectDisplayID) async {
-        guard AXIsProcessTrusted() else {
+        guard Accessibility.isAllowed else {
             onError?(PlaybackError.accessibility)
             enqueue(["set_property", "fullscreen", true])
             return
@@ -102,35 +102,18 @@ final class IINAPlaybackSession {
             guard let screen = NSScreen.screens.first(where: { $0.displayID == screenID }) else {
                 onError?(PlaybackError.noDisplay); return
             }
-            var windowsValue: CFTypeRef?
-            if AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &windowsValue) == .success,
-               let windows = windowsValue as? [AXUIElement], windows.count == 1, let window = windows.first {
-                var isFullscreen: CFTypeRef?
-                let fullscreenKey = "AXFullScreen" as CFString
-                if AXUIElementCopyAttributeValue(window, fullscreenKey, &isFullscreen) == .success,
-                   (isFullscreen as? Bool) == true {
-                    _ = AXUIElementSetAttributeValue(window, fullscreenKey, kCFBooleanFalse)
+            let windows = appElement.windows
+            if windows.count == 1, let window = windows.first {
+                if window.isFullScreen {
+                    window.setFullScreen(false)
                     try? await Task.sleep(for: .milliseconds(200))
                     continue
                 }
-                let primaryHeight = NSScreen.screens.first?.frame.height ?? screen.frame.maxY
-                let frame = screen.visibleFrame
-                var origin = CGPoint(x: frame.minX, y: primaryHeight - frame.maxY)
-                var size = CGSize(width: frame.width, height: frame.height)
-                guard let originValue = AXValueCreate(.cgPoint, &origin), let sizeValue = AXValueCreate(.cgSize, &size) else { break }
-                let positioned = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, originValue) == .success
-                let sized = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, sizeValue) == .success
-                if positioned && sized {
-                    var actualValue: CFTypeRef?
-                    if AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &actualValue) == .success,
-                       let actualValue, CFGetTypeID(actualValue) == AXValueGetTypeID() {
-                        var actual = CGPoint.zero
-                        if AXValueGetValue(actualValue as! AXValue, .cgPoint, &actual),
-                           abs(actual.x - origin.x) < 8, abs(actual.y - origin.y) < 8 {
-                            enqueue(["set_property", "fullscreen", true], verifyScreen: screenID)
-                            return
-                        }
-                    }
+                let area = screen.visibleFrame.flippedOnScreen
+                let moved = window.move(to: area.origin), resized = window.resize(to: area.size)
+                if moved, resized, let frame = window.frame, frame.origin.isNear(area.origin, within: 8) {
+                    enqueue(["set_property", "fullscreen", true], verifyScreen: screenID)
+                    return
                 }
             }
             try? await Task.sleep(for: .milliseconds(150))
@@ -149,25 +132,11 @@ final class IINAPlaybackSession {
             guard let screen = NSScreen.screens.first(where: { $0.displayID == screenID }) else {
                 onError?(PlaybackError.noDisplay); return
             }
-            var windowValue: CFTypeRef?
-            if AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &windowValue) == .success,
-               let windows = windowValue as? [AXUIElement], windows.count == 1, let window = windows.first {
-                var full: CFTypeRef?, position: CFTypeRef?, size: CFTypeRef?
-                if AXUIElementCopyAttributeValue(window, "AXFullScreen" as CFString, &full) == .success,
-                   (full as? Bool) == true,
-                   AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &position) == .success,
-                   AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &size) == .success,
-                   let position, let size, CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() {
-                    var origin = CGPoint.zero, dimensions = CGSize.zero
-                    if AXValueGetValue(position as! AXValue, .cgPoint, &origin),
-                       AXValueGetValue(size as! AXValue, .cgSize, &dimensions) {
-                        let primaryHeight = NSScreen.screens.first?.frame.height ?? screen.frame.maxY
-                        let bounds = CGRect(x: screen.frame.minX, y: primaryHeight - screen.frame.maxY,
-                                            width: screen.frame.width, height: screen.frame.height)
-                        let center = CGPoint(x: origin.x + dimensions.width / 2, y: origin.y + dimensions.height / 2)
-                        if bounds.contains(center) { onReady?(); return }
-                    }
-                }
+            let windows = appElement.windows
+            if windows.count == 1, let window = windows.first, window.isFullScreen, let frame = window.frame,
+               screen.frame.flippedOnScreen.contains(CGPoint(x: frame.midX, y: frame.midY)) {
+                onReady?()
+                return
             }
             try? await Task.sleep(for: .milliseconds(100))
         }
@@ -257,11 +226,9 @@ final class IINAPlaybackSession {
         }
     }
 
-    nonisolated static func sendForTesting(_ command: [Any], path: String) throws {
-        try send(command, path: path, cancellation: nil, deadline: Date().addingTimeInterval(6))
-    }
-
-    private nonisolated static func send(_ command: [Any], path: String, cancellation: Cancellation?, deadline: Date) throws {
+    /// Sends one command to IINA's mpv socket and waits for its answer.
+    nonisolated static func send(_ command: [Any], path: String, cancellation: Cancellation? = nil,
+                                 deadline: Date = Date().addingTimeInterval(6)) throws {
         let payload = try JSONSerialization.data(withJSONObject: ["command": command]) + Data([10])
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)

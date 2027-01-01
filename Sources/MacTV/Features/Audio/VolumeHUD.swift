@@ -4,16 +4,10 @@ import SwiftUI
 struct VolumeHUD: View {
     let volume: VolumeLevel
 
-    private var symbol: String {
-        guard let level = volume.level else { return "tv" }
-        if volume.muted || level == 0 { return "speaker.slash.fill" }
-        return level < 34 ? "speaker.wave.1.fill" : level < 67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
-    }
-
     var body: some View {
         HStack(spacing: 18) {
-            Image(systemName: symbol)
-                .font(.system(size: 26, weight: .semibold))
+            Image(systemName: SpeakerSymbol.name(level: volume.level, muted: volume.muted))
+                .font(.symbol(.medium))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 40)
             if let level = volume.level {
@@ -32,7 +26,7 @@ struct VolumeHUD: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 28)
         .frame(height: 72)
-        .animation(.smooth(duration: 0.2), value: volume)
+        .animation(Motion.press, value: volume)
         .tvGlass(in: Capsule())
     }
 }

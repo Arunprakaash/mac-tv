@@ -4,15 +4,16 @@ import SwiftUI
 /// connecting or disconnecting. They're kept apart from `TVController`, so one appearing redraws
 /// only the views that show it.
 @MainActor
-final class Notices: ObservableObject {
-    @Published private(set) var toast: String?
+@Observable
+final class Notices {
+    private(set) var toast: String?
     /// Shown for a moment after the remote changes the volume.
-    @Published private(set) var volume: VolumeLevel?
-    @Published private(set) var controller: ControllerNotice?
+    private(set) var volume: VolumeLevel?
+    private(set) var controller: ControllerNotice?
 
-    private var toastTask: Task<Void, Never>?
-    private var volumeTask: Task<Void, Never>?
-    private var controllerTask: Task<Void, Never>?
+    @ObservationIgnored private var toastTask: Task<Void, Never>?
+    @ObservationIgnored private var volumeTask: Task<Void, Never>?
+    @ObservationIgnored private var controllerTask: Task<Void, Never>?
 
     func showToast(_ text: String) {
         toast = text
@@ -24,55 +25,43 @@ final class Notices: ObservableObject {
     }
 
     func showVolume(_ level: VolumeLevel) {
-        withAnimation(.smooth(duration: 0.3)) { volume = level }
+        withAnimation(Motion.appear) { volume = level }
         volumeTask?.cancel()
         volumeTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled { withAnimation(.smooth(duration: 0.4)) { self?.volume = nil } }
+            if !Task.isCancelled { withAnimation(Motion.appear) { self?.volume = nil } }
         }
     }
 
     func showController(_ notice: ControllerNotice) {
-        withAnimation(.smooth(duration: 0.35)) { controller = notice }
+        withAnimation(Motion.appear) { controller = notice }
         controllerTask?.cancel()
         controllerTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled { withAnimation(.smooth(duration: 0.4)) { self?.controller = nil } }
+            if !Task.isCancelled { withAnimation(Motion.appear) { self?.controller = nil } }
         }
     }
 }
 
-/// The notices' layer over every screen. It never takes the pointer.
+/// The notices' layer over every screen. It never takes the pointer. Always in place, and one group, so
+/// each notice's glass materializes in and out and the system draws them together.
 struct NoticesOverlay: View {
-    @ObservedObject var notices: Notices
+    let notices: Notices
 
     var body: some View {
-        ZStack {
-            if let notice = notices.controller {
-                TVCanvas {
-                    GlassGroup { ControllerBanner(notice: notice).tvGlassTransition() }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(.trailing, 96)
-                        .padding(.top, 43)
-                }
-                .ignoresSafeArea()
-            }
-
-            if let volume = notices.volume {
-                TVCanvas {
-                    GlassGroup {
-                        VolumeHUD(volume: volume).tvGlassTransition()
+        TVCanvas {
+            GlassGroup {
+                ZStack {
+                    if let notice = notices.controller {
+                        ControllerBanner(notice: notice)
+                            .tvGlassTransition()
+                            .placed(.topTrailing)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.trailing, 96)
-                    .padding(.top, 52)
-                }
-                .ignoresSafeArea()
-            }
-
-            // Always in place, so the toast's glass materializes in and out rather than fading.
-            TVCanvas {
-                GlassGroup {
+                    if let volume = notices.volume {
+                        VolumeHUD(volume: volume)
+                            .tvGlassTransition()
+                            .placed(.topTrailing)
+                    }
                     if let toast = notices.toast {
                         Text(toast)
                             .font(.tv(.callout))
@@ -80,14 +69,22 @@ struct NoticesOverlay: View {
                             .padding(.horizontal, 34).padding(.vertical, 18)
                             .tvGlass(in: Capsule())
                             .tvGlassTransition()
+                            .placed(.top)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(.top, 52)
             }
-            .ignoresSafeArea()
         }
+        .ignoresSafeArea()
         .allowsHitTesting(false)
         .animation(Motion.appear, value: notices.toast)
+    }
+}
+
+private extension View {
+    /// Level with the status row, which makes way for the notices in its corner.
+    func placed(_ alignment: Alignment) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+            .padding(.horizontal, Inset.screen)
+            .padding(.top, Inset.statusRow)
     }
 }

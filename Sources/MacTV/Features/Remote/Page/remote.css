@@ -173,7 +173,6 @@
   .extras { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
   .extras button { height:44px; padding:0 6px; border-radius:14px; background:rgba(255,255,255,.1); font-size:13px; line-height:16px; font-weight:600; transition:scale .12s; }
   .extras button.pressed { scale:.96; }
-  .talk .title-line { font-weight:600; color:#fff; }
 
   /* ---- Apps ---- */
   .apps-view { flex:1; min-height:0; display:flex; flex-direction:column; }

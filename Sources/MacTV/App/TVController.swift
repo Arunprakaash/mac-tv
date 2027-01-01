@@ -1,10 +1,10 @@
 import AppKit
-import Combine
 import SwiftUI
 import WebKit
 
 @MainActor
-final class TVController: NSObject, ObservableObject {
+@Observable
+final class TVController: NSObject {
     enum Mode: Equatable {
         case launcher
         case player(Service)
@@ -40,20 +40,19 @@ final class TVController: NSObject, ObservableObject {
     let updater: Updater
     let topShelf: TopShelfFeed
     let feedback: Feedback
-    private var coordinatorChanges: [AnyCancellable] = []
 
     // MARK: - State
 
-    @Published private(set) var mode: Mode = .launcher
-    @Published private(set) var focus: Focus = .app(0)
+    private(set) var mode: Mode = .launcher
+    private(set) var focus: Focus = .app(0)
     /// Invalidates a pending launch-cancel watchdog so a new start isn't killed by the previous cancel.
-    private var launchCancelGeneration = UUID()
+    @ObservationIgnored private var launchCancelGeneration = UUID()
     /// Window level before pinning the launch cover above Steam/other apps.
-    private var launchCoverRestoredLevel: NSWindow.Level?
+    @ObservationIgnored private var launchCoverRestoredLevel: NSWindow.Level?
     /// Suppresses mouse hover focus changes during scrolling or keyboard navigation until the pointer actually moves.
-    var suppressHover = false
+    @ObservationIgnored var suppressHover = false
     /// The top-row app whose content the Top Shelf shows.
-    @Published private(set) var shelfAppIndex = 0
+    private(set) var shelfAppIndex = 0
     /// Pointer position over the focused tile, -0.5…0.5 on each axis, for the parallax tilt. Kept
     /// in its own object, so the pointer moving redraws the tiles, not every view watching the TV.
     let pointerTilt = PointerTilt()
@@ -62,38 +61,38 @@ final class TVController: NSObject, ObservableObject {
         set { if pointerTilt.value != newValue { pointerTilt.value = newValue } }
     }
     /// The sheets open over the home screen.
-    @Published var sheets = SheetStack() {
+    var sheets = SheetStack() {
         didSet { if sheets.pairing != oldValue.pairing { pairingChanged() } }
     }
-    @Published var playerFailure: PlayerFailure?
+    var playerFailure: PlayerFailure?
     /// The Movies app's screen, while it's open.
-    @Published var movies: MoviesBrowser?
+    var movies: MoviesBrowser?
     /// Tile zoom cover while a web player, Steam game, or Mac app is starting.
-    @Published var launchCover: LaunchCoverSession?
+    var launchCover: LaunchCoverSession?
     /// Who's watching: their apps and their sign-ins.
-    @Published var profile: Profile
+    var profile: Profile
 
     /// The focused button on Mac TV's own Brave screen.
-    @Published var browserFocus = 0
+    var browserFocus = 0
     let browserPreferences: BrowserPreferences
     /// Toasts, the volume indicator and controller banners.
     let notices = Notices()
     /// The connected game controller, if any.
-    @Published var controller: ControllerInfo?
+    var controller: ControllerInfo?
     /// Last device that issued a command — footer legends show its glyphs.
-    @Published var lastInputKind: InputKind = .keyboard
+    var lastInputKind: InputKind = .keyboard
     /// Controller on-screen keyboard over the streaming player.
-    @Published var onScreenKeyboard = OnScreenKeyboardState()
+    var onScreenKeyboard = OnScreenKeyboardState()
     /// Built-in web player has a focused text field (TypingProbe).
-    var webTyping = false
+    @ObservationIgnored var webTyping = false
 
     /// The home screen's apps, in order; changes when the user adds or removes apps.
-    @Published private(set) var services: [Service] = []
+    private(set) var services: [Service] = []
     let profiles: ProfileStore
     var library: AppLibrary
     let columns = 6
     let deviceName = Host.current().localizedName ?? "Mac"
-    weak var window: NSWindow?
+    @ObservationIgnored weak var window: NSWindow?
 
     /// Press the players' own Skip Intro / Skip Recap buttons.
     var autoSkip: Bool {
@@ -326,17 +325,17 @@ final class TVController: NSObject, ObservableObject {
 
     // MARK: - Private State
 
-    private var controllerInput: ControllerInput?
-    private var launchedAppID: String?
+    @ObservationIgnored private var controllerInput: ControllerInput?
+    @ObservationIgnored private var launchedAppID: String?
     /// Arrange Apps hold-to-remove; timer/progress live here so `AppOrganizer` stays a plain value.
-    var removeHoldTimer: Timer?
-    var removeHoldID: String?
-    @Published var removeHoldProgress: CGFloat = 0
+    @ObservationIgnored var removeHoldTimer: Timer?
+    @ObservationIgnored var removeHoldID: String?
+    var removeHoldProgress: CGFloat = 0
     /// A Steam game just launched from Mac TV: watched so Mac TV comes back when it quits.
-    var steamWatchUntil: Date?
-    var steamGamePID: pid_t?
+    @ObservationIgnored var steamWatchUntil: Date?
+    @ObservationIgnored var steamGamePID: pid_t?
     /// When a Mac app was last opened from the home screen; nil for games.
-    var macAppOpenedAt: Date?
+    @ObservationIgnored var macAppOpenedAt: Date?
 
     /// A script or Shortcut app opens something else and quits at once: coming back to Mac TV then
     /// would cover what it opened.
@@ -344,10 +343,10 @@ final class TVController: NSObject, ObservableObject {
         openedAt.map { quitAt.timeIntervalSince($0) < 15 } ?? false
     }
     /// Mac TV opened Steam or a Steam game, so remote presses may go to it.
-    var openedSteam = false
-    var steamObservers: [NSObjectProtocol] = []
+    @ObservationIgnored var openedSteam = false
+    @ObservationIgnored var steamObservers: [NSObjectProtocol] = []
     /// The touchpad's pointer inside Mac TV's window, used when the macOS pointer isn't allowed.
-    var pointer: CGPoint?
+    @ObservationIgnored var pointer: CGPoint?
 
     // MARK: - Lifecycle
 
@@ -371,7 +370,7 @@ final class TVController: NSObject, ObservableObject {
         self.profile = store.current
         self.library = library
         let pc = PlaybackCoordinator(jellyfin: appServices.jellyfin)
-        let rc = RemoteCoordinator()
+        let rc = RemoteCoordinator(preferences: appServices.preferences)
         let dc = DisplayCoordinator(preferences: appServices.preferences)
         let ac = AudioCoordinator()
         let cc = castCoordinator ?? CastCoordinator(preferences: appServices.preferences)
@@ -387,11 +386,6 @@ final class TVController: NSObject, ObservableObject {
         ac.tv = self
         cc.tv = self
         idleCoordinator.tv = self
-        // Views watch this controller, so any change a coordinator publishes redraws them.
-        coordinatorChanges = [pc.objectWillChange, rc.objectWillChange, dc.objectWillChange, ac.objectWillChange,
-                              cc.objectWillChange, idleCoordinator.objectWillChange, preferences.objectWillChange].map {
-            $0.sink { [weak self] in self?.objectWillChange.send() }
-        }
         services = library.services()
     }
 
@@ -662,7 +656,7 @@ final class TVController: NSObject, ObservableObject {
 
         if !NSApp.isActive, let front = NSWorkspace.shared.frontmostApplication,
            front.bundleIdentifier == launchedAppID
-            || (openedSteam && (front.bundleIdentifier == SteamLibrary.bundleID || front.processIdentifier == steamGamePID)) {
+            || (openedSteam && (front.bundleIdentifier == KnownApp.steam.bundleID || front.processIdentifier == steamGamePID)) {
             // During Steam/Mac cover, don't forward into Steam — reclaim Mac TV (same as before simplify).
             if launchCover != nil, launchCover?.canceling != true {
                 bringToFront()
@@ -796,11 +790,8 @@ final class TVController: NSObject, ObservableObject {
     /// Put the launched game/app in front (Steam must not win this race).
     func activateExternalApp(pid: pid_t) {
         guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else { return }
-        app.activate(options: [.activateIgnoringOtherApps])
-        _ = AXUIElementSetAttributeValue(
-            AXUIElementCreateApplication(pid),
-            kAXFrontmostAttribute as CFString,
-            kCFBooleanTrue)
+        app.activate()
+        Accessibility.bringToFront(pid: pid)
     }
 
     /// Steam often reactivates right after a game goes fullscreen — keep the game in front for a bit.
@@ -812,9 +803,7 @@ final class TVController: NSObject, ObservableObject {
                 let front = NSWorkspace.shared.frontmostApplication
                 if front?.processIdentifier == pid { continue }
                 // Only fight Steam / Mac TV — leave other apps alone if the user switched away.
-                let stolenBySteam = front?.bundleIdentifier.map {
-                    $0 == SteamLibrary.bundleID || $0.hasPrefix("com.valvesoftware.")
-                } ?? false
+                let stolenBySteam = KnownApp.steam.includes(front)
                 let stolenByUs = front?.bundleIdentifier == Bundle.main.bundleIdentifier
                 guard stolenBySteam || stolenByUs else { return }
                 if stolenBySteam { self.suppressSteamUIWhileLaunchingGame() }
@@ -874,10 +863,7 @@ final class TVController: NSObject, ObservableObject {
     func claimFrontForLaunchCover() {
         bringToFront()
         window?.orderFrontRegardless()
-        _ = AXUIElementSetAttributeValue(
-            AXUIElementCreateApplication(getpid()),
-            kAXFrontmostAttribute as CFString,
-            kCFBooleanTrue)
+        Accessibility.bringToFront(pid: getpid())
     }
 
     func goHome() {
@@ -1106,11 +1092,11 @@ final class TVController: NSObject, ObservableObject {
             && !playbackCoordinator.isAnyPlaybackActive && !castCoordinator.isCasting
     }
 
-    var braveInstalled: Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: BrowserChoice.braveBundleID) != nil }
+    var braveInstalled: Bool { KnownApp.brave.isInstalled }
 
     /// The browsers installed on this Mac. Tests replace it so they don't depend on what the machine has.
-    var browserLookup: () -> [InstalledBrowser] = BrowserDiscovery.installed { didSet { browserCache = nil } }
-    private var browserCache: (browsers: [InstalledBrowser], at: Date)?
+    @ObservationIgnored var browserLookup: () -> [InstalledBrowser] = BrowserDiscovery.installed { didSet { browserCache = nil } }
+    @ObservationIgnored private var browserCache: (browsers: [InstalledBrowser], at: Date)?
 
     /// Built-in, then Brave if it's installed, then the other browsers on this Mac.
     var websitePlayers: [(choice: BrowserChoice, name: String)] {
@@ -1119,8 +1105,8 @@ final class TVController: NSObject, ObservableObject {
         }
         let browsers = browserCache!.browsers
         var players: [(choice: BrowserChoice, name: String)] = [(.embedded, String(localized: "Built-in"))]
-        if browsers.contains(where: { $0.bundleID == BrowserChoice.braveBundleID }) { players.append((.brave, "Brave")) }
-        players += browsers.filter { $0.bundleID != BrowserChoice.braveBundleID }.map { (.app($0.bundleID), $0.name) }
+        if browsers.contains(where: { $0.bundleID == KnownApp.brave.bundleID }) { players.append((.brave, "Brave")) }
+        players += browsers.filter { $0.bundleID != KnownApp.brave.bundleID }.map { (.app($0.bundleID), $0.name) }
         return players
     }
 
@@ -1137,7 +1123,6 @@ final class TVController: NSObject, ObservableObject {
             return false
         }
         browserPreferences.setChoice(choice, for: profile.id)
-        objectWillChange.send()
         return true
     }
 
@@ -1179,6 +1164,8 @@ final class TVController: NSObject, ObservableObject {
     }
 
     func bringToFront() {
+        // Not the newer `activate()`: that one only asks, and the app in front (a game, a browser) doesn't
+        // give way, so Home on the remote wouldn't bring Mac TV back.
         NSApp.activate(ignoringOtherApps: true)
         // While a site is full screen, that's its window rather than Mac TV's.
         playerWindow?.makeKeyAndOrderFront(nil)
@@ -1196,10 +1183,7 @@ final class TVController: NSObject, ObservableObject {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
             guard let self else { return }
-            if !NSApp.isActive {
-                _ = AXUIElementSetAttributeValue(AXUIElementCreateApplication(getpid()),
-                                                 kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-            }
+            if !NSApp.isActive { Accessibility.bringToFront(pid: getpid()) }
             // Ordering the window front once Mac TV is active moves to the Space it's in.
             if self.window?.isOnActiveSpace == false { self.bringToFront() }
             try? await Task.sleep(for: .milliseconds(700))

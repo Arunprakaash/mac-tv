@@ -5,9 +5,7 @@ import Testing
 @Suite @MainActor
 struct AppRemovalTests {
     private func withTV(_ body: (TVController) throws -> Void) throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)", isDirectory: true)
+        let folder = TestFolder.path()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let previous = TVController.removeHoldDurationOverride
@@ -29,7 +27,7 @@ struct AppRemovalTests {
             #expect(tv.organizer?.action == .remove)
             tv.handleOrganizer(.selectDown)
             #expect(tv.isHoldingRemove)
-            tv.finishRemoveHold()
+            tv.commitRemoveHold()
             #expect(tv.notices.toast == "Removed Disposable")
             #expect(!tv.library.containsAddedApp(added.id))
             #expect(!tv.arrangedServices.contains { $0.id == added.id })
@@ -122,7 +120,7 @@ struct AppRemovalTests {
 
             // Bulk restore (Settings / phone remote) is gone: Add App › Suggested toggles them back.
             #expect(SettingsPanel.Section.apps.rows == [.addApp, .arrangeApps, .topShelfPreferences, .homeLayout, .macAppsFullScreen])
-            #expect(tv.library.hiddenBuiltInCount == builtIn.count)
+            #expect(builtIn.allSatisfy(tv.library.isHidden))
 
             tv.adder = AppAdder(tab: .suggested, row: 1, selected: 0)
             for id in builtIn {
@@ -136,7 +134,7 @@ struct AppRemovalTests {
                 tv.adder?.selected = index
                 tv.addSelectedSuggestion()
             }
-            #expect(tv.library.hiddenBuiltInCount == 0)
+            #expect(!builtIn.contains(where: tv.library.isHidden))
             #expect(tv.arrangedServices.map(\.id) == builtIn)
             #expect(tv.adder != nil)
         }

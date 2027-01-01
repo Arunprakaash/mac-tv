@@ -1,27 +1,29 @@
 import AppKit
 import IOKit.graphics
+import Observation
 import ServiceManagement
 
 /// Window and login-item behavior for the optional dedicated TV setup.
 @MainActor
+@Observable
 final class TVMode {
     private let window: NSWindow
-    private weak var tv: TVController?
-    private var normalFrame: NSRect?
-    private var transitioning = false
-    private var transitionGeneration = 0
-    private var pendingDedicatedEntry = false
-    private var relocationPending = false
-    private var manualTargetID: String?
-    private var manualRestoreFullscreen = false
-    private var manualDedicatedEntry = false
-    private var manualEntering = false
-    private var fullscreenTargetID: String?
-    private var fullscreenMoveRetries = 0
-    private var movingWindow = false
+    @ObservationIgnored private weak var tv: TVController?
+    @ObservationIgnored private var normalFrame: NSRect?
+    @ObservationIgnored private var transitioning = false
+    @ObservationIgnored private var transitionGeneration = 0
+    @ObservationIgnored private var pendingDedicatedEntry = false
+    @ObservationIgnored private var relocationPending = false
+    @ObservationIgnored private var manualTargetID: String?
+    @ObservationIgnored private var manualRestoreFullscreen = false
+    @ObservationIgnored private var manualDedicatedEntry = false
+    @ObservationIgnored private var manualEntering = false
+    @ObservationIgnored private var fullscreenTargetID: String?
+    @ObservationIgnored private var fullscreenMoveRetries = 0
+    @ObservationIgnored private var movingWindow = false
     private var pairingFocus = 0
-    private var screenChangeGeneration = 0
-    private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var screenChangeGeneration = 0
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
     private let preferences: Preferences
 
     init(window: NSWindow, tv: TVController, preferences: Preferences = .shared) {
@@ -54,7 +56,7 @@ final class TVMode {
             self.manualDedicatedEntry = false
             self.relocationPending = false
             self.tv?.showToast(String(localized: "Fullscreen transition did not finish. Try choosing the display again."))
-            self.tv?.objectWillChange.send()
+            self.displaysChanged()
         }
     }
 
@@ -74,7 +76,11 @@ final class TVMode {
 
     var enabled: Bool { preferences.dedicatedTVMode }
     var preferredID: String? { preferences.preferredTVDisplay }
-    var loginStatus: SMAppService.Status { SMAppService.mainApp.status }
+    /// macOS keeps this; `loginItemsMayHaveChanged` tells Observation.
+    var loginStatus: SMAppService.Status {
+        access(keyPath: \.loginStatus)
+        return SMAppService.mainApp.status
+    }
     var loginEnabled: Bool { loginStatus == .enabled || loginStatus == .requiresApproval }
 
     private func id(_ screen: NSScreen) -> String {
@@ -91,13 +97,18 @@ final class TVMode {
         let preferred: Bool
     }
 
+    /// The connected displays and the one Mac TV is on, read from macOS; `displaysChanged` tells Observation.
     var displayOptions: [DisplayOption] {
-        NSScreen.screens.map { screen in
+        access(keyPath: \.displayOptions)
+        return NSScreen.screens.map { screen in
             DisplayOption(id: id(screen), name: screen.localizedName,
                           current: window.screen?.displayID == screen.displayID,
                           preferred: preferredID == id(screen))
         }
     }
+
+    /// Displays came, went or moved, or Mac TV's window did: what's shown about them is read again.
+    private func displaysChanged() { withMutation(keyPath: \.displayOptions) {} }
 
     /// The pairing sheet's rows: phone access, the display (only when there's more than one), and show-at-launch. Back closes.
     enum PairingRow { case access, display, showAtLaunch }
@@ -149,7 +160,6 @@ final class TVMode {
         case .back: tv?.pairing = false
         default: return
         }
-        tv?.objectWillChange.send()
     }
 
     @discardableResult
@@ -158,14 +168,14 @@ final class TVMode {
         preferences.preferredTVDisplay = displayID
         trace("choose")
         if !transitioning, !movingWindow, window.screen.map({ id($0) }) == displayID {
-            tv?.objectWillChange.send()
+            displaysChanged()
             return true
         }
         manualTargetID = displayID
         fullscreenMoveRetries = 0
         manualRestoreFullscreen = manualRestoreFullscreen || window.styleMask.contains(.fullScreen) || enabled
         manualDedicatedEntry = manualDedicatedEntry || enabled
-        tv?.objectWillChange.send()
+        displaysChanged()
         performManualMove()
         return true
     }
@@ -203,7 +213,7 @@ final class TVMode {
             if self.window.screen?.displayID == target.displayID {
                 self.movingWindow = false
                 self.manualTargetID = nil
-                self.tv?.objectWillChange.send()
+                self.displaysChanged()
                 if self.manualRestoreFullscreen {
                     self.manualRestoreFullscreen = false
                     self.manualEntering = true
@@ -232,7 +242,7 @@ final class TVMode {
         manualDedicatedEntry = false
         trace("move failure: \(message)")
         tv?.showToast(message)
-        tv?.objectWillChange.send()
+        displaysChanged()
         guard restore, !window.styleMask.contains(.fullScreen) else { return }
         if window.screen == nil, let fallback = NSScreen.main ?? NSScreen.screens.first {
             moveWindow(to: fallback)
@@ -245,6 +255,7 @@ final class TVMode {
     }
 
     var preferredName: String {
+        access(keyPath: \.displayOptions)
         guard let preferredID else { return String(localized: "Automatic") }
         return NSScreen.screens.first(where: { id($0) == preferredID })?.localizedName ?? String(localized: "Display disconnected")
     }
@@ -301,8 +312,11 @@ final class TVMode {
         } catch {
             tv?.showToast(String(localized: "Could not change login item: \(error.localizedDescription)"))
         }
-        tv?.objectWillChange.send()
+        loginItemsMayHaveChanged()
     }
+
+    /// Mac TV's login item changed, here or in System Settings.
+    func loginItemsMayHaveChanged() { withMutation(keyPath: \.loginStatus) {} }
 
     func screensChanged() {
         screenChangeGeneration += 1
@@ -310,7 +324,7 @@ final class TVMode {
         // Display arrangements can produce several notifications while HDMI settles.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, generation == self.screenChangeGeneration else { return }
-            self.tv?.objectWillChange.send()
+            self.displaysChanged()
             if self.enabled { self.reconcileScreen() }
         }
     }
@@ -364,7 +378,7 @@ final class TVMode {
             guard let self else { return }
             self.transitioning = false
             self.trace("settled fullscreen entry")
-            self.tv?.objectWillChange.send()
+            self.displaysChanged()
             if self.manualTargetID != nil { self.performManualMove(); return }
             if wasDedicatedEntry && !self.enabled {
                 self.transitioning = true
@@ -398,7 +412,7 @@ final class TVMode {
         transitionGeneration += 1
         trace("did exit fullscreen")
         transitioning = false
-        tv?.objectWillChange.send()
+        displaysChanged()
         if manualTargetID != nil {
             transitioning = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in

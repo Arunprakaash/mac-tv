@@ -37,4 +37,4 @@ Never show **Change** and **Toggle** together: if ←→ and OK do the same flip
 
 ## Shell
 
-Sheets over home: `tvPanel`, radius 44. Full-bleed screens (Settings, Setup, Profiles, Control Center) keep their layout but still show the footer bar.
+Sheets over home: `tvSheet`. Full-bleed screens (Settings, Setup, Profiles, Control Center) keep their layout but still show the footer bar.

@@ -319,7 +319,7 @@ enum FocusedTypingFieldBottomKey: PreferenceKey {
 /// Lifts only the sheet panel when the focused field would sit under the docked keyboard.
 /// Backdrop stays put. Lift is derived from the field's rest position so it does not oscillate.
 struct AvoidsOnScreenKeyboard: ViewModifier {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     @Environment(\.canvasSize) private var canvas
     @State private var reportedBottom: CGFloat?
     @State private var lift: CGFloat = 0
@@ -370,7 +370,7 @@ extension View {
 
 /// tvOS keyboard: one focus platter that glides between keys like Settings.
 struct OnScreenKeyboardView: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     let state: OnScreenKeyboardState
 
     static let canvasSpace = "tvCanvas"
@@ -381,25 +381,22 @@ struct OnScreenKeyboardView: View {
 
     private let spacing: CGFloat = 12
     private let keyHeight: CGFloat = 72
-    private let corner: CGFloat = 20
 
     var body: some View {
         VStack(spacing: 22) {
-            GlassGroup(spacing: 0) {
-                GeometryReader { geo in
-                    let unit = (geo.size.width - spacing * CGFloat(state.columnCount - 1)) / CGFloat(state.columnCount)
-                    VStack(spacing: spacing) {
-                        ForEach(0..<state.rowCount, id: \.self) { r in
-                            HStack(spacing: spacing) {
-                                ForEach(Array(state.groups(in: r).enumerated()), id: \.offset) { _, group in
-                                    keyCap(group.key, row: r, start: group.start, span: group.span, unit: unit)
-                                }
+            GeometryReader { geo in
+                let unit = (geo.size.width - spacing * CGFloat(state.columnCount - 1)) / CGFloat(state.columnCount)
+                VStack(spacing: spacing) {
+                    ForEach(0..<state.rowCount, id: \.self) { r in
+                        HStack(spacing: spacing) {
+                            ForEach(Array(state.groups(in: r).enumerated()), id: \.offset) { _, group in
+                                keyCap(group.key, row: r, start: group.start, span: group.span, unit: unit)
                             }
                         }
                     }
                 }
-                .frame(height: CGFloat(state.rowCount) * keyHeight + CGFloat(state.rowCount - 1) * spacing)
             }
+            .frame(height: CGFloat(state.rowCount) * keyHeight + CGFloat(state.rowCount - 1) * spacing)
 
             InputHintsBar(tv: tv, actions: keyboardHints, forceKind: .controller)
         }
@@ -407,7 +404,7 @@ struct OnScreenKeyboardView: View {
         .padding(.top, 26)
         .padding(.bottom, 22)
         .frame(width: 1_140)
-        .tvGlass(in: RoundedRectangle(cornerRadius: 40, style: .continuous), tint: .black.opacity(0.28))
+        .tvGlass(in: RoundedRectangle.tv(Radius.sheet), tint: .black.opacity(0.28))
         .shadow(color: .black.opacity(0.55), radius: 48, y: 22)
         .animation(Motion.focus, value: state.row)
         .animation(Motion.focus, value: state.column)
@@ -431,7 +428,7 @@ struct OnScreenKeyboardView: View {
 
     private func keyCap(_ key: OnScreenKeyboardState.Key, row: Int, start: Int, span: Int, unit: CGFloat) -> some View {
         let focused = isFocused(row: row, start: start, key: key)
-        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        let shape = RoundedRectangle.tv(Radius.row)
         let width = unit * CGFloat(span) + spacing * CGFloat(span - 1)
         let special = key == .space || key == .done || key == .shift || key == .delete
         return Text(key.label(shift: state.shift, layout: state.layout))
@@ -455,7 +452,7 @@ struct OnScreenKeyboardView: View {
                 }
             }
             .scaleEffect(focused ? 1.06 : 1)
-            .shadow(color: .black.opacity(focused ? 0.4 : 0), radius: focused ? 20 : 0, y: focused ? 14 : 0)
+            .shadow(color: .black.opacity(focused ? 0.4 : 0), radius: 20, y: 14)
             .zIndex(focused ? 1 : 0)
     }
 

@@ -111,7 +111,7 @@ extension TVController {
 // MARK: Views
 
 struct ControlCenterView: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     @Environment(\.canvasSize) private var canvas
     private static let column: CGFloat = 256
     private static let row: CGFloat = 96
@@ -139,10 +139,11 @@ struct ControlCenterView: View {
                              detail: tv.autoSkip ? String(localized: "On") : String(localized: "Off"), on: tv.autoSkip)
                     }
                     HStack(spacing: Self.gap) {
-                        round(.controller, panel, symbol: "gamecontroller.fill", on: tv.controller != nil)
-                        round(.screenOff, panel, symbol: "tv.slash", on: true)
-                        round(.lid, panel, symbol: tv.lidOverride ? "laptopcomputer" : "laptopcomputer.slash", on: tv.lidOverride)
-                        round(.settings, panel, symbol: "gearshape.fill", on: true)
+                        round(.controller, panel, symbol: "gamecontroller.fill", label: "Game controller", on: tv.controller != nil)
+                        round(.screenOff, panel, symbol: "tv.slash", label: "Turn Screen Off", on: true)
+                        round(.lid, panel, symbol: tv.lidOverride ? "laptopcomputer" : "laptopcomputer.slash",
+                              label: "Stay awake with lid closed", on: tv.lidOverride)
+                        round(.settings, panel, symbol: "gearshape.fill", label: "All Settings", on: true)
                     }
                 }
             }
@@ -161,7 +162,7 @@ struct ControlCenterView: View {
         .foregroundStyle(.white)
         // Just under the home screen's status row, which stays in place above it.
         .padding(.top, 136)
-        .padding(.trailing, 96)
+        .padding(.trailing, Inset.screen)
         .frame(width: canvas.width, height: canvas.height, alignment: .topTrailing)
         .animation(Motion.focus, value: panel)
     }
@@ -189,12 +190,12 @@ struct ControlCenterView: View {
         }
         .foregroundStyle(focused && !warning ? .black : .white)
         .frame(width: Self.column, height: Self.row * 2 + Self.gap)
-        .focusPlatter(RoundedRectangle(cornerRadius: 40, style: .continuous), focused: focused || warning,
-                      color: warning ? Color(hex: "#FF453A") : .white)
-        .contentShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
+        .focusPlatter(RoundedRectangle.tv(Radius.control), focused: focused || warning,
+                      color: warning ? Color.tvDestructive : .white)
+        .contentShape(RoundedRectangle.tv(Radius.control))
         .scaleEffect(focused ? 1.05 : 1)
         .shadow(color: .black.opacity(focused ? 0.35 : 0), radius: 22, y: 14)
-        .onTapGesture { tv.activateControl(.sleepMac) }
+        .tvButton(focused: focused) { tv.activateControl(.sleepMac) }
     }
 
     private func tile(_ item: ControlCenterPanel.Item, _ panel: ControlCenterPanel, symbol: String,
@@ -202,7 +203,7 @@ struct ControlCenterView: View {
         let focused = panel.item == item
         return HStack(spacing: 16) {
             Image(systemName: symbol)
-                .font(.system(size: 34, weight: .medium))
+                .font(.symbol(.large, weight: .medium))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 44)
                 .opacity(on ? 1 : 0.7)
@@ -217,19 +218,19 @@ struct ControlCenterView: View {
         .padding(.horizontal, 20)
         .foregroundStyle(focused ? .black : .white)
         .frame(width: Self.column, height: Self.row)
-        .focusPlatter(RoundedRectangle(cornerRadius: 32, style: .continuous), focused: focused)
-        .contentShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .focusPlatter(RoundedRectangle.tv(Radius.control), focused: focused)
+        .contentShape(RoundedRectangle.tv(Radius.control))
         .scaleEffect(focused ? 1.05 : 1)
         .shadow(color: .black.opacity(focused ? 0.35 : 0), radius: 22, y: 14)
-        .onTapGesture { tv.activateControl(item) }
+        .tvButton(focused: focused) { tv.activateControl(item) }
     }
 
-    private func round(_ item: ControlCenterPanel.Item, _ panel: ControlCenterPanel, symbol: String, on: Bool) -> some View {
+    private func round(_ item: ControlCenterPanel.Item, _ panel: ControlCenterPanel, symbol: String, label: LocalizedStringResource, on: Bool) -> some View {
         let focused = panel.item == item
         let count: CGFloat = 4
         let size = (Self.column * 2 + Self.gap - Self.gap * (count - 1)) / count
         return Image(systemName: symbol)
-            .font(.system(size: 34, weight: .medium))
+            .font(.symbol(.large, weight: .medium))
             .contentTransition(.symbolEffect(.replace))
             .opacity(on ? 1 : 0.7)
             .foregroundStyle(focused ? .black : .white)
@@ -238,6 +239,7 @@ struct ControlCenterView: View {
             .contentShape(Circle())
             .scaleEffect(focused ? 1.08 : 1)
             .shadow(color: .black.opacity(focused ? 0.35 : 0), radius: 18, y: 12)
-            .onTapGesture { tv.activateControl(item) }
+            .tvButton(focused: focused) { tv.activateControl(item) }
+            .accessibilityLabel(Text(label))
     }
 }

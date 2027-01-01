@@ -4,8 +4,7 @@ import Testing
 
 @Suite @MainActor struct StartupPairingTests {
     private func withController(_ body: (TVController) throws -> Void) throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/startup-\(UUID().uuidString)")
+        let folder = TestFolder.path("startup")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try body(TVController(library: AppLibrary(folder: folder)))
@@ -65,8 +64,7 @@ import Testing
         preferences.showPairingAtLaunch = false
         var services = AppServices()
         services.preferences = preferences
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/startup-\(UUID().uuidString)")
+        let folder = TestFolder.path("startup")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let tv = TVController(library: AppLibrary(folder: folder), services: services)
@@ -76,9 +74,9 @@ import Testing
 
     @Test func openingSettingsDoesNotForcePairing() throws {
         // "Phone paired" lives in the app's real settings: put it back afterwards.
-        let saved = UserDefaults.standard.object(forKey: "phonePaired")
-        defer { UserDefaults.standard.set(saved, forKey: "phonePaired") }
         try withController { tv in
+            let saved = tv.phonePaired
+            defer { tv.phonePaired = saved }
             tv.phonePaired = false
             tv.openSettings()
             #expect(tv.settings != nil)

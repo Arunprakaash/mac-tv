@@ -5,8 +5,7 @@ import Testing
 
 @Suite @MainActor struct WakeRemoteTests {
     private func withTempFolder(_ body: @MainActor (URL) throws -> Void) throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try body(folder)

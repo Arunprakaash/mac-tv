@@ -12,8 +12,7 @@ import WebKit
 struct RemoteReconnectLiveTests {
     @Test func aRemoteMovesToTheMacsNameStillPaired() async throws {
         _ = NSApplication.shared
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)", isDirectory: true)
+        let folder = TestFolder.path()
         let suite = "MacTVTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }

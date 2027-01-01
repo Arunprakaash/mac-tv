@@ -4,14 +4,15 @@ import WebKit
 
 /// Manages web player, native movie player, IINA sessions, and external browser playback.
 @MainActor
-final class PlaybackCoordinator: NSObject, ObservableObject {
-    weak var tv: TVController?
+@Observable
+final class PlaybackCoordinator: NSObject {
+    @ObservationIgnored weak var tv: TVController?
 
     // Web Playback
-    @Published private(set) var webPages: [WKWebView] = []
+    private(set) var webPages: [WKWebView] = []
     var webView: WKWebView? { webPages.last }
-    private weak var handlingBackIn: WKWebView?
-    private var youtubeDialHandlerName: String?
+    @ObservationIgnored private weak var handlingBackIn: WKWebView?
+    @ObservationIgnored private var youtubeDialHandlerName: String?
 
     /// True while the shared launch cover is up for the built-in web player.
     private var webLaunchActive: Bool {
@@ -24,31 +25,31 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     }
 
     // Native Movie Playback
-    @Published private(set) var moviePlayer: MoviePlayer?
-    @Published private(set) var currentLocalMovie: Movie?
-    @Published private(set) var localMoviePlayer = "native"
+    private(set) var moviePlayer: MoviePlayer?
+    private(set) var currentLocalMovie: Movie?
+    private(set) var localMoviePlayer = "native"
 
     // IINA Playback
-    @Published private var iinaSession: IINAPlaybackSession?
-    @Published private(set) var iinaPlaybackError: String?
-    @Published private(set) var iinaPlaybackStatus = ""
-    @Published private(set) var iinaOpening = false
+    private var iinaSession: IINAPlaybackSession?
+    private(set) var iinaPlaybackError: String?
+    private(set) var iinaPlaybackStatus = ""
+    private(set) var iinaOpening = false
 
     // External Browser: an app-mode window of Brave or another Chromium browser
-    @Published private(set) var externalBrowser: BrowserSession?
-    @Published private(set) var externalBrowserService: Service?
-    @Published private(set) var externalBrowserError: String?
-    @Published private(set) var externalBrowserOpening = false
+    private(set) var externalBrowser: BrowserSession?
+    private(set) var externalBrowserService: Service?
+    private(set) var externalBrowserError: String?
+    private(set) var externalBrowserOpening = false
 
     // What went wrong last, kept for the phone remote, and how to try again
-    @Published private(set) var notice: PlaybackNotice?
+    private(set) var notice: PlaybackNotice?
     /// The movie the notice is about, for its poster on the phone.
     private(set) var noticeMovie: Movie?
-    private var retry: (() -> Void)?
+    @ObservationIgnored private var retry: (() -> Void)?
     /// A movie that's been chosen but isn't on the TV yet.
-    @Published private(set) var openingMovie: Movie?
+    private(set) var openingMovie: Movie?
 
-    private var playbackRequest = UUID()
+    @ObservationIgnored private var playbackRequest = UUID()
 
     private let jellyfin: JellyfinServers
 
@@ -132,7 +133,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         var notice = String(localized: "Home on your phone remote, or ⌘⇧H, comes back here")
         switch tv?.browserPreferences.choice(for: tv?.profile.id ?? "") {
         case .brave:
-            playInBrowser(BrowserChoice.braveBundleID, name: "Brave", service: service, url: url)
+            playInBrowser(KnownApp.brave.bundleID, name: "Brave", service: service, url: url)
             return
         case .app(let bundleID):
             if NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil {
@@ -414,7 +415,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
         localMoviePlayer = "native"
         clearNotice()
         openingMovie = movie
-        Task { @MainActor in
+        Task { @MainActor [self] in
             defer { if playbackRequest == request { openingMovie = nil } }
             let opened: Result<PlaybackEngine, PlaybackProblem>
             var stream: JellyfinServers.Stream?
@@ -433,11 +434,8 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
                     tv?.showToast(problem.message)
                     return
                 }
-            } else if ["mkv", "webm"].contains(movie.url.pathExtension.lowercased()) {
-                opened = await Task.detached(priority: .userInitiated) { MatroskaPlayback.open(movie.url) }.value
-                    .map { MatroskaPlayback($0) as PlaybackEngine }
             } else {
-                opened = await AVPlayback.open(movie.url).map { $0 as PlaybackEngine }
+                opened = await VideoFile.open(movie.url)
             }
             guard playbackRequest == request else {
                 if case .success(let engine) = opened { engine.stop() }
@@ -458,7 +456,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     }
 
     private func startMovie(_ movie: Movie, engine: PlaybackEngine, from seconds: Double) {
-        let player = MoviePlayer(movie: movie, engine: engine)
+        let player = MoviePlayer(movie: movie, engine: engine, library: tv?.movieLibrary)
         player.onEnd = { [weak self] in self?.closeMovie() }
         player.onClose = { [weak self] in self?.closeMovie() }
         player.onFailure = { [weak self] _ in
@@ -503,13 +501,11 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
             tv?.showToast(message)
             return
         }
-        let iina = "com.colliderli.iina", vlc = "org.videolan.vlc"
-        if NSWorkspace.shared.urlForApplication(withBundleIdentifier: iina) != nil,
-           playInIINA(movie, screen: tv?.playbackScreen) { return }
-        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: vlc) {
+        if KnownApp.iina.isInstalled, playInIINA(movie, screen: tv?.playbackScreen) { return }
+        if let app = KnownApp.vlc.url {
             NSWorkspace.shared.open([movie.url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
             clearNotice()
-            tv?.setLaunchedAppID(vlc)
+            tv?.setLaunchedAppID(KnownApp.vlc.bundleID)
             tv?.showToast(String(localized: "Playing \(movie.title) in VLC. Home comes back here."))
         } else {
             // IINA's own reason stands, when it's here and didn't open.
@@ -580,7 +576,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
             iinaOpening = true
             currentLocalMovie = movie
             localMoviePlayer = "iina"
-            tv?.setLaunchedAppID("com.colliderli.iina")
+            tv?.setLaunchedAppID(KnownApp.iina.bundleID)
             iinaPlaybackStatus = String(localized: "Opening IINA on \(screen.localizedName)…")
             session.onError = { [weak self, weak session] error in
                 guard let self, let session, self.iinaSession === session else { return }
@@ -639,7 +635,7 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
     }
 
     func searchIINASubtitles() -> Bool {
-        guard AXIsProcessTrusted() else {
+        guard Accessibility.isAllowed else {
             tv?.showToast(String(localized: "Allow Mac TV in Accessibility settings to control IINA.")); return false
         }
         guard let expected = currentLocalMovie?.path else { return false }
@@ -647,16 +643,12 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
             for _ in 0..<8 {
                 try? await Task.sleep(for: .milliseconds(350))
                 guard let self, self.currentLocalMovie?.path == expected else { return }
-                let target: NSRunningApplication?
-                if let session = self.iinaSession { target = session.application }
-                else { target = NSRunningApplication.runningApplications(withBundleIdentifier: "com.colliderli.iina").first }
-                guard let running = target else { continue }
-                running.activate(options: [])
-                let element = AXUIElementCreateApplication(running.processIdentifier)
-                var bar: CFTypeRef?
-                guard AXUIElementCopyAttributeValue(element, kAXMenuBarAttribute as CFString, &bar) == .success,
-                      let bar else { continue }
-                if self.pressIINASubtitleSearch(unsafeBitCast(bar, to: AXUIElement.self), depth: 0) { return }
+                let target = if let session = self.iinaSession { session.application } else { KnownApp.iina.running }
+                guard let target else { continue }
+                target.activate()
+                guard let menuBar = AXUIElementCreateApplication(target.processIdentifier).element(kAXMenuBarAttribute)
+                else { continue }
+                if self.pressIINASubtitleSearch(menuBar, depth: 0) { return }
             }
             self?.tv?.showToast(String(localized: "IINA search wasn't available. Use the phone's subtitle upload or web search."))
         }
@@ -665,18 +657,11 @@ final class PlaybackCoordinator: NSObject, ObservableObject {
 
     private func pressIINASubtitleSearch(_ element: AXUIElement, depth: Int) -> Bool {
         guard depth < 6 else { return false }
-        var title: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXTitleAttribute as CFString, &title)
-        let name = (title as? String ?? "").lowercased()
+        let name = (element.string(kAXTitleAttribute) ?? "").lowercased()
         if name.contains("online") && name.contains("subtitle") && (name.contains("find") || name.contains("search")) {
-            return AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
+            return element.perform(kAXPressAction)
         }
-        var children: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children)
-        for child in children as? [AXUIElement] ?? [] {
-            if pressIINASubtitleSearch(child, depth: depth + 1) { return true }
-        }
-        return false
+        return element.elements(kAXChildrenAttribute).contains { pressIINASubtitleSearch($0, depth: depth + 1) }
     }
 
     // MARK: - External Browser

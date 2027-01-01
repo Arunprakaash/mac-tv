@@ -14,7 +14,7 @@ import Testing
     }
 
     private func catalog() throws -> Catalog {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = TestFolder.project
         return try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: root.appendingPathComponent("Localization/Localizable.xcstrings")))
     }
 

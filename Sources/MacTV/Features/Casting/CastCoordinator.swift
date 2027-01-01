@@ -1,9 +1,11 @@
 import Foundation
+import Observation
 
 /// Runs Mac TV's YouTube DIAL receiver (SSDP discovery + DIAL 2.1 HTTP server) so the YouTube app
 /// on iPhone, iPad, and Android lists Mac TV directly in "Select a device" alongside smart TVs.
 @MainActor
-final class CastCoordinator: ObservableObject {
+@Observable
+final class CastCoordinator {
     static let dialMessageHandlerName = "macTVDial"
 
     /// Injected into `youtube.com/tv` so Mac TV learns YouTube Leanback's own MDX device UUID
@@ -34,20 +36,20 @@ final class CastCoordinator: ObservableObject {
     })();
     """#
 
-    weak var tv: TVController?
+    @ObservationIgnored weak var tv: TVController?
 
-    @Published private(set) var listeningPort: UInt16?
-    @Published private(set) var isCasting = false
-    @Published private(set) var deviceUUID: String
+    private(set) var listeningPort: UInt16?
+    private(set) var isCasting = false
+    private(set) var deviceUUID: String
 
     let friendlyName: String
     private let preferences: Preferences
     private let defaults: UserDefaults
     private let enableSSDP: Bool
     private let serverPorts: [UInt16]
-    private var server: DIALServer?
-    private var discovery: DIALDiscovery?
-    private var started = false
+    @ObservationIgnored private var server: DIALServer?
+    @ObservationIgnored private var discovery: DIALDiscovery?
+    @ObservationIgnored private var started = false
 
     var enabled: Bool {
         get { preferences.youtubeCastingEnabled }
@@ -55,7 +57,6 @@ final class CastCoordinator: ObservableObject {
             guard newValue != preferences.youtubeCastingEnabled else { return }
             preferences.youtubeCastingEnabled = newValue
             syncServices()
-            objectWillChange.send()
         }
     }
 

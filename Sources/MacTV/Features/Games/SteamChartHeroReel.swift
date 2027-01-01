@@ -5,19 +5,20 @@ import SwiftUI
 /// Chart year N is kept through calendar N+1; from N+2 we look for year N+1. Images load lazily.
 /// Game titles on the art are a separate feature (Top Shelf title toggle); this reel is art only.
 @MainActor
-final class SteamChartHeroReel: ObservableObject {
+@Observable
+final class SteamChartHeroReel {
     static let shared = SteamChartHeroReel()
 
-    @Published private(set) var image: NSImage?
-    @Published private(set) var appID = ""
+    private(set) var image: NSImage?
+    private(set) var appID = ""
 
-    private var order: [String] = []
+    @ObservationIgnored private var order: [String] = []
     /// Chart order as returned by Steam (for disk), separate from the shuffled playback `order`.
-    private var chartIDs: [String] = []
-    private var index = 0
-    private var timer: Timer?
-    private var chartYear = 0
-    private var started = false
+    @ObservationIgnored private var chartIDs: [String] = []
+    @ObservationIgnored private var index = 0
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var chartYear = 0
+    @ObservationIgnored private var started = false
 
     private static let hold: TimeInterval = 8
     private static let limit = 100
@@ -116,7 +117,7 @@ final class SteamChartHeroReel: ObservableObject {
                 index = (i + offset) % order.count
                 // Publish only when the frame changes (#21).
                 guard appID != id || image !== picture else { return }
-                withAnimation(.easeInOut(duration: 1.1)) {
+                withAnimation(Motion.artwork) {
                     appID = id
                     image = picture
                 }

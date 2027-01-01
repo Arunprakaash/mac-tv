@@ -10,14 +10,13 @@ enum SteamLibrary {
         let name: String
     }
 
-    static let bundleID = "com.valvesoftware.steam"
     /// Steam's own TV mode, offered first in the list.
     static let bigPicture = Game(appID: "bigpicture", name: "Steam Big Picture")
     /// Installs that aren't games.
     private static let tools: Set<String> = ["228980"]  // Steamworks Common Redistributables
 
     static var isInstalled: Bool { appURL != nil }
-    static var appURL: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) }
+    static var appURL: URL? { KnownApp.steam.url }
 
     /// Steam's folder. `MACTV_STEAM_ROOT` points it elsewhere, for checking against sample files.
     static var root: URL {
@@ -125,7 +124,6 @@ enum SteamLibrary {
     /// Steam Store Best of Year URL tabs (`?tab=5` Controller, `?tab=6` VR) are **not** the API `type` values.
     /// GetYearTopAppReleases uses: 4 = Controller, 5 = VR. Confusing them loads the VR chart.
     static let bestOfYearControllerType = 4
-    static let bestOfYearVRType = 5
 
     /// Controller-chart app IDs from a GetYearTopAppReleases JSON body, chart order.
     static func bestOfYearControllerAppIDs(in data: Data, limit: Int = 100) -> [String] {
@@ -217,11 +215,8 @@ enum SteamLibrary {
         guard let url = appURL,
               let data = IconFinder.icon(forAppAt: url.path),
               let cg = NSImage(data: data)?.cgImage(forProposedRect: nil, context: nil, hints: nil),
-              let tile = TileArt.make(from: cg),
-              let tiff = tile.tiffRepresentation,
-              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
-        else { return nil }
-        return png
+              let tile = TileArt.make(from: cg) else { return nil }
+        return tile.pngData
     }
 
     private static func data(at address: String) async -> Data? {
@@ -273,8 +268,7 @@ extension TVController {
     func watchForSteamBigPicture() {
         steamWatchUntil = Date().addingTimeInterval(120)
         ensureSteamObservers()
-        if let steam = NSRunningApplication.runningApplications(withBundleIdentifier: SteamLibrary.bundleID)
-            .first(where: { !$0.isTerminated }) {
+        if let steam = KnownApp.steam.running {
             steamGamePID = steam.processIdentifier
             steamWatchUntil = nil
             handOffExternalLaunch(pid: steam.processIdentifier)
@@ -283,14 +277,13 @@ extension TVController {
 
     /// Steam client / helpers (WebHelper, IPC, …) — never treat these as the game.
     private func isSteamFamily(_ app: NSRunningApplication) -> Bool {
-        guard let id = app.bundleIdentifier else { return false }
-        return id == SteamLibrary.bundleID || id.hasPrefix("com.valvesoftware.")
+        KnownApp.steam.includes(app)
     }
 
     private func ensureSteamObservers() {
         guard steamObservers.isEmpty else { return }
         let center = NSWorkspace.shared.notificationCenter
-        let onAppNote: (Notification) -> Void = { [weak self] note in
+        let onAppNote: @Sendable (Notification) -> Void = { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated { self?.noteSteamLaunchCandidate(app) }
         }
@@ -338,7 +331,7 @@ extension TVController {
         }()
 
         if waitingForBigPicture {
-            guard app.bundleIdentifier == SteamLibrary.bundleID else { return }
+            guard app.bundleIdentifier == KnownApp.steam.bundleID else { return }
         } else {
             // Ignore Steam, Valve helpers, and background agents — wait for the game itself.
             if isSteamFamily(app) {
@@ -399,8 +392,7 @@ extension TVController {
     /// (an update, a cloud-save conflict, shader caching) behind the cover.
     func revealSteamAfterStuckLaunch() {
         for app in NSWorkspace.shared.runningApplications where isSteamFamily(app) { app.unhide() }
-        NSRunningApplication.runningApplications(withBundleIdentifier: SteamLibrary.bundleID).first?
-            .activate(options: [.activateIgnoringOtherApps])
+        KnownApp.steam.running?.activate()
     }
 }
 
@@ -434,15 +426,9 @@ enum GameWindow {
     /// Drop macOS fullscreen on this app's windows (Steam must not sit on the TV during game launch).
     @MainActor
     static func leaveFullScreen(pid: pid_t) {
-        guard AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": false] as CFDictionary) else { return }
-        let app = AXUIElementCreateApplication(pid)
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return }
-        for window in windows {
-            if bool(window, "AXFullScreen") == true {
-                AXUIElementSetAttributeValue(window, "AXFullScreen" as CFString, kCFBooleanFalse)
-            }
+        guard Accessibility.isAllowed else { return }
+        for window in AXUIElementCreateApplication(pid).windows where window.isFullScreen {
+            window.setFullScreen(false)
         }
     }
 
@@ -450,66 +436,25 @@ enum GameWindow {
     /// Also true when Accessibility is off — fullscreen cannot be forced; caller gets a clean hand-off.
     @MainActor
     static func makeFullScreen(pid: pid_t, on screen: NSScreen?) -> Bool {
-        let prompt = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        guard AXIsProcessTrustedWithOptions(prompt) else { return true }
-        let app = AXUIElementCreateApplication(pid)
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement], let window = windows.first else { return false }
-        if bool(window, "AXFullScreen") == true { return true }
-        guard let frame = frame(of: window) else { return false }
-        let target = screen ?? NSScreen.screens.first { $0.frame.intersects(flipped(frame)) } ?? NSScreen.main
-        guard let target else { return false }
+        guard Accessibility.isAllowedAfterAsking() else { return true }
+        guard let window = AXUIElementCreateApplication(pid).windows.first else { return false }
+        if window.isFullScreen { return true }
+        guard let frame = window.frame?.flippedOnScreen else { return false }
+        guard let target = screen ?? NSScreen.screens.first(where: { $0.frame.intersects(frame) }) ?? NSScreen.main
+        else { return false }
         // A borderless window that already covers the display is the game's own full screen.
         if frame.width >= target.frame.width - 2, frame.height >= target.frame.height - 2 { return true }
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? target.frame.height
-        if settable(window, "AXFullScreen") {
+        if window.canBeFullScreen {
             // Move it onto the TV first, so full screen happens there.
-            if !target.frame.intersects(flipped(frame)) {
-                var origin = CGPoint(x: target.frame.minX + 40, y: primaryHeight - target.frame.maxY + 40)
-                if let position = AXValueCreate(.cgPoint, &origin) {
-                    AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
-                }
+            if !target.frame.intersects(frame) {
+                window.move(to: target.frame.flippedOnScreen.insetBy(dx: 40, dy: 40).origin)
             }
-            return AXUIElementSetAttributeValue(window, "AXFullScreen" as CFString, kCFBooleanTrue) == .success
+            return window.setFullScreen(true)
         }
         // No full screen for this game: fill the TV screen below the menu bar.
-        let area = target.visibleFrame
-        var origin = CGPoint(x: area.minX, y: primaryHeight - area.maxY)
-        var size = area.size
-        if let position = AXValueCreate(.cgPoint, &origin) {
-            AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
-        }
-        guard let extent = AXValueCreate(.cgSize, &size) else { return false }
-        return AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent) == .success
-    }
-
-    private static func settable(_ element: AXUIElement, _ attribute: String) -> Bool {
-        var result = DarwinBoolean(false)
-        return AXUIElementIsAttributeSettable(element, attribute as CFString, &result) == .success && result.boolValue
-    }
-
-    private static func bool(_ element: AXUIElement, _ attribute: String) -> Bool? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
-        return value as? Bool
-    }
-
-    /// The window's frame in Accessibility coordinates (top-left origin).
-    private static func frame(of window: AXUIElement) -> CGRect? {
-        var position: CFTypeRef?, size: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &position) == .success,
-              AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &size) == .success else { return nil }
-        var point = CGPoint.zero, extent = CGSize.zero
-        AXValueGetValue(position as! AXValue, .cgPoint, &point)
-        AXValueGetValue(size as! AXValue, .cgSize, &extent)
-        return CGRect(origin: point, size: extent)
-    }
-
-    /// Accessibility's top-left frame in AppKit's bottom-left screen coordinates.
-    private static func flipped(_ frame: CGRect) -> CGRect {
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-        return CGRect(x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height)
+        let area = target.visibleFrame.flippedOnScreen
+        window.move(to: area.origin)
+        return window.resize(to: area.size)
     }
 }
 
@@ -519,15 +464,20 @@ enum GameWindow {
 enum SteamShelfArt {
     /// A file that isn't there is remembered too, until `forget` says it changed.
     private static var images: [URL: NSImage?] = [:]
+    private static let changes = ArtworkChanges()
 
     static func image(at file: URL) -> NSImage? {
+        changes.track()
         if let known = images[file] { return known }
         let image = decode(file)
         images.updateValue(image, forKey: file)
         return image
     }
 
-    static func forget(_ file: URL) { images.removeValue(forKey: file) }
+    static func forget(_ file: URL) {
+        images.removeValue(forKey: file)
+        changes.note()
+    }
 
     private static func decode(_ file: URL) -> NSImage? {
         let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,

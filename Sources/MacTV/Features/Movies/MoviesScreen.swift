@@ -66,11 +66,6 @@ extension TVController {
         return (row, min(browser.column, rows[row].items.count - 1))
     }
 
-    var focusedMovieItem: MovieItem {
-        let focus = movieFocus
-        return movieRows[focus.row].items[focus.column]
-    }
-
     func openMovies() {
         movies = MoviesBrowser()
         movieLibrary.refresh()
@@ -311,15 +306,10 @@ private enum PosterLayout {
 }
 
 struct MoviesScreen: View {
-    @ObservedObject var tv: TVController
-    @ObservedObject private var library: MovieLibrary
+    let tv: TVController
+    private var library: MovieLibrary { tv.movieLibrary }
     @Environment(\.canvasSize) private var canvas
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(tv: TVController) {
-        _tv = ObservedObject(wrappedValue: tv)
-        _library = ObservedObject(wrappedValue: tv.movieLibrary)
-    }
 
     var body: some View {
         let rows = tv.movieRows
@@ -339,8 +329,8 @@ struct MoviesScreen: View {
 
             ClockPill()
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, 96)
-                .padding(.top, 56)
+                .padding(.trailing, Inset.screen)
+                .padding(.top, Inset.statusRow)
 
             VStack(alignment: .leading, spacing: 56) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
@@ -354,11 +344,12 @@ struct MoviesScreen: View {
                             ForEach(Array(row.items.enumerated()), id: \.element) { column, item in
                                 PosterTile(item: item, progress: row.progress,
                                            focused: focus.row == rowIndex && focus.column == column, library: library)
-                                    .onTapGesture {
+                                    .tvButton(focused: focus.row == rowIndex && focus.column == column) {
                                         tv.movies?.row = rowIndex
                                         tv.movies?.column = column
                                         tv.activateMovieItem(item)
                                     }
+                                    .accessibilityLabel(name(of: item))
                             }
                         }
                     }
@@ -439,6 +430,14 @@ struct MoviesScreen: View {
         let minutes = Int(seconds / 60)
         return minutes >= 60 ? String(localized: "\(minutes / 60) hr \(minutes % 60) min") : String(localized: "\(max(minutes, 1)) min")
     }
+
+    /// A poster is only a picture, so VoiceOver gets the film's name.
+    private func name(of item: MovieItem) -> Text {
+        switch item {
+        case .movie(let path): Text(verbatim: library.movie(path)?.displayTitle ?? "")
+        case .folders: Text("Folders")
+        }
+    }
 }
 
 /// The focused movie's poster, blurred across the screen behind everything, like Apple TV's
@@ -470,7 +469,7 @@ struct PosterTile: View {
     let item: MovieItem
     let progress: Bool
     let focused: Bool
-    @ObservedObject var library: MovieLibrary
+    let library: MovieLibrary
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -487,8 +486,7 @@ struct PosterTile: View {
                     .allowsHitTesting(false)
             }
             .overlay {
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(focused ? 0.55 : 0.12), .white.opacity(focused ? 0.08 : 0.03)],
-                                                  startPoint: .top, endPoint: .bottom), lineWidth: focused ? 1.5 : 1)
+                TileEdge(shape: shape, focused: focused)
             }
             .overlay(alignment: .bottom) { progressBar }
             .scaleEffect(focused ? (reduceMotion ? 1.05 : 1.12) : 1)
@@ -540,21 +538,12 @@ struct PosterTile: View {
 /// Which folders Mac TV looks in: switches for the usual places and drives, and the Mac's own
 /// picker for anywhere else.
 struct FoldersSheet: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     let focusedRow: Int
-    @ObservedObject private var library: MovieLibrary
-    @ObservedObject private var shares: NetworkShares
-    @ObservedObject private var jellyfin: JellyfinServers
-    @Environment(\.canvasSize) private var canvas
+    private var library: MovieLibrary { tv.movieLibrary }
+    private var shares: NetworkShares { tv.networkShares }
+    private var jellyfin: JellyfinServers { tv.jellyfin }
     @Namespace private var focusSpace
-
-    init(tv: TVController, focusedRow: Int) {
-        _tv = ObservedObject(wrappedValue: tv)
-        self.focusedRow = focusedRow
-        _library = ObservedObject(wrappedValue: tv.movieLibrary)
-        _shares = ObservedObject(wrappedValue: tv.networkShares)
-        _jellyfin = ObservedObject(wrappedValue: tv.jellyfin)
-    }
 
     var body: some View {
         let folders = library.suggestedFolders
@@ -592,23 +581,18 @@ struct FoldersSheet: View {
             }
             let extras = folders.count + jellyfin.servers.count
             row(extras, systemImage: "plus", title: String(localized: "Add Network Share…")) {
-                Image(systemName: "chevron.right").font(.system(size: 22, weight: .semibold)).opacity(0.6)
+                Image(systemName: "chevron.right").font(.symbol(.small)).opacity(0.6)
             }
             row(extras + 1, systemImage: "plus", title: String(localized: "Add Jellyfin Server…")) {
-                Image(systemName: "chevron.right").font(.system(size: 22, weight: .semibold)).opacity(0.6)
+                Image(systemName: "chevron.right").font(.symbol(.small)).opacity(0.6)
             }
             row(extras + 2, systemImage: "folder.badge.plus", title: String(localized: "Choose Another Folder…")) {
-                Image(systemName: "chevron.right").font(.system(size: 22, weight: .semibold)).opacity(0.6)
+                Image(systemName: "chevron.right").font(.symbol(.small)).opacity(0.6)
             }
             InputHintsBar(tv: tv, set: folderHints)
                 .padding(.top, 12)
         }
-        .padding(56)
-        .frame(width: 980, alignment: .leading)
-        .background(Color(white: 0.1), in: RoundedRectangle(cornerRadius: 44, style: .continuous))
-        .tvPanel(in: RoundedRectangle(cornerRadius: 44, style: .continuous))
-        .frame(width: canvas.width, height: canvas.height)
-        .background(Color.black.opacity(0.35))
+        .tvSheet(width: 980, dimsScreen: true)
         .animation(Motion.focus, value: focusedRow)
     }
 
@@ -625,36 +609,23 @@ struct FoldersSheet: View {
                                      @ViewBuilder trailing: () -> Trailing) -> some View {
         let focused = index == focusedRow
         return HStack(spacing: 18) {
-            Image(systemName: systemImage).font(.system(size: 24)).frame(width: 34)
+            Image(systemName: systemImage).font(.symbol(.medium)).frame(width: 34)
             Text(title).font(.tv(.body)).lineLimit(1)
             Spacer(minLength: 0)
             trailing()
         }
-        .padding(.horizontal, 24)
-        .frame(height: 64)
-        .foregroundStyle(focused ? .black : .white)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-            if focused {
-                shape.fill(.white).matchedGeometryEffect(id: "focus", in: focusSpace)
-            } else {
-                shape.fill(.white.opacity(0.08))
-            }
-        }
-        .scaleEffect(focused ? 1.02 : 1)
-        .shadow(color: .black.opacity(focused ? 0.3 : 0), radius: 14, y: 8)
-        .contentShape(Rectangle())
-        .onTapGesture { tv.activateFolderRow(index) }
+        .focusRow(focused: focused, in: focusSpace)
+        .tvButton(focused: focused) { tv.activateFolderRow(index) }
     }
 }
 
 /// Apple TV's choice for a movie you've started: carry on, or from the beginning.
 struct ResumeSheet: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     let movie: Movie
     let row: Int
     let choose: (Double) -> Void
-    @Environment(\.canvasSize) private var canvas
+    @Namespace private var focusSpace
 
     var body: some View {
         let position = movie.position ?? 0
@@ -668,12 +639,7 @@ struct ResumeSheet: View {
             InputHintsBar(tv: tv, set: .chooser)
                 .padding(.top, 8)
         }
-        .padding(48)
-        .frame(width: 720)
-        .background(Color(white: 0.1), in: RoundedRectangle(cornerRadius: 40, style: .continuous))
-        .tvPanel(in: RoundedRectangle(cornerRadius: 40, style: .continuous))
-        .frame(width: canvas.width, height: canvas.height)
-        .background(Color.black.opacity(0.35))
+        .tvSheet(width: 736, alignment: .center, dimsScreen: true)
     }
 
     private func button(_ title: String, systemImage: String, focused: Bool, action: @escaping () -> Void) -> some View {
@@ -681,16 +647,10 @@ struct ResumeSheet: View {
             Image(systemName: systemImage)
             Text(title)
         }
-        .font(.system(size: 26, weight: .semibold))
+        .font(.tv(.body))
         .frame(maxWidth: .infinity)
-        .frame(height: 70)
-        .foregroundStyle(focused ? .black : .white)
-        .background(focused ? .white : .white.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .scaleEffect(focused ? 1.03 : 1)
-        .shadow(color: .black.opacity(focused ? 0.3 : 0), radius: 14, y: 8)
-        .animation(Motion.focus, value: focused)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: action)
+        .focusRow(focused: focused, height: 70, in: focusSpace)
+        .tvButton(focused: focused, action: action)
     }
 }
 
@@ -701,8 +661,8 @@ struct ResumeSheet: View {
 /// progress bar at the bottom. The remote drives them (left and right skip, select plays or
 /// pauses, down opens subtitles and audio) and so does the mouse.
 struct MoviePlayerView: View {
-    @ObservedObject var tv: TVController
-    @ObservedObject var player: MoviePlayer
+    let tv: TVController
+    let player: MoviePlayer
 
     var body: some View {
         ZStack {
@@ -747,17 +707,17 @@ struct MoviePlayerView: View {
             }
             .allowsHitTesting(false)
 
-            PlayerButton(symbol: "chevron.backward", size: 72, action: { player.onClose?() })
+            PlayerButton(symbol: "chevron.backward", label: "Back", size: 72, action: { player.onClose?() })
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.leading, 96)
+                .padding(.leading, Inset.screen)
                 .padding(.top, 64)
 
             GlassGroup(spacing: 0) {
                 HStack(spacing: 56) {
-                    TransportButton(symbol: "gobackward.10", size: 100, pressed: player.pressed == "back") { player.skip(-10) }
-                    TransportButton(symbol: player.playing ? "pause.fill" : "play.fill", size: 136,
+                    TransportButton(symbol: "gobackward.10", label: "Skip back 10 seconds", size: 100, pressed: player.pressed == "back") { player.skip(-10) }
+                    TransportButton(symbol: player.playing ? "pause.fill" : "play.fill", label: player.playing ? "Pause" : "Play", size: 136,
                                      pressed: player.pressed == "playpause") { player.togglePlayback() }
-                    TransportButton(symbol: "goforward.10", size: 100, pressed: player.pressed == "forward") { player.skip(10) }
+                    TransportButton(symbol: "goforward.10", label: "Skip forward 10 seconds", size: 100, pressed: player.pressed == "forward") { player.skip(10) }
                 }
             }
 
@@ -779,11 +739,11 @@ struct MoviePlayerView: View {
                     GlassGroup {
                         HStack(spacing: 18) {
                             if !player.subtitleOptions.isEmpty {
-                                PlayerButton(symbol: player.selectedSubtitle == nil ? "captions.bubble" : "captions.bubble.fill",
+                                PlayerButton(symbol: player.selectedSubtitle == nil ? "captions.bubble" : "captions.bubble.fill", label: "Subtitles",
                                              size: 68, lit: player.menuShowsSubtitles) { player.toggleMenu(subtitles: true) }
                             }
                             if player.audioOptions.count > 1 {
-                                PlayerButton(symbol: "speaker.wave.2.bubble", size: 68,
+                                PlayerButton(symbol: "speaker.wave.2.bubble", label: "Audio", size: 68,
                                              lit: player.menu != nil && !player.menuShowsSubtitles) { player.toggleMenu(subtitles: false) }
                             }
                         }
@@ -795,7 +755,7 @@ struct MoviePlayerView: View {
                     Spacer()
                     Text("-" + Self.clock(max(0, player.duration - player.time)))
                 }
-                .font(.system(size: 24, weight: .semibold))
+                .font(.tv(.caption1))
                 .monospacedDigit()
                 .shadow(color: .black.opacity(0.5), radius: 6)
             }
@@ -846,14 +806,13 @@ struct MoviePlayerView: View {
                             Image(systemName: "checkmark").opacity(player.selectedRow(in: column) == row ? 1 : 0)
                             Text(title).lineLimit(1)
                         }
-                        .font(.system(size: 24, weight: .semibold))
+                        .font(.tv(.caption1))
                         .padding(.horizontal, 16)
                         .frame(height: 50)
                         .frame(minWidth: 300, alignment: .leading)
                         .foregroundStyle(focused ? .black : .white)
-                        .background(focused ? .white : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .contentShape(Rectangle())
-                        .onTapGesture { player.choose(column: column, row: row) }
+                        .background(focused ? .white : .clear, in: RoundedRectangle.tv(Radius.button))
+                        .tvButton(focused: focused) { player.choose(column: column, row: row) }
                     }
                 }
             }
@@ -865,7 +824,7 @@ struct MoviePlayerView: View {
             )
         }
         .padding(24)
-        .tvGlass(in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .tvGlass(in: RoundedRectangle.tv(Radius.control))
         .animation(Motion.focus, value: menu)
     }
 
@@ -880,6 +839,8 @@ struct MoviePlayerView: View {
 /// white while its menu is open.
 struct PlayerButton: View {
     let symbol: String
+    /// What VoiceOver calls it.
+    let label: LocalizedStringResource
     let size: CGFloat
     var lit = false
     let action: () -> Void
@@ -893,11 +854,12 @@ struct PlayerButton: View {
             }
             .frame(width: size, height: size)
             .foregroundStyle(lit ? .black : .white)
-            .tvGlass(in: Circle())
+            .tvGlass(in: Circle(), interactive: true)
             .contentShape(Circle())
             .animation(Motion.press, value: lit)
         }
-        .buttonStyle(PressStyle(pressed: false))
+        .buttonStyle(TVButtonStyle(dips: true))
+        .accessibilityLabel(Text(label))
     }
 }
 
@@ -905,6 +867,8 @@ struct PlayerButton: View {
 /// (`pressed`) or a click, dips the whole circle slightly and it settles back.
 struct TransportButton: View {
     let symbol: String
+    /// What VoiceOver calls it.
+    let label: LocalizedStringResource
     let size: CGFloat
     var pressed = false
     let action: () -> Void
@@ -916,21 +880,11 @@ struct TransportButton: View {
                 .contentTransition(.symbolEffect(.replace.downUp))
                 .foregroundStyle(.white)
                 .frame(width: size, height: size)
-                .tvGlass(in: Circle())
+                .tvGlass(in: Circle(), interactive: true)
                 .contentShape(Circle())
         }
-        .buttonStyle(PressStyle(pressed: pressed))
-    }
-}
-
-/// A press: the control dips a little and settles back, with no bounce.
-private struct PressStyle: ButtonStyle {
-    let pressed: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(pressed || configuration.isPressed ? 0.94 : 1)
-            .animation(Motion.press, value: pressed || configuration.isPressed)
+        .buttonStyle(TVButtonStyle(pressed: pressed, dips: true))
+        .accessibilityLabel(Text(label))
     }
 }
 
@@ -964,9 +918,8 @@ struct LayerHost: NSViewRepresentable {
 /// Add Network Share or Add Jellyfin Server on the TV: the address, a user name and password, then
 /// Connect or Sign In.
 struct ShareFormSheet: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     let form: ShareForm
-    @Environment(\.canvasSize) private var canvas
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -986,19 +939,13 @@ struct ShareFormSheet: View {
                 ? String(localized: "Use the user the server's owner made for you. Only a sign-in key is kept, in this Mac's Keychain.")
                 : String(localized: "Type with the keyboard or the remote's typing box. The password stays in this Mac's Keychain.")))
                 .font(.tv(.caption2, emphasized: form.message != nil))
-                .foregroundStyle(form.failed ? Color(hex: "#FF8A80") : .white.opacity(form.message == nil ? 0.55 : 0.9))
+                .foregroundStyle(form.failed ? Color.tvError : .white.opacity(form.message == nil ? 0.55 : 0.9))
                 .lineLimit(2)
                 .frame(minHeight: 64, alignment: .topLeading)
             InputHintsBar(tv: tv, set: .form)
         }
-        .padding(56)
-        .frame(width: 1000, alignment: .leading)
-        .background(Color(white: 0.1), in: RoundedRectangle(cornerRadius: 44, style: .continuous))
-        .tvPanel(in: RoundedRectangle(cornerRadius: 44, style: .continuous))
-        .foregroundStyle(.white)
+        .tvSheet(width: 1000, dimsScreen: true)
         .avoidsOnScreenKeyboard(tv: tv)
-        .frame(width: canvas.width, height: canvas.height)
-        .background(Color.black.opacity(0.35))
         .animation(Motion.focus, value: form)
     }
 

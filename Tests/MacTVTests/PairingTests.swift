@@ -3,14 +3,6 @@ import Testing
 @testable import MacTV
 
 @Suite struct PairingTests {
-    private func withFolder(_ body: (URL) throws -> Void) throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try body(folder)
-    }
-
     @Test func individualTokensPersistAndRevoke() throws {
         try withFolder { folder in
             let store = PairingStore(folder: folder)
@@ -51,8 +43,7 @@ import Testing
 
 @Suite @MainActor struct PairingServerTests {
     @Test func legacyCodeCannotReenrollAfterRevokeAll() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)", isDirectory: true)
+        let folder = TestFolder.path()
         let suiteName = "MacTVTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: folder) }
@@ -85,8 +76,7 @@ import Testing
         #expect(next != first && next != firstGuest && nextGuest != firstGuest && nextGuest != first && nextGuest != next)
     }
     @Test func guestsCannotBrowseFilesOrReadSelectedMovie() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         let suite = "MacTVTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: folder) }

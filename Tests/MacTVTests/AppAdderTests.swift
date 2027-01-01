@@ -10,8 +10,7 @@ struct AppAdderTests {
     }
 
     private func tempLibrary() -> (TVController, URL) {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         return (TVController(library: AppLibrary(folder: folder)), folder)
     }
 

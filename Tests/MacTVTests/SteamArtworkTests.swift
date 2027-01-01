@@ -29,8 +29,6 @@ struct SteamArtworkTests {
     @Test
     func bestOfYearControllerUsesAPIType4NotStoreTabIndexOrVR() {
         // Store URL ?tab=5 is Controller, but GetYearTopAppReleases type 5 is VR (Half-Life: Alyx).
-        #expect(SteamLibrary.bestOfYearControllerType == 4)
-        #expect(SteamLibrary.bestOfYearVRType == 5)
         let json = Data(#"""
         {"response":{"top_app_list":[
           {"appid":730,"type":1},
@@ -68,9 +66,7 @@ struct SteamArtworkTests {
 
     @Test @MainActor
     func heroFileSitsBesideTileIcon() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)", isDirectory: true)
+        let folder = TestFolder.path()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let library = AppLibrary(folder: folder)

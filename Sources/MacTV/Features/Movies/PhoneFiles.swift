@@ -71,7 +71,7 @@ struct PhoneFiles {
                   values.isHidden != true, values.isPackage != true else { return nil }
             let kind: String
             if values.isDirectory == true { kind = "directory" }
-            else if values.isRegularFile == true && MovieLibrary.extensions.contains(url.pathExtension.lowercased()) { kind = "video" }
+            else if values.isRegularFile == true && VideoFile.isVideo(url) { kind = "video" }
             else if values.isRegularFile == true && Self.subtitles.contains(url.pathExtension.lowercased()) { kind = "subtitle" }
             else { return nil }
             return Entry(name: url.lastPathComponent, id: Self.id(for: resolved), kind: kind,
@@ -83,7 +83,7 @@ struct PhoneFiles {
     }
 
     func movie(for id: String) -> Movie? {
-        guard let url = resolve(id), MovieLibrary.extensions.contains(url.pathExtension.lowercased()),
+        guard let url = resolve(id), VideoFile.isVideo(url),
               let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .creationDateKey]),
               values.isRegularFile == true else { return nil }
         let name = MovieName(url.deletingPathExtension().lastPathComponent)

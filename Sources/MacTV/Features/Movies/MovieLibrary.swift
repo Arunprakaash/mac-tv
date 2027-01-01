@@ -1,5 +1,5 @@
 import AppKit
-import AVFoundation
+import Observation
 
 /// A video file on the Mac, or a movie on a Jellyfin server.
 struct Movie: Codable, Identifiable, Hashable {
@@ -74,27 +74,34 @@ struct MovieFolderPreferences {
 /// where you stopped. Kept in ~/Library/Application Support/Mac TV/Movies. Posters come from
 /// Apple's public movie search when the title matches exactly, otherwise from a frame of the film.
 @MainActor
-final class MovieLibrary: ObservableObject {
+@Observable
+final class MovieLibrary {
     static let shared = MovieLibrary()
 
-    nonisolated static let extensions: Set<String> = ["mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "flv", "ts", "m2ts", "mts", "mpg", "mpeg", "3gp"]
+    /// How far into a film a frame makes a good poster: past the logos and titles.
+    nonisolated static let posterMoment = 0.12
 
-    @Published private(set) var movies: [Movie] = []
-    @Published private(set) var scanning = false
-    @Published private(set) var posters: [String: NSImage] = [:]
+    private(set) var movies: [Movie] = []
+    private(set) var scanning = false
+    private(set) var posters: [String: NSImage] = [:]
 
     private let folder = AppFolder.url.appendingPathComponent("Movies", isDirectory: true)
     private var postersFolder: URL { folder.appendingPathComponent("Posters", isDirectory: true) }
     private var listFile: URL { folder.appendingPathComponent("library.json") }
     private var offlineFile: URL { folder.appendingPathComponent("offline.json") }
-    private var lookingUp = false
+    @ObservationIgnored private var lookingUp = false
     /// A refresh asked for while one was running, done when it finishes.
-    private var refreshAgain = false
+    @ObservationIgnored private var refreshAgain = false
     /// Movies on a drive or network share that isn't connected right now, kept with where you stopped
     /// so they come back as they were.
-    private var offline: [Movie] = []
+    @ObservationIgnored private var offline: [Movie] = []
 
-    private init() {
+    private let jellyfin: JellyfinServers
+    private let networkShares: NetworkShares
+
+    init(jellyfin: JellyfinServers = .shared, networkShares: NetworkShares = .shared) {
+        self.jellyfin = jellyfin
+        self.networkShares = networkShares
         try? FileManager.default.createDirectory(at: postersFolder, withIntermediateDirectories: true)
         if let data = try? Data(contentsOf: listFile), let saved = try? JSONDecoder().decode([Movie].self, from: data) {
             movies = saved
@@ -103,6 +110,8 @@ final class MovieLibrary: ObservableObject {
         if let data = try? Data(contentsOf: offlineFile), let saved = try? JSONDecoder().decode([Movie].self, from: data) {
             offline = saved
         }
+        jellyfin.library = self
+        networkShares.library = self
     }
 
     // MARK: Folders
@@ -114,11 +123,11 @@ final class MovieLibrary: ObservableObject {
 
     /// The folders Mac TV looks in.
     var folders: [URL] {
-        get { folderPreferences.folders }
-        set {
-            folderPreferences.folders = newValue
-            objectWillChange.send()
+        get {
+            access(keyPath: \.folders)
+            return folderPreferences.folders
         }
+        set { withMutation(keyPath: \.folders) { folderPreferences.folders = newValue } }
     }
 
     /// Folders worth offering: the usual places, drives, and any you chose yourself.
@@ -131,7 +140,7 @@ final class MovieLibrary: ObservableObject {
             options: .skipsHiddenFiles)) ?? []
         list += volumes.filter { (try? $0.resourceValues(forKeys: [.volumeIsInternalKey]).volumeIsInternal) != true }
         // Network shares stay listed while they're offline, so they can be reconnected from here.
-        for share in NetworkShares.shared.shares {
+        for share in networkShares.shares {
             if let folder = share.folder, !list.contains(folder) { list.append(folder) }
         }
         for chosen in folders where !list.contains(chosen) { list.append(chosen) }
@@ -170,7 +179,7 @@ final class MovieLibrary: ObservableObject {
         guard !scanning else { refreshAgain = true; return }
         scanning = true
         let roots = folders
-        let servers = JellyfinServers.shared.servers.filter(\.on)
+        let servers = jellyfin.servers.filter(\.on)
         Task.detached(priority: .utility) {
             async let remote = JellyfinServers.movies(on: servers)
             let found = Self.scan(roots)
@@ -186,7 +195,7 @@ final class MovieLibrary: ObservableObject {
         for root in roots {
             guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys,
                                                               options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
-            for case let file as URL in walker where extensions.contains(file.pathExtension.lowercased()) {
+            for case let file as URL in walker where VideoFile.isVideo(file) {
                 guard let values = try? file.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
                 // Skip clips and samples; a movie is bigger than this.
                 let size = Int64(values.fileSize ?? 0)
@@ -267,7 +276,7 @@ final class MovieLibrary: ObservableObject {
         movies[index].position = finished ? nil : position
         movies[index].lastWatched = Date()
         save()
-        if movies[index].isRemote { JellyfinServers.shared.progress(movies[index], at: position, paused: false) }
+        if movies[index].isRemote { jellyfin.progress(movies[index], at: position, paused: false) }
     }
 
     func movie(_ path: String) -> Movie? { movies.first { $0.path == path } }
@@ -296,11 +305,11 @@ final class MovieLibrary: ObservableObject {
                 let poster: Data?
                 var duration = movie.duration
                 if movie.isRemote {
-                    let server = JellyfinServers.shared.server(for: movie.path)
+                    let server = jellyfin.server(for: movie.path)
                     poster = if let server { await JellyfinServers.poster(for: movie, on: server) } else { nil }
                 } else {
                     poster = await Self.findPoster(for: movie)
-                    if duration == nil { duration = await Self.duration(of: movie.url) }
+                    if duration == nil { duration = await VideoFile.duration(of: movie.url) }
                 }
                 guard let index = movies.firstIndex(where: { $0.path == movie.path }) else { continue }
                 if let poster {
@@ -323,14 +332,9 @@ final class MovieLibrary: ObservableObject {
            (response as? HTTPURLResponse)?.statusCode == 200 {
             return data
         }
-        let frame: CGImage?
-        if ["mkv", "webm"].contains(movie.url.pathExtension.lowercased()) {
-            frame = await Task.detached(priority: .utility) { MatroskaPlayback.frame(of: movie.url, at: 0.12) }.value
-        } else {
-            frame = await AVPlayback.frame(of: movie.url, at: 0.12)
-        }
+        let frame = await VideoFile.frame(of: movie.url, at: posterMoment)
         guard let frame else { return nil }
-        return NSBitmapImageRep(cgImage: frame).representation(using: .jpeg, properties: [.compressionFactor: 0.85])
+        return NSBitmapImageRep(cgImage: frame).jpegData
     }
 
     /// A poster from Apple's movie catalogue, when a film there has exactly this title (and year).
@@ -364,15 +368,6 @@ final class MovieLibrary: ObservableObject {
         title.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 
-    private nonisolated static func duration(of url: URL) async -> Double? {
-        if ["mkv", "webm"].contains(url.pathExtension.lowercased()) {
-            return await Task.detached(priority: .utility) {
-                (try? MatroskaReader(url: url)).map { Double($0.duration) / 1e9 }
-            }.value
-        }
-        let seconds = (try? await AVURLAsset(url: url).load(.duration))?.seconds ?? 0
-        return seconds.isFinite && seconds > 0 ? seconds : nil
-    }
 }
 
 /// A file name tidied into a title: "www.site.com - Dorothy (2026) Tamil 1080p x264.mkv" → Dorothy, 2026;

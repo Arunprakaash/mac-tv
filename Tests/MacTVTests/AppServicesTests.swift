@@ -7,8 +7,7 @@ struct AppServicesTests {
     init() { AudioCoordinator.readVolume = { VolumeLevel(level: 50, muted: false) } }
 
     @Test func settingsGoToThePreferencesTheTVWasGiven() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         let suite = "MacTV.AppServicesTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

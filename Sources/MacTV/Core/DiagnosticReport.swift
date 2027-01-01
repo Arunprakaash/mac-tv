@@ -37,8 +37,8 @@ enum DiagnosticReport {
         add("Open for", duration(Date().timeIntervalSince(launched)))
         add("Showing", screenName(tv))
         add("Website player", tv.websitePlayerName)
-        add("IINA installed", yesNo(NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.colliderli.iina") != nil))
-        add("Accessibility allowed", yesNo(AXIsProcessTrusted()))
+        add("IINA installed", yesNo(KnownApp.iina.isInstalled))
+        add("Accessibility allowed", yesNo(Accessibility.isAllowed))
 
         lines += ["", "## Displays", ""]
         for screen in NSScreen.screens {

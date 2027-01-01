@@ -62,8 +62,7 @@ enum SystemControl {
 
     /// Sends a key to whichever app is in front. Needs Accessibility permission, asked for once.
     static func postKeyToFrontApp(_ code: CGKeyCode) {
-        let prompt = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        guard AXIsProcessTrustedWithOptions(prompt) else { return }
+        guard Accessibility.isAllowedAfterAsking() else { return }
         let source = CGEventSource(stateID: .hidSystemState)
         CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true)?.post(tap: .cghidEventTap)
         CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)?.post(tap: .cghidEventTap)

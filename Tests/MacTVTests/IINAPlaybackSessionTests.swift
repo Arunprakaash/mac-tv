@@ -60,7 +60,7 @@ private final class IPCMock: @unchecked Sendable {
     @Test func seekIsSentAsJSONAndAcknowledged() throws {
         let server = try IPCMock(reply: "{\"event\":\"start-file\"}\n{\"error\":\"success\"}\n")
         let command = try #require(IINAPlaybackSession.action(for: .seek(forward: true)))
-        try IINAPlaybackSession.sendForTesting(command, path: server.path)
+        try IINAPlaybackSession.send(command, path: server.path)
         let sent = try server.message()
         let values = try #require(sent["command"] as? [Any])
         #expect(values.count == 3)
@@ -73,7 +73,7 @@ private final class IPCMock: @unchecked Sendable {
         let server = try IPCMock(reply: "{\"error\":\"property unavailable\"}\n")
         let command = try #require(IINAPlaybackSession.action(for: .browserFullscreen))
         #expect(throws: IINAPlaybackSession.PlaybackError.self) {
-            try IINAPlaybackSession.sendForTesting(command, path: server.path)
+            try IINAPlaybackSession.send(command, path: server.path)
         }
         let sent = try server.message()
         #expect(sent["command"] as? [String] == ["cycle", "fullscreen"])

@@ -4,7 +4,7 @@ import SwiftUI
 /// What the TV shows behind the browser's window: seen while it opens, after an error, or when
 /// Mac TV is brought back in front.
 struct BravePlaybackView: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
 
     var body: some View {
         ZStack {

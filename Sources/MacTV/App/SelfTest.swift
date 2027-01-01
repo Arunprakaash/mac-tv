@@ -77,8 +77,7 @@ enum RemoteSnapshot {
             let config = WKSnapshotConfiguration()
             config.snapshotWidth = NSNumber(value: 412 * 2)
             if let image = try? await web.takeSnapshot(configuration: config),
-               let tiff = image.tiffRepresentation,
-               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+               let png = image.pngData {
                 try? png.write(to: file)
                 print("Wrote \(file.path)")
             } else {

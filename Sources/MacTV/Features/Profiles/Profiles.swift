@@ -22,6 +22,7 @@ struct Profile: Codable, Identifiable, Equatable {
 
 /// Everyone's profiles and who's watching now, kept in ~/Library/Application Support/Mac TV/profiles.json.
 @MainActor
+@Observable
 final class ProfileStore {
     private struct Saved: Codable {
         var profiles: [Profile]
@@ -240,7 +241,7 @@ struct ProfileAvatar: View {
 }
 
 struct ProfilesScreen: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     @Environment(\.canvasSize) private var canvas
 
     var body: some View {
@@ -303,11 +304,10 @@ struct ProfilesScreen: View {
                 .scaleEffect(focused ? 1.1 : 1)
                 .shadow(color: .black.opacity(focused ? 0.5 : 0), radius: 24, y: 16)
             label()
-                .font(.system(size: 27, weight: .semibold))
+                .font(.tv(.body))
                 .opacity(focused ? 1 : 0.6)
         }
-        .contentShape(Rectangle())
-        .onTapGesture { tv.activateProfile(index) }
+        .tvButton(focused: focused) { tv.activateProfile(index) }
     }
 
     @ViewBuilder
@@ -320,7 +320,7 @@ struct ProfilesScreen: View {
                     .padding(.horizontal, 30)
                     .frame(height: 58)
                     .foregroundStyle(picker.onRemove && !picker.confirmingRemove ? .black : .white)
-                    .background(Capsule().fill(picker.confirmingRemove ? Color(hex: "#FF453A")
+                    .background(Capsule().fill(picker.confirmingRemove ? Color.tvDestructive
                                                : picker.onRemove ? .white : .white.opacity(0.1)))
             }
             .buttonStyle(.plain)
@@ -342,12 +342,12 @@ struct ProfilesScreen: View {
                     .opacity(fieldFocused ? 0.8 : 0)
                     .padding(.leading, 4)
             }
-            .font(.system(size: 40, weight: .semibold))
+            .font(.tv(.subtitle, emphasized: true))
             .padding(.horizontal, 36)
             .frame(minWidth: 520, minHeight: 84)
             .background(fieldFocused ? .white : .white.opacity(0.1), in: Capsule())
             .reportsTypingFieldBottom(focused: fieldFocused)
-            .onTapGesture {
+            .tvButton(focused: fieldFocused) {
                 tv.profilePicker?.namingOnCreate = false
                 tv.handle(.select)
             }

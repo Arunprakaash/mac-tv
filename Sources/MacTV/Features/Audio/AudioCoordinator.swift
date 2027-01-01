@@ -1,6 +1,5 @@
 import AppKit
 import CoreAudio
-import SwiftUI
 
 /// An audio output endpoint (AirPods, TV HDMI, built-in speakers, etc.).
 struct AudioOutputDevice: Identifiable, Equatable, Hashable {
@@ -37,22 +36,23 @@ struct AudioPickerPanel: Equatable {
 
 /// Manages system audio output endpoints and monitors device route changes via CoreAudio.
 @MainActor
-final class AudioCoordinator: ObservableObject {
-    weak var tv: TVController?
+@Observable
+final class AudioCoordinator {
+    @ObservationIgnored weak var tv: TVController?
 
-    @Published private(set) var devices: [AudioOutputDevice] = []
-    @Published private(set) var currentDevice: AudioOutputDevice?
+    private(set) var devices: [AudioOutputDevice] = []
+    private(set) var currentDevice: AudioOutputDevice?
 
-    nonisolated(unsafe) private var defaultListenerBlock: AudioObjectPropertyListenerBlock?
-    nonisolated(unsafe) private var devicesListenerBlock: AudioObjectPropertyListenerBlock?
+    @ObservationIgnored nonisolated(unsafe) private var defaultListenerBlock: AudioObjectPropertyListenerBlock?
+    @ObservationIgnored nonisolated(unsafe) private var devicesListenerBlock: AudioObjectPropertyListenerBlock?
 
-    nonisolated(unsafe) private var defaultAddress = AudioObjectPropertyAddress(
+    @ObservationIgnored nonisolated(unsafe) private var defaultAddress = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyDefaultOutputDevice,
         mScope: kAudioObjectPropertyScopeGlobal,
         mElement: kAudioObjectPropertyElementMain
     )
 
-    nonisolated(unsafe) private var devicesAddress = AudioObjectPropertyAddress(
+    @ObservationIgnored nonisolated(unsafe) private var devicesAddress = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyDevices,
         mScope: kAudioObjectPropertyScopeGlobal,
         mElement: kAudioObjectPropertyElementMain
@@ -102,7 +102,7 @@ final class AudioCoordinator: ObservableObject {
 
     // MARK: - Volume Controls
 
-    @Published private(set) var currentVolume = VolumeLevel(level: nil, muted: false)
+    private(set) var currentVolume = VolumeLevel(level: nil, muted: false)
 
     /// Reads the Mac's volume. Tests swap it out, so they don't depend on the Mac's sound hardware.
     static var readVolume: () -> VolumeLevel = SystemControl.volume
@@ -340,278 +340,5 @@ extension TVController {
             break
         }
         audioPicker = panel
-    }
-}
-
-// MARK: - Audio Picker Sheet
-
-struct AudioPickerSheet: View {
-    @ObservedObject var tv: TVController
-    @Environment(\.canvasSize) private var canvas
-
-    var body: some View {
-        let panel = tv.audioPicker ?? AudioPickerPanel()
-        let masterSliderRow = tv.audioDevices.count
-        let soundSliderRow = tv.audioDevices.count + 1
-
-        VStack(alignment: .leading, spacing: 22) {
-            Text("Audio Output").font(.tv(.title3, emphasized: true))
-
-            Text("Choose where sound plays from this Mac. Connect AirPods in System Settings › Bluetooth.")
-                .font(.tv(.caption1))
-                .foregroundStyle(.white.opacity(0.7))
-
-            VStack(spacing: 12) {
-                if tv.audioDevices.isEmpty {
-                    Text("No audio output devices found")
-                        .font(.tv(.callout))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .frame(maxWidth: .infinity, minHeight: 80)
-                } else {
-                    ForEach(Array(tv.audioDevices.enumerated()), id: \.element.id) { index, device in
-                        let focused = (panel.row == index)
-                        HStack(spacing: 18) {
-                            Image(systemName: device.symbol)
-                                .font(.system(size: 30, weight: .medium))
-                                .frame(width: 40)
-
-                            Text(device.name)
-                                .font(.tv(.callout, emphasized: device.isDefault))
-                                .lineLimit(1)
-
-                            Spacer(minLength: 12)
-
-                            if device.isDefault {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 20, weight: .bold))
-                            }
-                        }
-                        .padding(.horizontal, 24)
-                        .frame(height: 68)
-                        .background(
-                            focused ? Color.white : Color.white.opacity(0.08),
-                            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        )
-                        .foregroundStyle(focused ? Color.black : Color.white)
-                        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .scaleEffect(focused ? 1.02 : 1)
-                        .onTapGesture {
-                            tv.audioCoordinator.selectDevice(device)
-                        }
-                    }
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Volume")
-                    .font(.tv(.caption1, emphasized: true))
-                    .foregroundStyle(.white.opacity(0.75))
-
-                AudioVolumeSlider(tv: tv, focused: panel.row == masterSliderRow) {
-                    tv.audioPicker?.row = masterSliderRow
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Navigation Sounds")
-                    .font(.tv(.caption1, emphasized: true))
-                    .foregroundStyle(.white.opacity(0.75))
-
-                NavigationSoundSlider(focused: panel.row == soundSliderRow) {
-                    tv.audioPicker?.row = soundSliderRow
-                }
-            }
-
-            Group {
-                if panel.row == masterSliderRow {
-                    InputHintsBar(tv: tv, actions: [.moveHorizontal("Volume"), .select("Mute"), .back("Close")])
-                } else if panel.row == soundSliderRow {
-                    InputHintsBar(tv: tv, actions: [.moveHorizontal("Sound effects"), .select("Mute"), .back("Close")])
-                } else {
-                    InputHintsBar(tv: tv, set: .custom([
-                        .moveVertical("Choose"),
-                        .select("Select output"),
-                        .back("Close"),
-                    ]))
-                }
-            }
-        }
-        .padding(52)
-        .frame(width: 820, alignment: .leading)
-        .tvPanel(in: RoundedRectangle(cornerRadius: 44, style: .continuous))
-        .foregroundStyle(.white)
-        .frame(width: canvas.width, height: canvas.height)
-        .animation(Motion.focus, value: panel)
-    }
-}
-
-struct AudioVolumeSlider: View {
-    @ObservedObject var tv: TVController
-    let focused: Bool
-    var onSelect: () -> Void = {}
-
-    private var volume: VolumeLevel {
-        tv.audioCoordinator.currentVolume
-    }
-
-    static func level(at x: CGFloat, width: CGFloat) -> Int {
-        Int((max(0, min(1, x / width)) * 100).rounded())
-    }
-
-    private var symbol: String {
-        guard let level = volume.level else { return "tv" }
-        if volume.muted || level == 0 { return "speaker.slash.fill" }
-        if level < 33 { return "speaker.wave.1.fill" }
-        if level < 66 { return "speaker.wave.2.fill" }
-        return "speaker.wave.3.fill"
-    }
-
-    var body: some View {
-        HStack(spacing: 16) {
-            Button {
-                tv.audioCoordinator.toggleMute()
-            } label: {
-                Image(systemName: symbol)
-                    .font(.system(size: 24, weight: .medium))
-                    .frame(width: 36)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.plain)
-
-            if let level = volume.level {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(focused ? Color.white.opacity(0.35) : Color.white.opacity(0.18))
-
-                        Capsule()
-                            .fill(focused ? Color.white : Color.white.opacity(0.85))
-                            .frame(width: geo.size.width * CGFloat(volume.muted ? 0 : level) / 100)
-                    }
-                    .frame(height: 12)
-                    .frame(maxHeight: .infinity, alignment: .center)
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { value in
-                                tv.audioCoordinator.dragVolume(to: Self.level(at: value.location.x, width: geo.size.width))
-                            }
-                            .onEnded { value in
-                                let level = Self.level(at: value.location.x, width: geo.size.width)
-                                if level != volume.level || volume.muted { tv.audioCoordinator.setVolume(level) }
-                            }
-                    )
-                }
-                .frame(height: 36)
-
-                Text(volume.muted ? "Muted" : "\(level)%")
-                    .font(.tv(.caption1, emphasized: true))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .frame(minWidth: 80, alignment: .trailing)
-                    .foregroundStyle(focused ? .white : .white.opacity(0.75))
-            } else {
-                Text("Volume is set on the TV")
-                    .font(.tv(.caption1))
-                    .foregroundStyle(.white.opacity(0.6))
-                Spacer()
-            }
-        }
-        .padding(.horizontal, 22)
-        .frame(height: 64)
-        .background(
-            focused ? Color.white.opacity(0.16) : Color.white.opacity(0.06),
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(focused ? Color.white.opacity(0.6) : Color.clear, lineWidth: 2)
-        )
-        .foregroundStyle(.white)
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .scaleEffect(focused ? 1.02 : 1)
-        .onTapGesture {
-            onSelect()
-        }
-    }
-}
-
-struct NavigationSoundSlider: View {
-    /// The navigation sound settings live in Preferences, so watching it redraws the slider.
-    @ObservedObject private var preferences = Preferences.shared
-    private var feedback: Feedback { .shared }
-    let focused: Bool
-    var onSelect: () -> Void = {}
-
-    private var percent: Int {
-        Int((feedback.volume * 100).rounded())
-    }
-
-    private var symbol: String {
-        if feedback.isMuted || percent == 0 { return "speaker.slash.fill" }
-        if percent < 33 { return "speaker.wave.1.fill" }
-        if percent < 66 { return "speaker.wave.2.fill" }
-        return "speaker.wave.3.fill"
-    }
-
-    var body: some View {
-        HStack(spacing: 16) {
-            Button {
-                feedback.toggleMute()
-            } label: {
-                Image(systemName: symbol)
-                    .font(.system(size: 24, weight: .medium))
-                    .frame(width: 36)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.plain)
-
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(focused ? Color.white.opacity(0.35) : Color.white.opacity(0.18))
-
-                    Capsule()
-                        .fill(focused ? Color.white : Color.white.opacity(0.85))
-                        .frame(width: geo.size.width * CGFloat(feedback.isMuted ? 0 : percent) / 100)
-                }
-                .frame(height: 12)
-                .frame(maxHeight: .infinity, alignment: .center)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            let fraction = max(0, min(1, value.location.x / geo.size.width))
-                            feedback.setVolumePercent(Int((fraction * 100).rounded()))
-                        }
-                )
-            }
-            .frame(height: 36)
-
-            Text(feedback.isMuted ? "Muted" : "\(percent)%")
-                .font(.tv(.caption1, emphasized: true))
-                .monospacedDigit()
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(minWidth: 80, alignment: .trailing)
-                .foregroundStyle(focused ? .white : .white.opacity(0.75))
-        }
-        .padding(.horizontal, 22)
-        .frame(height: 64)
-        .background(
-            focused ? Color.white.opacity(0.16) : Color.white.opacity(0.06),
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(focused ? Color.white.opacity(0.6) : Color.clear, lineWidth: 2)
-        )
-        .foregroundStyle(.white)
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .scaleEffect(focused ? 1.02 : 1)
-        .onTapGesture {
-            onSelect()
-        }
     }
 }

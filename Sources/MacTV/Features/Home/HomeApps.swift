@@ -134,10 +134,7 @@ extension TVController {
         return await MainActor.run {
             guard origin.containsAddedApp(id) else { return false }
             if let png { useIcon(png, for: id, in: origin) }
-            if let hero {
-                origin.setHero(hero, for: id)
-                if origin === library { objectWillChange.send() }
-            }
+            if let hero { origin.setHero(hero, for: id) }
             return png != nil || hero != nil
         }
     }
@@ -158,7 +155,7 @@ extension TVController {
         guard let image = NSImage(data: data) else { return nil }
         var rect = NSRect(origin: .zero, size: image.size)
         if let cg = image.cgImage(forProposedRect: &rect, context: nil, hints: nil) { return cg }
-        return image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.cgImage
+        return image.bitmap?.cgImage
     }
 
     /// False when the app isn't one that can be removed, or the change couldn't be saved.

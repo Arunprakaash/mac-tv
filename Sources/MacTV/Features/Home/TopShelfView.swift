@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct TopShelf: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     let expanded: Bool
     @Environment(\.canvasSize) private var canvas
 
@@ -31,21 +31,13 @@ struct TopShelf: View {
 
 /// Steam Big Picture: observes the Best of Year controller reel and drives the Top Shelf from it.
 private struct BigPictureBanner: View {
-    @ObservedObject var tv: TVController
-    @ObservedObject private var feed: TopShelfFeed
-    @ObservedObject private var reel: SteamChartHeroReel
+    let tv: TVController
+    private var feed: TopShelfFeed { tv.topShelf }
+    private var reel: SteamChartHeroReel { .shared }
     @Environment(\.canvasSize) private var canvas
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let service: Service
     let expanded: Bool
-
-    init(tv: TVController, service: Service, expanded: Bool) {
-        _tv = ObservedObject(wrappedValue: tv)
-        _feed = ObservedObject(wrappedValue: tv.topShelf)
-        _reel = ObservedObject(wrappedValue: SteamChartHeroReel.shared)
-        self.service = service
-        self.expanded = expanded
-    }
 
     private var steamTile: NSImage? { Icons.tile(for: service) }
 
@@ -106,12 +98,12 @@ private struct BigPictureBanner: View {
                 }
             }
             .frame(width: 1100, alignment: .leading)
-            .padding(.leading, 96)
+            .padding(.leading, Inset.screen)
             .frame(maxHeight: .infinity, alignment: expanded ? .bottomLeading : .topLeading)
-            .padding(.top, 96)
+            .padding(.top, Inset.screen)
             .padding(.bottom, 110)
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 1.1), value: reel.appID)
+        .animation(reduceMotion ? nil : Motion.artwork, value: reel.appID)
         .onAppear { reel.start(animate: !reduceMotion) }
         .onDisappear { reel.pause() }
     }
@@ -120,20 +112,12 @@ private struct BigPictureBanner: View {
 /// The focused app's colours across the screen, with its name top-left. Moving up from the
 /// dock brings up Open. Nothing about what was watched ever shows here.
 struct AppBanner: View {
-    @ObservedObject var tv: TVController
-    @ObservedObject private var feed: TopShelfFeed
-    @ObservedObject private var movieLibrary: MovieLibrary
+    let tv: TVController
+    private var feed: TopShelfFeed { tv.topShelf }
+    private var movieLibrary: MovieLibrary { tv.movieLibrary }
     @Environment(\.canvasSize) private var canvas
     let service: Service
     let expanded: Bool
-
-    init(tv: TVController, service: Service, expanded: Bool) {
-        _tv = ObservedObject(wrappedValue: tv)
-        _feed = ObservedObject(wrappedValue: tv.topShelf)
-        _movieLibrary = ObservedObject(wrappedValue: tv.movieLibrary)
-        self.service = service
-        self.expanded = expanded
-    }
 
     /// Mac apps, Add App and Settings: TileArt shelf fill (no borrowed show mix).
     private var usesTileArtShelf: Bool {
@@ -249,9 +233,9 @@ struct AppBanner: View {
                 }
             }
             .frame(width: 1100, alignment: .leading)
-            .padding(.leading, 96)
+            .padding(.leading, Inset.screen)
             .frame(maxHeight: .infinity, alignment: expanded ? .bottomLeading : .topLeading)
-            .padding(.top, 96)
+            .padding(.top, Inset.screen)
             .padding(.bottom, 110)
         }
     }
@@ -278,7 +262,7 @@ struct AppArtBackdrop: NSViewRepresentable {
 
     private static func bitmap(_ image: NSImage) -> CGImage? {
         if let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) { return cg }
-        guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return nil }
+        guard let rep = image.bitmap else { return nil }
         return rep.cgImage
     }
 }

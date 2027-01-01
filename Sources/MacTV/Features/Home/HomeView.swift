@@ -26,7 +26,7 @@ private struct Layout {
 }
 
 struct HomeView: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     @Environment(\.canvasSize) private var canvas
     @Namespace private var pills
 
@@ -80,8 +80,7 @@ struct HomeView: View {
                         .frame(height: 50)
                         .foregroundStyle(focused ? .black : .white)
                         .focusPlatter(Capsule(), focused: focused)
-                        .contentShape(Capsule())
-                        .onTapGesture { tv.activateStatus(.lid) }
+                        .tvButton(focused: focused) { tv.activateStatus(.lid) }
                         .tvGlassID("lid", in: pills)
                 }
                 if let controller = tv.controller {
@@ -90,26 +89,26 @@ struct HomeView: View {
                 // Control Center: white while it's open or focused, like Apple TV's.
                 let lit = tv.focus == .status(.controlCenter) || tv.controlCenter != nil
                 Image(systemName: "switch.2")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.symbol(.small))
                     .foregroundStyle(lit ? .black : .white)
                     .frame(width: 50, height: 50)
                     .focusPlatter(Circle(), focused: lit)
-                    .contentShape(Circle())
-                    .onTapGesture { tv.controlCenter == nil ? tv.activateStatus(.controlCenter) : (tv.controlCenter = nil) }
+                    .tvButton(focused: lit) { tv.controlCenter == nil ? tv.activateStatus(.controlCenter) : (tv.controlCenter = nil) }
+                    .accessibilityLabel("Control Center")
                     .tvGlassID("control-center", in: pills)
                 ClockPill().tvGlassID("clock", in: pills)
                 let profileFocused = tv.focus == .status(.profile)
                 ProfileAvatar(profile: tv.profile, size: 50)
                     .overlay(Circle().strokeBorder(.white, lineWidth: profileFocused ? 3 : 0).padding(-5))
-                    .contentShape(Circle())
-                    .onTapGesture { tv.activateStatus(.profile) }
+                    .tvButton(focused: profileFocused) { tv.activateStatus(.profile) }
+                    .accessibilityLabel("Profile: \(tv.profile.name)")
             } }
                 .animation(Motion.focus, value: tv.focus)
                 .animation(Motion.appear, value: tv.lidSleepOff)
                 .animation(Motion.appear, value: tv.controller)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, 96)
-                .padding(.top, 56)
+                .padding(.trailing, Inset.screen)
+                .padding(.top, Inset.statusRow)
                 .modifier(ClearsCornerForNotices(notices: tv.notices, inGrid: tv.inGrid))
         }
         .frame(width: canvas.width, height: canvas.height, alignment: .topLeading)
@@ -125,7 +124,7 @@ struct HomeView: View {
 /// Slides the status row up off the screen while the grid, the volume or a controller banner has
 /// the corner. It slides rather than fading, so the glass never goes translucent.
 private struct ClearsCornerForNotices: ViewModifier {
-    @ObservedObject var notices: Notices
+    let notices: Notices
     let inGrid: Bool
 
     func body(content: Content) -> some View {
@@ -149,7 +148,7 @@ struct ClockPill: View {
 // MARK: Dock and app grid
 
 struct AppGrid: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     @Environment(\.canvasSize) private var canvas
 
     var body: some View {
@@ -213,8 +212,7 @@ struct GlassDock: View {
 
     var body: some View {
         Color.clear
-            .shadow(color: .black.opacity(visible ? 0.25 : 0), radius: 30, y: 16)
-            .tvGlass(in: RoundedRectangle(cornerRadius: 48, style: .continuous), enabled: visible)
+            .tvGlass(in: RoundedRectangle.tv(Radius.dock), enabled: visible)
     }
 }
 
@@ -225,7 +223,7 @@ struct AppCell: View {
         var id: String { service.id }
     }
 
-    @ObservedObject var tv: TVController
+    let tv: TVController
     let item: Item
     let showsLabel: Bool
 
@@ -236,9 +234,9 @@ struct AppCell: View {
             .overlay(alignment: .topTrailing) {
                 if tv.isPinned(service.id) {
                     Image(systemName: "star.fill")
-                        .font(.system(size: 19, weight: .semibold))
+                        .font(.symbol(.small))
                         .foregroundStyle(.yellow)
-                        .padding(9)
+                        .padding(8)
                         .background(.black.opacity(0.7), in: Circle())
                         .padding(10)
                         .accessibilityLabel("Favourite")
@@ -254,7 +252,6 @@ struct AppCell: View {
                     .offset(y: focused && showsLabel ? 0 : -8)
                     .animation(Motion.focus, value: focused)
             }
-            .contentShape(Rectangle())
             .onContinuousHover { phase in
                 switch phase {
                 case .active(let location):
@@ -264,27 +261,46 @@ struct AppCell: View {
                     tv.tilt = .zero
                 }
             }
-            .onTapGesture {
+            .tvButton(focused: focused) {
                 tv.setFocus(.app(index))
                 tv.open(service)
             }
+            .accessibilityLabel(Text(verbatim: service.name))
             .zIndex(focused ? 1 : 0)
     }
 }
 
 /// The pointer over the focused tile, apart from `TVController` so following it redraws only tiles.
-final class PointerTilt: ObservableObject {
-    @Published var value: CGSize = .zero
+@Observable
+final class PointerTilt {
+    var value: CGSize = .zero
 }
 
 /// An app tile that leans towards the pointer while it has focus.
 private struct TiltingAppTile: View {
-    @ObservedObject var pointer: PointerTilt
+    let pointer: PointerTilt
     let service: Service
     let focused: Bool
 
     var body: some View {
         AppTile(service: service, focused: focused, tilt: focused ? pointer.value : .zero)
+    }
+}
+
+/// The lit edge of a tile, one drawing per state. Focus fades between them: animating a gradient's own
+/// colours instead redraws the stroke on the CPU for every frame of the animation.
+struct TileEdge<S: InsettableShape>: View {
+    let shape: S
+    let focused: Bool
+
+    var body: some View {
+        edge(top: 0.14, bottom: 0.03, width: 1).opacity(focused ? 0 : 1)
+        edge(top: 0.55, bottom: 0.08, width: 1.5).opacity(focused ? 1 : 0)
+    }
+
+    private func edge(top: Double, bottom: Double, width: CGFloat) -> some View {
+        shape.strokeBorder(LinearGradient(colors: [.white.opacity(top), .white.opacity(bottom)],
+                                          startPoint: .top, endPoint: .bottom), lineWidth: width)
     }
 }
 
@@ -295,7 +311,7 @@ struct AppTile: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let shape = RoundedRectangle.tv(Radius.tile)
         let tilt = reduceMotion ? .zero : tilt
         artwork
             .frame(width: Layout.tile.width, height: Layout.tile.height)
@@ -311,16 +327,13 @@ struct AppTile: View {
                     .allowsHitTesting(false)
             }
             // A glass edge: a faint rim at rest, a bright top highlight when focused.
-            .overlay {
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(focused ? 0.55 : 0.14), .white.opacity(focused ? 0.08 : 0.03)],
-                                                  startPoint: .top, endPoint: .bottom), lineWidth: focused ? 1.5 : 1)
-            }
+            .overlay { TileEdge(shape: shape, focused: focused) }
             .rotation3DEffect(.degrees(-tilt.height * 10), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
             .rotation3DEffect(.degrees(tilt.width * 12), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
             .scaleEffect(focused ? (reduceMotion ? 1.06 : 1.14) : 1)
             .offset(y: focused && !reduceMotion ? -10 : 0)
             // Resting icons sit flat on the glass; only the focused one casts a shadow.
-            .shadow(color: .black.opacity(focused ? 0.6 : 0), radius: focused ? 28 : 0, y: focused ? 24 : 0)
+            .shadow(color: .black.opacity(focused ? 0.6 : 0), radius: 28, y: 24)
             .animation(Motion.focus, value: focused)
             .animation(Motion.tilt, value: tilt)
     }

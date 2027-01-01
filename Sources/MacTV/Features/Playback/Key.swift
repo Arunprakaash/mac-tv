@@ -10,14 +10,14 @@ struct Key {
         Key(code: code, chars: String(UnicodeScalar(UInt32(scalar))!), flags: [.numericPad, .function])
     }
 
-    static let left = arrow(123, NSLeftArrowFunctionKey)
-    static let right = arrow(124, NSRightArrowFunctionKey)
-    static let down = arrow(125, NSDownArrowFunctionKey)
-    static let up = arrow(126, NSUpArrowFunctionKey)
-    static let enter = Key(code: 36, chars: "\r")
-    static let escape = Key(code: 53, chars: "\u{1b}")
-    static let space = Key(code: 49, chars: " ")
-    static let delete = Key(code: 51, chars: "\u{7f}")
+    static let left = arrow(KeyCode.left, NSLeftArrowFunctionKey)
+    static let right = arrow(KeyCode.right, NSRightArrowFunctionKey)
+    static let down = arrow(KeyCode.down, NSDownArrowFunctionKey)
+    static let up = arrow(KeyCode.up, NSUpArrowFunctionKey)
+    static let enter = Key(code: KeyCode.enter, chars: "\r")
+    static let escape = Key(code: KeyCode.escape, chars: "\u{1b}")
+    static let space = Key(code: KeyCode.space, chars: " ")
+    static let delete = Key(code: KeyCode.delete, chars: "\u{7f}")
 
     static func direction(_ d: RemoteCommand.Direction) -> Key {
         switch d {

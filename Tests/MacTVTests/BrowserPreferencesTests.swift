@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import MacTV
 
-@Suite
+@Suite @MainActor
 struct BrowserPreferencesTests {
     private func withDefaults(_ body: (UserDefaults) throws -> Void) throws {
         let suite = "MacTV.BrowserPreferencesTests.\(UUID().uuidString)"
@@ -96,8 +96,7 @@ struct BrowserPreferencesTests {
 @Suite @MainActor
 struct WebsitePlayerTests {
     private func withController(_ body: (TVController) throws -> Void) throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/players-\(UUID().uuidString)")
+        let folder = TestFolder.path("players")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let suite = "MacTV.WebsitePlayerTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
