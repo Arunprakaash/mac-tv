@@ -184,7 +184,7 @@ private struct HomeExport {
 
     private func settings() {
         let pages = SettingsPanel.Section.allCases.filter { !$0.rows.isEmpty }
-            .map { (name: "settings-\($0)", panel: SettingsPanel(section: $0, open: true, row: 1)) }
+            .map { (name: "settings-\($0)", panel: SettingsPanel(section: $0, open: true, row: min(1, $0.rows.count - 1))) }
         for (name, panel) in [(name: "settings", panel: SettingsPanel())] + pages {
             let tv = TVController()
             tv.settings = panel

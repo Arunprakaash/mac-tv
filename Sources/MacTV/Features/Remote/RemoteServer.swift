@@ -322,14 +322,14 @@ final class RemoteServer {
             return HTTPResponse(contentType: "text/html; charset=utf-8", body: Data(RemotePage.html.utf8))
         }
         if request.method == "GET", request.path == "/appicon.png",
-           let url = Bundle.main.url(forResource: "AppIcon", withExtension: "png"), let png = try? Data(contentsOf: url) {
+           let url = Bundle.main.url(forResource: "PhoneIcon", withExtension: "png"), let png = try? Data(contentsOf: url) {
             return HTTPResponse(contentType: "image/png", body: png)
         }
         if request.method == "GET", request.path == "/manifest.webmanifest" {
             let manifest: [String: Any] = [
                 "name": "Mac TV Remote", "short_name": "Mac TV", "display": "standalone",
                 "background_color": "#0b0b0b", "theme_color": "#0b0b0b", "start_url": "/", "id": "/", "scope": "/",
-                "icons": [["src": "/appicon.png", "sizes": "1024x1024", "type": "image/png"]],
+                "icons": [["src": "/appicon.png", "sizes": "512x512", "type": "image/png"]],
             ]
             var response = HTTPResponse.json(manifest)
             response.contentType = "application/manifest+json"

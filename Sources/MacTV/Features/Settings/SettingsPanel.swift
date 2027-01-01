@@ -4,7 +4,7 @@ import SwiftUI
 /// section's symbol large on the left like tvOS. Driven by the D-pad, the keyboard or the mouse.
 struct SettingsPanel: Equatable {
     enum Section: Int, CaseIterable {
-        case profiles, remotes, watching, screenSaver, sounds, apps, movies, dedicatedTV, power, about
+        case profiles, remotes, watching, screenSaver, sounds, apps, appIcon, movies, dedicatedTV, power, about
     }
 
     /// One row on a section's page.
@@ -12,6 +12,7 @@ struct SettingsPanel: Equatable {
         case phoneRemote, pairingCode, controller, keyboardLayout, autoShowKeyboard
         case sleepTimer, autoSkip, autoNext, youtubeCasting, playbackCheck, websitePlayer
         case addApp, arrangeApps, topShelfPreferences, homeLayout
+        case appIcon
         case dedicatedTV, preferredDisplay, launchAtLogin, startFullScreen, macAppsFullScreen
         case wallpaper, aerialCategory, saverDelay, saverClock, saverPreview
         case audioOutput, feedback
@@ -24,7 +25,7 @@ struct SettingsPanel: Equatable {
             case .sleepTimer, .wallpaper, .aerialCategory, .saverDelay, .saverClock, .feedback,
                  .autoSkip, .autoNext, .youtubeCasting, .websitePlayer, .homeLayout, .keyboardLayout, .autoShowKeyboard,
                  .dedicatedTV, .preferredDisplay, .launchAtLogin, .startFullScreen, .macAppsFullScreen,
-                 .keepMacAwake, .lidOverride, .analytics, .autoUpdate:
+                 .keepMacAwake, .lidOverride, .analytics, .autoUpdate, .appIcon:
                 true
             default:
                 false
@@ -51,7 +52,7 @@ struct SettingsPanel: Equatable {
             case .update: "Update"
             case .controller: "Select"
             // OK does nothing on these, so there's no OK hint.
-            case .pairingCode, .version, .source: nil
+            case .pairingCode, .version, .source, .appIcon: nil
             }
         }
     }
@@ -73,6 +74,7 @@ extension SettingsPanel.Section {
         case .screenSaver: String(localized: "Screen Saver")
         case .sounds: String(localized: "Sounds and Haptics")
         case .apps: String(localized: "Apps")
+        case .appIcon: String(localized: "App Icon")
         case .movies: String(localized: "Movies")
         case .dedicatedTV: String(localized: "Dedicated TV")
         case .power: String(localized: "Power")
@@ -88,6 +90,7 @@ extension SettingsPanel.Section {
         case .screenSaver: "sparkles.tv.fill"
         case .sounds: "speaker.wave.2.fill"
         case .apps: "square.grid.2x2.fill"
+        case .appIcon: "app.fill"
         case .movies: "film.stack.fill"
         case .dedicatedTV: "tv.fill"
         case .power: "bolt.fill"
@@ -103,6 +106,7 @@ extension SettingsPanel.Section {
         case .screenSaver: String(localized: "Shown after a few idle minutes on the home screen. Any press brings you back.")
         case .sounds: String(localized: "Quiet clicks as you move around, and a tap on the trackpad or controller.")
         case .apps: String(localized: "Add any website, Mac app or Steam game to the home screen.")
+        case .appIcon: String(localized: "How Mac TV looks in the Dock.")
         case .movies: String(localized: "Play the video files in your folders, MKV included.")
         case .dedicatedTV: String(localized: "Choose a display and start Mac TV automatically.")
         case .power: String(localized: "Keep the Mac awake for the remote, and choose what closing the lid does.")
@@ -120,6 +124,7 @@ extension SettingsPanel.Section {
             : [.wallpaper, .saverDelay, .saverClock, .saverPreview]
         case .sounds: [.audioOutput, .feedback]
         case .apps: [.addApp, .arrangeApps, .topShelfPreferences, .homeLayout, .macAppsFullScreen]
+        case .appIcon: [.appIcon]
         case .dedicatedTV: [.dedicatedTV, .preferredDisplay, .launchAtLogin, .startFullScreen]
         case .power: [.keepMacAwake, .lidOverride, .lockScreen, .screenOff, .sleepMac]
         case .about: [.version, .update, .autoUpdate, .source, .report] + (Analytics.available ? [.analytics] : [])
@@ -171,6 +176,9 @@ extension TVController {
         case .back:
             panel.open = false
             panel.row = 0
+        case .move(let direction) where row == .appIcon:
+            moveAppIcon(direction)
+            return
         case .move(.left) where !row.adjustsWithArrows:
             panel.open = false
             panel.row = 0
@@ -234,6 +242,7 @@ extension TVController {
         case .autoNext: autoNext = forward
         case .youtubeCasting: youtubeCastingEnabled = forward
         case .homeLayout: stepHomeLayout(forward: forward)
+        case .appIcon: moveAppIcon(forward ? .right : .left)
         case .keepMacAwake: keepMacAwake = forward
         case .lidOverride: lidOverride = forward
         case .analytics: Analytics.setConsent(forward, context: analyticsContext)
@@ -292,7 +301,7 @@ extension TVController {
             } else {
                 settings?.confirmingSleep = true
             }
-        case .version, .source: break
+        case .version, .source, .appIcon: break
         case .report: DiagnosticReport.copy(from: self)
         case .update: updater.activate()
         case .autoUpdate: updater.automatic.toggle()
@@ -323,6 +332,7 @@ extension TVController {
         case .apps:
             let count = services.filter { $0.kind != .settings && $0.kind != .addApp }.count
             return String(localized: "\(count) on Home · \(homeLayout.title)")
+        case .appIcon: return appIcon.title
         case .movies:
             let count = movieLibrary.folders.count
             return String(localized: "\(count) folders")
@@ -378,6 +388,7 @@ struct SettingsSheet: View {
         let rows = panel.section.rows
         guard rows.indices.contains(panel.row) else { return .list }
         let row = rows[panel.row]
+        if row == .appIcon { return .custom([.move("Choose"), .back("Close")]) }
         var actions: [HintAction] = [.moveVertical("Choose")]
         let ok: LocalizedStringResource? = (row == .sleepMac && panel.confirmingSleep) ? "Confirm" : row.okVerb
         if row.adjustsWithArrows, ok?.key == "Toggle" {
@@ -397,13 +408,18 @@ struct SettingsSheet: View {
         let heroTile = RoundedRectangle.tv(72)
         return VStack(alignment: .leading, spacing: 34) {
             Text("SETTINGS").font(.tv(.caption2, emphasized: true)).tracking(1.6).opacity(0.5)
-            Image(systemName: section.symbol)
-                .font(.system(size: 130, weight: .regular))
-                .contentTransition(.symbolEffect(.replace, options: .speed(2)))
-                .frame(width: 300, height: 300)
-                // A plain tile, not glass: Settings sits on a frosted backdrop, and glass there would read flat.
-                .background(.white.opacity(0.08), in: heroTile)
-                .overlay(heroTile.strokeBorder(.white.opacity(0.14)))
+            if section == .appIcon {
+                AppIconHero(icon: tv.appIcon, size: 300)
+            } else {
+                Image(systemName: section.symbol)
+                    .font(.system(size: 130, weight: .regular))
+                    .contentTransition(.symbolEffect(.replace, options: .speed(2)))
+                    .frame(width: 300, height: 300)
+                    // A plain tile, not glass: Settings sits on a frosted backdrop, and glass there would read flat.
+                    .background(.white.opacity(0.08), in: heroTile)
+                    .overlay(heroTile.strokeBorder(.white.opacity(0.14)))
+                    .transition(Motion.swap)
+            }
             VStack(alignment: .leading, spacing: 14) {
                 Text(section.title).font(.tv(.title2, emphasized: true))
                 Text(section.blurb).font(.tv(.caption1)).foregroundStyle(.white.opacity(0.68))
@@ -448,6 +464,8 @@ struct SettingsSheet: View {
                     wallpapers(row: index, focused: focused)
                 } else if row == .aerialCategory {
                     aerialCategories(row: index, focused: focused)
+                } else if row == .appIcon {
+                    AppIconGallery(chosen: tv.appIcon) { tv.setAppIcon($0) }
                 } else {
                     let warning = row == .sleepMac && panel.confirmingSleep
                     self.row(focused: focused, warning: warning) {
@@ -604,7 +622,7 @@ struct SettingsSheet: View {
         case .analytics:
             title("Share anonymous usage")
             SettingSwitch(on: Analytics.enabled)
-        case .wallpaper, .aerialCategory:
+        case .wallpaper, .aerialCategory, .appIcon:
             EmptyView()
         }
     }

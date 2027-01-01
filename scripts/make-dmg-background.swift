@@ -170,7 +170,7 @@ func draw(_ design: Design, scale: CGFloat, icons: Bool) -> NSBitmapImageRep {
 
     if icons {
         let iconSize: CGFloat = 128
-        for (centre, image, label) in [(appCentre, NSImage(contentsOfFile: "Assets/AppIcon.png")!, "Mac TV"),
+        for (centre, image, label) in [(appCentre, NSImage(contentsOfFile: "Assets/AppIcons/clicker.png")!, "Mac TV"),
                                        (applicationsCentre, NSWorkspace.shared.icon(forFile: "/Applications"), "Applications")] {
             let c = NSPoint(x: centre.x, y: size.height - centre.y)
             image.draw(in: NSRect(x: c.x - iconSize / 2, y: c.y - iconSize / 2, width: iconSize, height: iconSize))
