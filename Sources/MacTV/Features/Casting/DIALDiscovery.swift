@@ -312,7 +312,7 @@ final class DIALDiscovery {
     }
 
     /// Made once: a DateFormatter is costly to create, and formatting with one is thread-safe.
-    nonisolated(unsafe) private static let httpDateFormatter: DateFormatter = {
+    private static let httpDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)

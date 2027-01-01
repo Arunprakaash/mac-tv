@@ -1,8 +1,8 @@
 import SwiftUI
 
 struct PairSheet: View {
-    @Environment(\.canvasSize) private var canvas
-    @ObservedObject var tv: TVController
+    let tv: TVController
+    @Namespace private var focusSpace
 
     var body: some View {
         let links = tv.pairingGuest ? tv.remoteGuestLinks : tv.remoteLinks
@@ -10,7 +10,7 @@ struct PairSheet: View {
             // Top-aligned, so the codes stay level when one has an address to type under it.
             HStack(alignment: .top, spacing: 24) {
                 if links.isEmpty {
-                    RoundedRectangle(cornerRadius: 28).fill(.white.opacity(0.1))
+                    RoundedRectangle.tv(Radius.card).fill(.white.opacity(0.1))
                         .frame(width: 300, height: 300)
                         .overlay(Text("Connect to Wi-Fi\nor Tailscale").multilineTextAlignment(.center)
                             .font(.tv(.caption2)).opacity(0.7))
@@ -21,7 +21,7 @@ struct PairSheet: View {
                             Image(nsImage: qr).interpolation(.none).resizable()
                                 .frame(width: 260, height: 260)
                                 .padding(20)
-                                .background(.white, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                                .background(.white, in: RoundedRectangle.tv(Radius.card))
                         }
                         Text(link.label).font(.tv(.caption2)).opacity(0.8)
                         if let fallback = link.fallback {
@@ -53,10 +53,7 @@ struct PairSheet: View {
             }
             .frame(maxWidth: 760, alignment: .leading)
         }
-        .padding(56)
-        .tvPanel(in: RoundedRectangle(cornerRadius: 44, style: .continuous))
-        .foregroundStyle(.white)
-        .frame(width: canvas.width, height: canvas.height)
+        .tvSheet()
     }
 
     private var pairHints: HintSet {
@@ -69,25 +66,15 @@ struct PairSheet: View {
         }
     }
 
-    /// A row on the frosted sheet: a plain fill at rest, the white platter with dark text when focused.
     private func pairRow(_ title: String, value: String? = nil, focused: Bool,
                          action: @escaping () -> Void) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        return Button(action: action) {
-            HStack(spacing: 16) {
-                Text(title).lineLimit(1)
-                Spacer(minLength: 16)
-                if let value { Text(value).opacity(0.6) }
-            }
-            .font(.tv(.callout))
-            .padding(.horizontal, 26)
-            .frame(height: 66)
-            .foregroundStyle(focused ? .black : .white)
-            .background { if !focused { shape.fill(.white.opacity(0.07)) } }
-            .focusPlatter(shape, focused: focused, glass: false)
-            .scaleEffect(focused ? 1.03 : 1)
-            .animation(Motion.focus, value: focused)
+        HStack(spacing: 16) {
+            Text(title).lineLimit(1)
+            Spacer(minLength: 16)
+            if let value { Text(value).opacity(0.6) }
         }
-        .buttonStyle(.plain)
+        .font(.tv(.callout))
+        .focusRow(focused: focused, in: focusSpace)
+        .tvButton(focused: focused, action: action)
     }
 }

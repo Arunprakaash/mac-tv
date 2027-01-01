@@ -29,7 +29,7 @@ struct SetupFlow: Equatable {
 extension TVController {
     /// A new install: nothing paired, no apps added or removed, and setup never finished.
     var needsSetup: Bool {
-        !UserDefaults.standard.bool(forKey: "setupDone") && !phonePaired && !library.hasSavedApps
+        !preferences.setupFinished && !phonePaired && !library.hasSavedApps
     }
 
     /// The built-in apps setup offers, in home-screen order.
@@ -49,7 +49,7 @@ extension TVController {
     func finishSetup() {
         guard let flow = setup else { return }
         if !flow.onlyPrivacy {
-            UserDefaults.standard.set(true, forKey: "setupDone")
+            preferences.setupFinished = true
             let hidden = setupChoices.filter { library.isHidden($0.id) }.count
             Analytics.send(.setupFinished, ["phoneConnected": String(flow.phoneConnected), "appsHidden": String(hidden)])
         }
@@ -141,7 +141,7 @@ extension TVController {
 }
 
 struct SetupScreen: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     @Environment(\.canvasSize) private var canvas
 
     var body: some View {
@@ -226,7 +226,7 @@ struct SetupScreen: View {
             subtitle(String(localized: "Scan a code with your phone's camera. It opens a remote in the browser, with nothing to install. Add it to your home screen to keep it handy."))
             HStack(alignment: .top, spacing: 36) {
                 if tv.remoteLinks.isEmpty {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous).fill(.white.opacity(0.1))
+                    RoundedRectangle.tv(Radius.card).fill(.white.opacity(0.1))
                         .frame(width: 300, height: 300)
                         .overlay(Text("Connect to Wi-Fi\nor Tailscale").multilineTextAlignment(.center)
                             .font(.tv(.caption2)).opacity(0.7))
@@ -237,7 +237,7 @@ struct SetupScreen: View {
                             Image(nsImage: qr).interpolation(.none).resizable()
                                 .frame(width: 240, height: 240)
                                 .padding(20)
-                                .background(.white, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                                .background(.white, in: RoundedRectangle.tv(Radius.card))
                         }
                         Text(link.label).font(.tv(.caption2)).opacity(0.8)
                         if let fallback = link.fallback {
@@ -284,7 +284,7 @@ struct SetupScreen: View {
         VStack(spacing: 28) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 110))
-                .foregroundStyle(Color(hex: "#3DDC84"))
+                .foregroundStyle(Color.tvOn)
             title(String(localized: "You're all set"))
             VStack(alignment: .leading, spacing: 22) {
                 tip("person.crop.circle", String(localized: "Sign in to each app once"), String(localized: "Mac TV remembers it, like Safari. Type with your keyboard or the phone remote's keys."))
@@ -317,7 +317,7 @@ struct SetupScreen: View {
     private func tip(_ symbol: String, _ heading: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 22) {
             Image(systemName: symbol)
-                .font(.system(size: 30, weight: .semibold))
+                .font(.symbol(.medium))
                 .frame(width: 44)
             VStack(alignment: .leading, spacing: 4) {
                 Text(heading).font(.tv(.body, emphasized: true))
@@ -333,7 +333,7 @@ struct SetupScreen: View {
                 .opacity(on ? 1 : 0.4)
                 .overlay(alignment: .topTrailing) {
                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 34, weight: .semibold))
+                        .font(.symbol(.large))
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(on ? .black : .white.opacity(0.8), on ? .white : .clear)
                         .shadow(color: .black.opacity(0.4), radius: 6, y: 2)
@@ -346,8 +346,7 @@ struct SetupScreen: View {
                 .font(.tv(.caption2))
                 .opacity(focused ? 1 : 0.7)
         }
-        .contentShape(Rectangle())
-        .onTapGesture { tv.activateSetup(index) }
+        .tvButton(focused: focused) { tv.activateSetup(index) }
     }
 
     private func dots(_ flow: SetupFlow) -> some View {

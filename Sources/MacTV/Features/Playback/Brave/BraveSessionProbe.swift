@@ -7,14 +7,14 @@ import AppKit
     }
     static func start(_ url: URL) {
         Task { @MainActor in
-            let session = BrowserSession(bundleID: BrowserChoice.braveBundleID, name: "Brave")
+            let session = BrowserSession(bundleID: KnownApp.brave.bundleID, name: "Brave")
             do {
                 try await session.open(url)
                 report("Brave window opened")
                 try await session.fit(to: NSScreen.tvScreen)
                 try session.activate()
                 try await Task.sleep(for: .seconds(1))
-                if AXIsProcessTrusted() {
+                if Accessibility.isAllowed {
                     try session.handle(.nextControl)
                     try session.handle(.previousControl)
                     report("Remote browser key events submitted")

@@ -16,6 +16,12 @@ enum Motion {
     static let launchExit = Animation.smooth(duration: 0.38)
     /// A control pressed: quick, settling without a bounce.
     static let press = Animation.smooth(duration: 0.18)
+    /// Pictures giving way to one another: Top Shelf art and the screen saver.
+    static let artwork = Animation.easeInOut(duration: 1.2)
+    /// Progress filling between two ticks of the hold-to-remove timer.
+    static let holdTick = Animation.linear(duration: 1.0 / 12.0)
+    /// One turn of the launch spinner.
+    static let spin = Animation.linear(duration: 0.95)
     /// Tiles following the pointer.
     static let tilt = Animation.interactiveSpring(response: 0.25, dampingFraction: 0.85)
 
@@ -49,9 +55,10 @@ extension View {
     /// tvOS focus on a control: a solid white platter when focused, the control's glass otherwise. Tinting the
     /// glass white instead reads milky grey over dark artwork, and dark text on it loses contrast. The glass
     /// switches to `.identity` rather than going away, so focus moving never changes the view's identity.
+    /// It's interactive, as Apple asks of glass that can be pressed.
     func focusPlatter<S: InsettableShape>(_ shape: S, focused: Bool, color: Color = .white, glass: Bool = true) -> some View {
         background { shape.fill(color).opacity(focused ? 1 : 0) }
-            .tvGlass(in: shape, enabled: glass && !focused)
+            .tvGlass(in: shape, interactive: true, enabled: glass && !focused)
     }
 
     /// A plain panel for sheets that sit on the frosted backdrop. Glass there would have only blur to

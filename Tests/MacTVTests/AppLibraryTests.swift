@@ -6,15 +6,6 @@ import Testing
 @Suite @MainActor
 struct AppLibraryTests {
     // Keep fixtures in the project rather than the system temporary directory or Documents.
-    private func withFolder(_ body: (URL) throws -> Void) throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try body(folder)
-    }
-
     @Test
     func macAppIconSavesEvenWhenBrandColourIsMissing() throws {
         try withFolder { folder in
@@ -43,7 +34,7 @@ struct AppLibraryTests {
             let legacy = #"{"added":[{"id":"user-legacy","name":"Legacy","url":"https://example.com"}],"hidden":["netflix"]}"#
             try Data(legacy.utf8).write(to: folder.appendingPathComponent("apps.json"))
             let library = AppLibrary(folder: folder)
-            #expect(library.hasHiddenBuiltIns)
+            #expect(library.isHidden("netflix"))
             #expect(!library.services().contains { $0.id == "netflix" })
             #expect(library.services().contains { $0.id == "user-legacy" })
             #expect(library.setHidden("netflix", false))
@@ -85,13 +76,9 @@ struct AppLibraryTests {
             let before = library.services().map(\.id)
             for id in ["missing", "add-app", "settings"] {
                 #expect(!library.setPinned(id, true))
-                #expect(!library.canMove(id, by: -1))
                 #expect(!library.move(id, by: -1))
             }
-            #expect(!library.canMove("netflix", by: -1))
-            #expect(!library.canMove("netflix", by: 1))
             #expect(!library.move("netflix", by: 1))
-            #expect(!library.canMove("youtube", by: -1))
             #expect(!library.move("youtube", by: -1))
             #expect(library.services().map(\.id) == before)
             #expect(Array(before.suffix(2)) == ["add-app", "settings"])
@@ -149,7 +136,6 @@ struct AppLibraryTests {
             #expect(Array(ids.prefix(2)) == ["youtube", "netflix"])
             #expect(Set(ids).count == ids.count)
             for offset in [Int.min, -2, 0, 2, Int.max] {
-                #expect(!library.canMove("youtube", by: offset))
                 #expect(!library.move("youtube", by: offset))
             }
             #expect(library.services().map(\.id) == ids)
@@ -335,7 +321,7 @@ struct AppLibraryTests {
             #expect(!library.remove("netflix"))
             #expect(!library.setHidden("youtube", true))
             #expect(library.services().map(\.id) == before)
-            #expect(!library.hasHiddenBuiltIns)
+            #expect(!library.isHidden("netflix") && !library.isHidden("youtube"))
             #expect(FileManager.default.fileExists(atPath: library.iconFile(for: added.id).path))
 
             let tv = TVController(library: library)
@@ -367,11 +353,11 @@ struct AppLibraryTests {
             #expect(remove(#"{"id":"\#(added.id)"}"#) == "200 OK")
             #expect(!tv.services.contains { $0.id == added.id })
             #expect(!FileManager.default.fileExists(atPath: tv.library.iconFile(for: added.id).path))
-            #expect(!tv.library.hasHiddenBuiltIns)
+            #expect(!tv.library.isHidden(added.id))
 
             #expect(remove(#"{"id":"netflix"}"#) == "200 OK")
             #expect(!tv.services.contains { $0.id == "netflix" })
-            #expect(tv.library.hasHiddenBuiltIns)
+            #expect(tv.library.isHidden("netflix"))
             #expect(remove(#"{"id":"netflix"}"#) == "400 Bad Request")
             #expect(tv.library.setHidden("netflix", false))
             tv.reloadServices()

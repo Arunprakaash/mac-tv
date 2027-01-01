@@ -13,7 +13,7 @@ struct SubtitleSupportTests {
     }
 
     @Test func uploadStaysInAppFolderAndRejectsInvalidContent() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("work/tests").appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let root = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = root.appendingPathComponent("Subtitles", isDirectory: true)
         let support = SubtitleSupport(folder: folder)

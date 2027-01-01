@@ -162,10 +162,8 @@ extension TVController {
     /// True while Select is held on Remove (tests and UI).
     var isHoldingRemove: Bool { removeHoldTimer != nil }
 
-    /// Commits an in-progress hold immediately (tests).
-    func finishRemoveHold() { commitRemoveHold() }
-
-    private func commitRemoveHold() {
+    /// Removes the app without waiting for the rest of the hold.
+    func commitRemoveHold() {
         guard let id = removeHoldID else { return }
         removeHoldTimer?.invalidate()
         removeHoldTimer = nil
@@ -186,7 +184,7 @@ extension TVController {
 }
 
 struct AppOrganizerSheet: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     @Environment(\.canvasSize) private var canvas
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -210,7 +208,7 @@ struct AppOrganizerSheet: View {
                         }
                         if apps.isEmpty {
                             Text("Add an app to start arranging your home screen.")
-                                .font(.system(size: 26)).padding(40)
+                                .font(.tv(.body)).padding(40)
                         }
                     }
                     .padding(8)
@@ -229,11 +227,7 @@ struct AppOrganizerSheet: View {
                 .back("Close"),
             ])
         }
-        .padding(48)
-        .frame(width: 1340, alignment: .leading)
-        .tvPanel(in: RoundedRectangle(cornerRadius: 44, style: .continuous))
-        .foregroundStyle(.white)
-        .frame(width: canvas.width, height: canvas.height)
+        .tvSheet(width: 1356)
         .onDisappear { tv.cancelRemoveHold() }
     }
 
@@ -252,16 +246,16 @@ struct AppOrganizerSheet: View {
         let pinned = tv.isPinned(service.id)
         return HStack(spacing: 16) {
             Text("\(position)")
-                .font(.system(size: 22, weight: .semibold)).monospacedDigit()
+                .font(.tv(.caption2)).monospacedDigit()
                 .foregroundStyle(.white.opacity(0.55)).frame(width: 38)
             Button {
                 tv.cancelRemoveHold()
                 tv.organizer?.selectedID = service.id
             } label: {
                 HStack(spacing: 14) {
-                    Text(service.name).font(.system(size: 27, weight: .semibold)).lineLimit(1)
+                    Text(service.name).font(.tv(.body)).lineLimit(1)
                     if pinned {
-                        Image(systemName: "star.fill").font(.system(size: 20)).foregroundStyle(.yellow)
+                        Image(systemName: "star.fill").font(.symbol(.small)).foregroundStyle(.yellow)
                             .accessibilityLabel("Favourite")
                     }
                     Spacer(minLength: 0)
@@ -279,12 +273,12 @@ struct AppOrganizerSheet: View {
         }
         .padding(.horizontal, 20).padding(.vertical, 18)
         .background {
-            RoundedRectangle(cornerRadius: 22)
+            RoundedRectangle.tv(Radius.row)
                 .fill(.white.opacity(selected ? 0.13 : 0.05))
                 .animation(reduceMotion ? nil : Motion.focus, value: selected)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 22)
+            RoundedRectangle.tv(Radius.row)
                 .strokeBorder(.white.opacity(selected ? 0.5 : 0), lineWidth: 2)
                 .animation(reduceMotion ? nil : Motion.focus, value: selected)
                 .allowsHitTesting(false)
@@ -299,10 +293,10 @@ struct AppOrganizerSheet: View {
             tv.activateOrganizerAction(action, for: service.id)
         } label: {
             Label(title, systemImage: symbol)
-                .font(.system(size: 22, weight: .semibold))
-                .frame(width: 132, height: 54)
+                .font(.tv(.caption2))
+                .frame(width: 136, height: 54)
                 .foregroundStyle(focused ? .black : .white)
-                .background(focused ? .white : .white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+                .background(focused ? .white : .white.opacity(0.1), in: RoundedRectangle.tv(Radius.button))
                 .opacity(enabled ? 1 : 0.35)
         }
         .buttonStyle(.plain)
@@ -315,19 +309,19 @@ struct AppOrganizerSheet: View {
         let focused = tv.organizer?.selectedID == service.id && tv.organizer?.action == .remove
         let progress = (tv.organizer?.selectedID == service.id) ? tv.removeHoldProgress : 0
         let holding = progress > 0
-        let ring = Color(hex: "#FF453A").opacity(0.45 + 0.55 * Double(progress))
+        let ring = Color.tvDestructive.opacity(0.45 + 0.55 * Double(progress))
         return Image(systemName: "trash")
-            .font(.system(size: 22, weight: .semibold))
+            .font(.symbol(.small))
             .frame(width: 54, height: 54)
-            .foregroundStyle(focused || holding ? Color(hex: "#FF453A") : .white)
-            .background(focused || holding ? .white : .white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+            .foregroundStyle(focused || holding ? Color.tvDestructive : .white)
+            .background(focused || holding ? .white : .white.opacity(0.1), in: RoundedRectangle.tv(Radius.button))
             .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle.tv(Radius.button)
                     .trim(from: 0, to: progress)
                     .stroke(ring, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     // Glides between the hold timer's ticks instead of stepping.
-                    .animation(holding ? .linear(duration: 1.0 / 12.0) : nil, value: progress)
+                    .animation(holding ? Motion.holdTick : nil, value: progress)
             }
             .overlay {
                 // AppKit press tracking: SwiftUI Button/ScrollView drop isPressed on redraw.

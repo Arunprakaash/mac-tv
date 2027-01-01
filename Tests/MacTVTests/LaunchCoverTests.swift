@@ -8,8 +8,7 @@ import Testing
     private func withTV(_ body: (TVController) throws -> Void) throws {
         _ = NSApplication.shared
         AudioCoordinator.readVolume = { VolumeLevel(level: 50, muted: false) }
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)", isDirectory: true)
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         try body(TVController(library: AppLibrary(folder: folder)))
     }

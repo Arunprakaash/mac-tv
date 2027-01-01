@@ -109,16 +109,7 @@ extension TVController {
     // MARK: Keys for Mac apps and Steam games
 
     func forwardToFrontApp(_ command: RemoteCommand) {
-        let code: CGKeyCode
         switch command {
-        case .move(.left): code = 123
-        case .move(.right): code = 124
-        case .move(.down): code = 125
-        case .move(.up): code = 126
-        case .select: code = 36
-        case .back: code = 53
-        case .playPause: code = 49
-        case .deleteBackward: code = 51
         case .text(let text):
             guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
             for character in text {
@@ -129,9 +120,8 @@ extension TVController {
                     event.postToPid(pid)
                 }
             }
-            return
-        default: return
+        default:
+            if let key = command.keyCode { SystemControl.postKeyToFrontApp(key) }
         }
-        SystemControl.postKeyToFrontApp(code)
     }
 }

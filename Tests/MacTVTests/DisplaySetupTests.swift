@@ -7,8 +7,8 @@ import Testing
 @Suite @MainActor struct DisplaySetupTests {
     @Test func selectionMovesTheWindowOutsideDedicatedModeAndRejectsDisconnectedIDs() async throws {
         _ = NSApplication.shared
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/displays-\(UUID().uuidString)")
+        let root = TestFolder.project
+        let folder = TestFolder.path("displays")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let suite = "MacTV.DisplayTests.\(UUID().uuidString)"

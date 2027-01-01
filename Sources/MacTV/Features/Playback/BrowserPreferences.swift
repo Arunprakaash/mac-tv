@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import UniformTypeIdentifiers
 
 /// A website player choice belongs to the Mac TV profile, not the system browser.
@@ -7,14 +8,12 @@ enum BrowserChoice: Hashable {
     /// Another browser installed on this Mac, by bundle id.
     case app(String)
 
-    static let braveBundleID = "com.brave.Browser"
-
     /// Stored values "embedded" and "brave" from earlier versions still load; any other value is a bundle id.
     init?(rawValue: String) {
         switch rawValue {
         case "": return nil
         case "embedded": self = .embedded
-        case "brave", Self.braveBundleID: self = .brave
+        case "brave", KnownApp.brave.bundleID: self = .brave
         default: self = .app(rawValue)
         }
     }
@@ -70,23 +69,28 @@ enum BrowserDiscovery {
     }
 }
 
-struct BrowserPreferences {
+/// Each profile's website player, saved in UserDefaults.
+@MainActor
+@Observable
+final class BrowserPreferences {
     private let defaults: UserDefaults
-    private let key = "websitePlayerByProfile"
+    private static let key = "websitePlayerByProfile"
+    /// Profile id to `BrowserChoice`'s raw value.
+    private var choices: [String: String] {
+        didSet { defaults.set(choices, forKey: Self.key) }
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        choices = defaults.dictionary(forKey: Self.key) as? [String: String] ?? [:]
     }
 
     /// The built-in player until someone chooses a browser: installing one never switches a profile on its own.
     func choice(for profileID: String) -> BrowserChoice {
-        let choices = defaults.dictionary(forKey: key) as? [String: String] ?? [:]
-        return choices[profileID].flatMap(BrowserChoice.init(rawValue:)) ?? .embedded
+        choices[profileID].flatMap(BrowserChoice.init(rawValue:)) ?? .embedded
     }
 
     func setChoice(_ choice: BrowserChoice, for profileID: String) {
-        var choices = defaults.dictionary(forKey: key) as? [String: String] ?? [:]
         choices[profileID] = choice.rawValue
-        defaults.set(choices, forKey: key)
     }
 }

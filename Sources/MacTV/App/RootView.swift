@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Home stays mounted under the launch cover so cancel can reveal it again without rebuilding.
@@ -85,7 +85,7 @@ struct RootView: View {
                     if tv.screensaver {
                         TVCanvas { Screensaver() }
                             .ignoresSafeArea()
-                            .transition(.opacity.animation(.easeInOut(duration: 1.2)))
+                            .transition(.opacity.animation(Motion.artwork))
                     }
                 }
             } else if showsMoviesScreen {
@@ -98,7 +98,7 @@ struct RootView: View {
                 if tv.screensaver {
                     TVCanvas { Screensaver() }
                         .ignoresSafeArea()
-                        .transition(.opacity.animation(.easeInOut(duration: 1.2)))
+                        .transition(.opacity.animation(Motion.artwork))
                 }
             }
 
@@ -130,13 +130,13 @@ struct RootView: View {
         .background(Color.black.ignoresSafeArea())
         .animation(Motion.appear, value: tv.sheets.open)
         .animation(Motion.appear, value: tv.movies != nil)
-        .animation(.easeInOut(duration: 1.2), value: tv.screensaver)
+        .animation(Motion.artwork, value: tv.screensaver)
     }
 }
 
 /// Draws the open sheets, bottom to top. Only the top one takes the pointer and VoiceOver.
 struct ModalSheetRouter: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {

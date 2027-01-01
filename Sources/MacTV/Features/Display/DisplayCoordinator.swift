@@ -1,44 +1,46 @@
 import AppKit
 import IOKit.ps
 import IOKit.pwr_mgt
+import Observation
 
 /// Manages display power assertions, lid sleep overrides, and external screen configuration.
 @MainActor
-final class DisplayCoordinator: ObservableObject {
-    weak var tv: TVController?
+@Observable
+final class DisplayCoordinator {
+    @ObservationIgnored weak var tv: TVController?
     weak var tvMode: TVMode?
 
     private let keepAwake = KeepAwake()
     private let macAwake = KeepAwake(kIOPMAssertionTypePreventUserIdleSystemSleep)
-    private var powerTimer: Timer?
-    private var powerSource: CFRunLoopSource?
-    private var wakeObserver: NSObjectProtocol?
-    private var sleepObserver: NSObjectProtocol?
-    private var screensObserver: NSObjectProtocol?
-    private var lockObserver: NSObjectProtocol?
-    private var unlockObserver: NSObjectProtocol?
-    private var activeObserver: NSObjectProtocol?
-    private var lidGuard: Process?
+    @ObservationIgnored private var powerTimer: Timer?
+    @ObservationIgnored private var powerSource: CFRunLoopSource?
+    @ObservationIgnored private var wakeObserver: NSObjectProtocol?
+    @ObservationIgnored private var sleepObserver: NSObjectProtocol?
+    @ObservationIgnored private var screensObserver: NSObjectProtocol?
+    @ObservationIgnored private var lockObserver: NSObjectProtocol?
+    @ObservationIgnored private var unlockObserver: NSObjectProtocol?
+    @ObservationIgnored private var activeObserver: NSObjectProtocol?
+    @ObservationIgnored private var lidGuard: Process?
     private static let lowBattery = 20
 
-    @Published private(set) var power = PowerStatus()
-    @Published private(set) var lidSleepOff = false
-    @Published private(set) var displaysSleeping = false
-    @Published private(set) var screenLocked = false
-    private var lastDisplayWakeRequest = -Double.infinity
+    private(set) var power = PowerStatus()
+    private(set) var lidSleepOff = false
+    private(set) var displaysSleeping = false
+    private(set) var screenLocked = false
+    @ObservationIgnored private var lastDisplayWakeRequest = -Double.infinity
 
     /// Probes injected in tests so wake and lock handling don't depend on the host Mac's live state.
-    var displayWake: () -> Bool = { SystemControl.displayOn() }
-    var checkDisplaysAsleep: () -> Bool = { DisplayPower.anyDisplayAsleep() }
-    var checkScreenLocked: () -> Bool = { DisplayPower.isScreenLocked() }
-    var readScreenLockPolicy: () -> DisplayPower.ScreenLockPolicy = { DisplayPower.ScreenLockPolicy.current() } {
+    @ObservationIgnored var displayWake: () -> Bool = { SystemControl.displayOn() }
+    @ObservationIgnored var checkDisplaysAsleep: () -> Bool = { DisplayPower.anyDisplayAsleep() }
+    @ObservationIgnored var checkScreenLocked: () -> Bool = { DisplayPower.isScreenLocked() }
+    @ObservationIgnored var readScreenLockPolicy: () -> DisplayPower.ScreenLockPolicy = { DisplayPower.ScreenLockPolicy.current() } {
         didSet { screenLockPolicyCache = nil }
     }
-    var readNetworkWakeInfo: () -> DisplayPower.NetworkWakeInfo = { DisplayPower.NetworkWakeInfo.current() } {
+    @ObservationIgnored var readNetworkWakeInfo: () -> DisplayPower.NetworkWakeInfo = { DisplayPower.NetworkWakeInfo.current() } {
         didSet { networkWakeCache = nil }
     }
-    private var screenLockPolicyCache: (policy: DisplayPower.ScreenLockPolicy, at: Date)?
-    private var networkWakeCache: (info: DisplayPower.NetworkWakeInfo, at: Date)?
+    @ObservationIgnored private var screenLockPolicyCache: (policy: DisplayPower.ScreenLockPolicy, at: Date)?
+    @ObservationIgnored private var networkWakeCache: (info: DisplayPower.NetworkWakeInfo, at: Date)?
 
     private let preferences: Preferences
 
@@ -127,9 +129,9 @@ final class DisplayCoordinator: ObservableObject {
     }
 
     func invalidateSystemCaches() {
-        screenLockPolicyCache = nil
-        networkWakeCache = nil
-        objectWillChange.send()
+        withMutation(keyPath: \.screenLockPolicy) { screenLockPolicyCache = nil }
+        withMutation(keyPath: \.networkWakeInfo) { networkWakeCache = nil }
+        tvMode?.loginItemsMayHaveChanged()
     }
 
     func refreshPower() {
@@ -227,7 +229,9 @@ final class DisplayCoordinator: ObservableObject {
         screenLocked || checkScreenLocked()
     }
 
+    /// Read from macOS and kept for 30 seconds, so Observation is told by hand when it may have changed.
     var screenLockPolicy: DisplayPower.ScreenLockPolicy {
+        access(keyPath: \.screenLockPolicy)
         if let cached = screenLockPolicyCache, Date().timeIntervalSince(cached.at) < 30 {
             return cached.policy
         }
@@ -236,7 +240,9 @@ final class DisplayCoordinator: ObservableObject {
         return policy
     }
 
+    /// Kept and observed the same way as `screenLockPolicy`.
     var networkWakeInfo: DisplayPower.NetworkWakeInfo {
+        access(keyPath: \.networkWakeInfo)
         if let cached = networkWakeCache, Date().timeIntervalSince(cached.at) < 30 {
             return cached.info
         }
@@ -273,14 +279,6 @@ final class DisplayCoordinator: ObservableObject {
 
     func resetPairingFocus() {
         tvMode?.resetPairingFocus()
-    }
-
-    /// Report current connected displays and refresh rates.
-    var displayDiagnostics: [(name: String, width: Int, height: Int, refreshRate: Double)] {
-        NSScreen.screens.compactMap { screen in
-            guard let mode = CGDisplayCopyDisplayMode(screen.displayID) else { return nil }
-            return (screen.localizedName, mode.pixelWidth, mode.pixelHeight, mode.refreshRate)
-        }
     }
 }
 

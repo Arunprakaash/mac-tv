@@ -10,8 +10,7 @@ struct OnScreenKeyboardFocusTests {
     }
 
     @Test func adderWebsiteFieldsCountAsTyping() {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         let tv = TVController(library: AppLibrary(folder: folder))
 
@@ -28,8 +27,7 @@ struct OnScreenKeyboardFocusTests {
     }
 
     @Test func openKeyboardOnSelectOnlyWithControllerInputOnTypingField() {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         let tv = TVController(library: AppLibrary(folder: folder))
 
@@ -54,8 +52,7 @@ struct OnScreenKeyboardFocusTests {
     }
 
     @Test func stepKeyboardLayoutGoesBothWays() {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         let tv = TVController(library: AppLibrary(folder: folder))
         tv.keyboardLayout = .qwerty
@@ -74,8 +71,7 @@ struct OnScreenKeyboardFocusTests {
     }
 
     @Test func webAutoShowOnlyWhenControllerIsActiveInput() {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         let tv = TVController(library: AppLibrary(folder: folder))
         // Adder counts as a typing surface for canShow; webTyping drives auto-show.
@@ -96,8 +92,7 @@ struct OnScreenKeyboardFocusTests {
     }
 
     @Test func profileNamingMoveBetweenFieldAndCreate() {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         let tv = TVController(library: AppLibrary(folder: folder))
         tv.controller = ControllerInfo(name: "Pad")
@@ -119,8 +114,7 @@ struct OnScreenKeyboardFocusTests {
     }
 
     @Test func phoneTypingStillReachesTheFieldWhileTheKeyboardIsOpen() {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         let tv = TVController(library: AppLibrary(folder: folder))
         tv.adder = AppAdder(tab: .website, row: 1)

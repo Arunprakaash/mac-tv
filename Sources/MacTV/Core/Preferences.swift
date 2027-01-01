@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// The viewer's settings, saved in UserDefaults under the keys Mac TV has always used.
 ///
@@ -6,7 +7,8 @@ import Foundation
 /// changed: the TV, the phone remote or Control Center. Features keep their own rules on top, like
 /// which screen saver delays are allowed; this only stores the values.
 @MainActor
-final class Preferences: ObservableObject {
+@Observable
+final class Preferences {
     static let shared = Preferences()
 
     private let defaults: UserDefaults
@@ -36,6 +38,11 @@ final class Preferences: ObservableObject {
                 languageCode: Locale.current.language.languageCode?.identifier
             ).rawValue
         autoShowOnScreenKeyboard = defaults.object(forKey: Key.autoShowOnScreenKeyboard) as? Bool ?? true
+        setupFinished = defaults.bool(forKey: Key.setupFinished)
+        phonePaired = defaults.bool(forKey: Key.phonePaired)
+        phonePort = defaults.integer(forKey: Key.phonePort)
+        restartedForUpdate = defaults.bool(forKey: Key.restartedForUpdate)
+        announcedUpdate = defaults.string(forKey: Key.announcedUpdate)
         showPairingAtLaunch = defaults.object(forKey: Key.showPairingAtLaunch) as? Bool ?? true
         // Pages stays off until the viewer picks it (Scroll is the familiar dock + grid).
         homeLayout = defaults.string(forKey: Key.homeLayout) ?? HomeLayout.scroll.rawValue
@@ -47,67 +54,81 @@ final class Preferences: ObservableObject {
     // MARK: Watching
 
     /// Press the players' own Skip Intro and Skip Recap buttons.
-    @Published var autoSkip: Bool { didSet { save(autoSkip, Key.autoSkip) } }
+    var autoSkip: Bool { didSet { save(autoSkip, Key.autoSkip) } }
     /// Press Next Episode when the player offers it.
-    @Published var autoNext: Bool { didSet { save(autoNext, Key.autoNext) } }
+    var autoNext: Bool { didSet { save(autoNext, Key.autoNext) } }
     /// Advertise Mac TV on the local network over DIAL so phones can cast from the YouTube app.
-    @Published var youtubeCastingEnabled: Bool { didSet { save(youtubeCastingEnabled, Key.youtubeCastingEnabled) } }
+    var youtubeCastingEnabled: Bool { didSet { save(youtubeCastingEnabled, Key.youtubeCastingEnabled) } }
 
     // MARK: Power
 
     /// Keep the Mac from sleeping on its own while Mac TV is open, so the remote can reach it.
-    @Published var keepMacAwake: Bool { didSet { save(keepMacAwake, Key.keepMacAwake) } }
+    var keepMacAwake: Bool { didSet { save(keepMacAwake, Key.keepMacAwake) } }
     /// Keep running with the lid closed, even on battery or without a TV connected.
-    @Published var lidOverride: Bool { didSet { save(lidOverride, Key.lidOverride) } }
+    var lidOverride: Bool { didSet { save(lidOverride, Key.lidOverride) } }
 
     // MARK: Sounds
 
-    @Published var navigationSounds: Bool { didSet { save(navigationSounds, Key.navigationSounds) } }
+    var navigationSounds: Bool { didSet { save(navigationSounds, Key.navigationSounds) } }
     /// 0 to 1.
-    @Published var navigationSoundVolume: Float { didSet { save(navigationSoundVolume, Key.navigationSoundVolume) } }
+    var navigationSoundVolume: Float { didSet { save(navigationSoundVolume, Key.navigationSoundVolume) } }
+
+    // MARK: Setup and the phone remote
+
+    /// First-run setup was finished.
+    var setupFinished: Bool { didSet { save(setupFinished, Key.setupFinished) } }
+    /// A phone has connected as a remote at some point.
+    var phonePaired: Bool { didSet { save(phonePaired, Key.phonePaired) } }
+    /// The port paired phones last reached the remote on; 0 until one has.
+    var phonePort: Int { didSet { save(phonePort, Key.phonePort) } }
 
     // MARK: Updates and analytics
 
-    @Published var automaticUpdates: Bool { didSet { save(automaticUpdates, Key.automaticUpdates) } }
+    /// Set just before an automatic update restarts Mac TV, so the new copy can pick up where it was.
+    var restartedForUpdate: Bool { didSet { save(restartedForUpdate, Key.restartedForUpdate) } }
+    /// The last version the home screen announced, so each is announced once.
+    var announcedUpdate: String? { didSet { save(announcedUpdate, Key.announcedUpdate) } }
+
+    var automaticUpdates: Bool { didSet { save(automaticUpdates, Key.automaticUpdates) } }
     /// `Analytics.Consent`'s raw value; nil until the viewer has been asked.
-    @Published var analyticsConsent: String? { didSet { save(analyticsConsent, Key.analyticsConsent) } }
+    var analyticsConsent: String? { didSet { save(analyticsConsent, Key.analyticsConsent) } }
 
     // MARK: Screen saver
 
     /// `ScreenSaverSettings.Wallpaper`'s raw value; nil for the default.
-    @Published var saverWallpaper: String? { didSet { save(saverWallpaper, Key.saverWallpaper) } }
+    var saverWallpaper: String? { didSet { save(saverWallpaper, Key.saverWallpaper) } }
     /// Minutes; nil for the default.
-    @Published var saverDelay: Int? { didSet { save(saverDelay, Key.saverDelay) } }
-    @Published var saverClock: Bool { didSet { save(saverClock, Key.saverClock) } }
+    var saverDelay: Int? { didSet { save(saverDelay, Key.saverDelay) } }
+    var saverClock: Bool { didSet { save(saverClock, Key.saverClock) } }
     /// A live wallpaper category's id; nil plays all of them.
-    @Published var saverAerialCategory: String? { didSet { save(saverAerialCategory, Key.saverAerialCategory) } }
+    var saverAerialCategory: String? { didSet { save(saverAerialCategory, Key.saverAerialCategory) } }
     /// The Your Photos folder's path; nil for Pictures.
-    @Published var saverPhotos: String? { didSet { save(saverPhotos, Key.saverPhotos) } }
+    var saverPhotos: String? { didSet { save(saverPhotos, Key.saverPhotos) } }
 
     // MARK: Dedicated TV
 
-    @Published var dedicatedTVMode: Bool { didSet { save(dedicatedTVMode, Key.dedicatedTVMode) } }
+    var dedicatedTVMode: Bool { didSet { save(dedicatedTVMode, Key.dedicatedTVMode) } }
     /// The display Mac TV moves to; nil picks one automatically.
-    @Published var preferredTVDisplay: String? { didSet { save(preferredTVDisplay, Key.preferredTVDisplay) } }
+    var preferredTVDisplay: String? { didSet { save(preferredTVDisplay, Key.preferredTVDisplay) } }
 
     // MARK: Full screen
 
     /// Mac TV's window goes full screen when it opens, without the rest of TV mode.
-    @Published var startFullScreen: Bool { didSet { save(startFullScreen, Key.startFullScreen) } }
+    var startFullScreen: Bool { didSet { save(startFullScreen, Key.startFullScreen) } }
     /// Mac apps opened from the home screen go full screen, like games do.
-    @Published var macAppsFullScreen: Bool { didSet { save(macAppsFullScreen, Key.macAppsFullScreen) } }
+    var macAppsFullScreen: Bool { didSet { save(macAppsFullScreen, Key.macAppsFullScreen) } }
 
     // MARK: Controller
 
     /// `OnScreenKeyboardState.Layout` raw value: `qwerty` or `qwertz`.
-    @Published var keyboardLayout: String { didSet { save(keyboardLayout, Key.keyboardLayout) } }
+    var keyboardLayout: String { didSet { save(keyboardLayout, Key.keyboardLayout) } }
     /// Open the controller keyboard when a text field gains focus.
-    @Published var autoShowOnScreenKeyboard: Bool { didSet { save(autoShowOnScreenKeyboard, Key.autoShowOnScreenKeyboard) } }
+    var autoShowOnScreenKeyboard: Bool { didSet { save(autoShowOnScreenKeyboard, Key.autoShowOnScreenKeyboard) } }
     /// Show the phone-remote pairing sheet when Mac TV launches.
-    @Published var showPairingAtLaunch: Bool { didSet { save(showPairingAtLaunch, Key.showPairingAtLaunch) } }
+    var showPairingAtLaunch: Bool { didSet { save(showPairingAtLaunch, Key.showPairingAtLaunch) } }
 
     /// `HomeLayout` raw value: `scroll` or `pages`.
-    @Published var homeLayout: String { didSet { save(homeLayout, Key.homeLayout) } }
+    var homeLayout: String { didSet { save(homeLayout, Key.homeLayout) } }
 
     private func save(_ value: Any?, _ key: String) {
         if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
@@ -121,6 +142,11 @@ final class Preferences: ObservableObject {
         static let navigationSounds = "uiFeedback"
         static let navigationSoundVolume = "uiFeedbackVolume"
         static let automaticUpdates = "automaticUpdates"
+        static let setupFinished = "setupDone"
+        static let phonePaired = "phonePaired"
+        static let phonePort = "remotePort"
+        static let restartedForUpdate = "restartedForUpdate"
+        static let announcedUpdate = "updateNoticeShown"
         static let analyticsConsent = "analyticsConsent"
         static let saverWallpaper = "saverWallpaper"
         static let saverDelay = "saverDelay"

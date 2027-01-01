@@ -3,15 +3,7 @@ import Foundation
 import Testing
 @testable import MacTV
 
-@Suite @MainActor struct V09IntegrationTests {
-    private func withFolder(_ body: (URL) throws -> Void) throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try body(folder)
-    }
-
+@Suite @MainActor struct ProfilesAndSheetsTests {
     @Test func profilesKeepIndependentPinsOrderAndAppIdentifiers() throws {
         try withFolder { folder in
             let first = AppLibrary(folder: folder)
@@ -96,9 +88,7 @@ import Testing
             let image = NSImage(size: NSSize(width: 8, height: 8), flipped: false) { rect in
                 NSColor.red.setFill(); NSBezierPath(rect: rect).fill(); return true
             }
-            let tiff = try #require(image.tiffRepresentation)
-            let bitmap = try #require(NSBitmapImageRep(data: tiff))
-            let png = try #require(bitmap.representation(using: .png, properties: [:]))
+            let png = try #require(image.pngData)
             tv.useIcon(png, for: app.id, in: original)
             #expect(FileManager.default.fileExists(atPath: original.iconFile(for: app.id).path))
             #expect(!active.containsAddedApp(app.id))

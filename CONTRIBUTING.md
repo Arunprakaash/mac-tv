@@ -34,7 +34,9 @@ swift scripts/make-icon.swift    # redraws Assets/AppIcon.png and .icns
 swift test --disable-xctest              # Swift tests (Swift 6 or newer)
 node Tests/WebPlayback/bridge.test.cjs   # web player bridge
 node Tests/WebPlayback/touchpad.test.cjs # phone touchpad transport
+node Tests/WebPlayback/stillmouse.test.cjs # which mouse moves reach a website
 node Tests/WebPlayback/address.test.cjs  # phone website address entry
+node Tests/WebPlayback/players.test.cjs  # phone website player choices
 node Tests/WebPlayback/transport.test.cjs # phone request deadlines and queues
 node Tests/WebPlayback/reconnect.test.cjs # phone finding the Mac at another address
 node Tests/WebPlayback/wake.test.cjs     # phone display wake and Lock Screen settings
@@ -43,6 +45,7 @@ node Tests/WebPlayback/localization.test.cjs # phone text is translated
 node Tests/WebPlayback/layout.test.cjs    # phone layout (needs Chrome or Brave, or BROWSER_BIN); MACTV_LANGUAGE=zh-Hans for Chinese
 node Tests/WebPlayback/states.test.cjs    # every state of the phone remote, on four phones (same browser needs)
 node Tests/WebPlayback/flows.test.cjs     # phone remote used with real touches (same browser needs)
+MACTV_PERF=1 swift test -c release -Xswiftc -enable-testing --filter PerformanceProbe   # how long the home screen takes to answer a press
 ```
 
 Some Swift 6.4 Command Line Tools installs have a [TestingMacros loading issue](https://github.com/swiftlang/swift-build/issues/1870). If the plugin is reported missing:
@@ -52,13 +55,19 @@ swift test --disable-xctest -Xswiftc -load-plugin-library \
   -Xswiftc "$(xcode-select -p)/usr/lib/swift/host/plugins/testing/libTestingMacros.dylib"
 ```
 
+A Swift test that needs files uses `withFolder` or `TestFolder`, and its own `Preferences`, so it never touches yours.
+
 Built-in checks, run on the app's binary:
 
 - `--diagnostics` prints the diagnostics report (the one Settings › About copies).
 - `--selftest-drm` prints the DRM systems available.
 - `--open-website <url>` opens a page in the website player at launch.
 - `--selftest-brave <url>` opens and closes a test Brave window, and checks input if Accessibility is allowed.
-- `--export-tiles <folder>` renders the dock tiles, and `--export-home <folder>` the home screen.
+- `--fullscreen-test <bundleID>` opens an app and puts it in full screen, as Mac TV does with a game.
+- `--movie-probe <file> [frame.jpg]` prints what Mac TV makes of a video file, and saves the frame a poster would use.
+- `--setup` shows first-run setup again.
+- `--export-tiles <folder>` renders the dock tiles, `--export-home <folder>` the home screen, Settings and setup, and `--export-sounds <folder>` the interface sounds.
+- `--steam-games` lists the Steam games found, and `--steam-tile <appID> <file.png>` renders one's tile.
 - `--seed-steam-shelf` adds five well-known Steam games (and their Top Shelf art) to your home screen for artwork checks; they need not be installed, and stay until you remove them.
 - `--export-remote <file.png> [apps|controls]` renders the phone remote. Needs Mac TV running and `MACTV_REMOTE_CODE` set to its current pairing PIN.
 
@@ -66,16 +75,20 @@ Built-in checks, run on the app's binary:
 
 One Swift package, one app target, organised by feature:
 
-- `Sources/MacTV/App`: the entry point, `TVController` (the app's state and input routing), `SheetStack` (which sheets are open, and which is on top), `Notices` (toasts, the volume indicator and controller banners), TV mode, `RootView` and the built-in self tests.
-- `Sources/MacTV/Core`: app-wide services with no screen of their own: `Preferences` (every setting, published), system controls, sounds, logging and the diagnostics report, analytics and updates.
-- `Sources/MacTV/DesignSystem`: the Apple TV look shared by every screen: type scale, Liquid Glass, motion and the TV canvas.
+- `Sources/MacTV/App`: the entry point and `AppDelegate`, `LauncherInput` (the Mac's keyboard, trackpad and mouse), `CommandLineTools` (the checks above), `TVController` (the app's state and input routing), `SheetStack` (which sheets are open, and which is on top), `Notices` (toasts, the volume indicator and controller banners), TV mode, and `RootView`.
+- `Sources/MacTV/Core`: app-wide services with no screen of their own: `Preferences` (every setting), `KnownApp` (the other apps Mac TV knows, by bundle ID), `KeyCode`, `Accessibility` (moving and pressing things in other apps), system controls, sounds, logging and the diagnostics report, analytics and updates.
+- `Sources/MacTV/DesignSystem`: the Apple TV look shared by every screen: type scale, Liquid Glass and motion (`Glass.swift`), corner radii, margins and colours (`Theme.swift`), buttons, rows, sheets and sliders (`Controls.swift`), and the TV canvas.
 - `Sources/MacTV/Features/<Feature>`: everything one feature needs, kept together: its model, its `TVController` extension and its views. Home, Playback, Casting, Movies, Remote, Display, Audio, Controllers, Screen Saver, Settings, Profiles and Games.
 
 The phone remote is ordinary web files in `Features/Remote/Page` (`remote.html`, `remote.css`, `remote.js`), bundled as a package resource and served as one page with the stylesheet and script inline. The web tests read the same files.
 
 App-wide services (preferences, the movie library, Jellyfin, network shares, updates, Top Shelf, sounds) come in through `AppServices` and are held by `TVController`; feature code uses `tv.movieLibrary` and the like rather than `.shared`, so tests can hand in their own. The package builds in the Swift 6 language mode, so the compiler checks thread safety.
 
-A feature with state of its own keeps it in a coordinator that publishes it (`PlaybackCoordinator`, `RemoteCoordinator`, `DisplayCoordinator`, `AudioCoordinator`, `CastCoordinator`, `IdleCoordinator`), rather than in `TVController`. A feature uses Core and DesignSystem freely, and reaches other features only through `TVController`. New code goes in the folder of the feature it belongs to; something two features need moves to Core or DesignSystem.
+A feature with state of its own keeps it in an `@Observable` coordinator (`PlaybackCoordinator`, `RemoteCoordinator`, `DisplayCoordinator`, `AudioCoordinator`, `CastCoordinator`, `IdleCoordinator`), rather than in `TVController`. A feature uses Core and DesignSystem freely, and reaches other features only through `TVController`. New code goes in the folder of the feature it belongs to; something two features need moves to Core or DesignSystem.
+
+State uses Observation (`@Observable`), not `ObservableObject`: a view then redraws only for the properties it reads, so pass objects as plain `let`s. Mark timers, callbacks, caches and other things no view shows `@ObservationIgnored`. A property that reads the system or a file tells Observation itself, with `access(keyPath:)` and `withMutation(keyPath:)`.
+
+Screens take sizes, colours and controls from DesignSystem rather than typing their own, and everything that can be clicked is a real `Button` with a label for VoiceOver (`tvButton`). Glass stays on controls over content, never on other glass, and neighbouring glass shares one `GlassGroup`.
 
 ## Translations
 

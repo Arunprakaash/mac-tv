@@ -52,11 +52,6 @@ struct Service: Identifiable, Hashable {
         if case .steam(let appID) = kind { return appID != SteamLibrary.bigPicture.appID }
         return false
     }
-
-    var isWeb: Bool {
-        if case .web = kind { return true }
-        return false
-    }
 }
 
 enum UserAgent {
@@ -93,7 +88,7 @@ enum Catalog {
         Service(id: "channel4", name: "Channel 4", kind: .web(URL(string: "https://www.channel4.com/")!),
                 accent: "#ED1664", deep: "#320B1A", regions: ["GB"]),
         Service(id: "movies", name: String(localized: "Movies"), kind: .movies, accent: "#5E5CE6", deep: "#14133A"),
-        Service(id: "iina", name: "IINA", kind: .app(bundleID: "com.colliderli.iina"),
+        Service(id: "iina", name: "IINA", kind: .app(bundleID: KnownApp.iina.bundleID),
                 icon: "iina.png"),
         Service(id: "add-app", name: String(localized: "Add App"), kind: .addApp, accent: "#636366", deep: "#1C1C1E"),
         Service(id: "settings", name: String(localized: "Settings"), kind: .settings, accent: "#8E8E93", deep: "#2C2C2E"),
@@ -218,11 +213,25 @@ enum Catalog {
     }
 }
 
+/// Counts artwork changes, so views that drew an app's cached picture draw the new one. The caches
+/// themselves aren't observed: views fill them while drawing.
+@MainActor
+@Observable
+final class ArtworkChanges {
+    private var count = 0
+
+    /// Call while drawing with cached artwork.
+    func track() { _ = count }
+    /// Call after cached artwork was replaced or removed.
+    func note() { count += 1 }
+}
+
 /// Brand icons for Add App › Suggested, from the App Store only, cached on disk. Browsing the list
 /// doesn't contact the streaming sites; adding one finds its icon the usual way.
 @MainActor
 enum SuggestionIcons {
     private static var memory: [String: NSImage] = [:]
+    private static let changes = ArtworkChanges()
     /// Services the App Store had no icon for, so reopening the list doesn't ask again this session.
     private static var missing: Set<String> = []
 
@@ -232,6 +241,7 @@ enum SuggestionIcons {
     }
 
     static func image(for service: Service) -> NSImage? {
+        changes.track()
         // Bundled restore icons only — don't ask Icons for bare website presets (it would cache a nil).
         if service.icon != nil || service.iconFile != nil, let bundled = Icons.image(for: service) {
             return bundled
@@ -244,7 +254,7 @@ enum SuggestionIcons {
     }
 
     /// Pulls missing logos in list order so the first rows fill first.
-    static func prefetch(_ services: [Service], onEach: @MainActor () -> Void = {}) async {
+    static func prefetch(_ services: [Service]) async {
         for service in services {
             guard case .web = service.kind else { continue }
             if image(for: service) != nil || missing.contains(service.id) { continue }
@@ -254,7 +264,7 @@ enum SuggestionIcons {
                 try data.write(to: file(for: service.id), options: .atomic)
             }
             memory[service.id] = image
-            onEach()
+            changes.note()
         }
     }
 }
@@ -264,8 +274,10 @@ enum SuggestionIcons {
 enum Icons {
     private static var images: [String: NSImage] = [:]
     private static var pngs: [String: Data] = [:]
+    private static let changes = ArtworkChanges()
 
     static func image(for service: Service) -> NSImage? {
+        changes.track()
         if let cached = images[service.id] { return cached }
         // Don't cache misses — the file often appears a moment after the first ask.
         guard let image = sourceImage(for: service, maxPixels: 512) else { return nil }
@@ -298,7 +310,7 @@ enum Icons {
         guard let image = sourceImage(for: service, maxPixels: maxPixels) else { return nil }
         var rect = NSRect(origin: .zero, size: image.size)
         return image.cgImage(forProposedRect: &rect, context: nil, hints: nil)
-            ?? image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.cgImage
+            ?? image.bitmap?.cgImage
     }
 
     /// Built-in Add App / Settings marks for TileArt (same path as Mac app icons).
@@ -352,6 +364,7 @@ enum Icons {
         shelfArts[id] = nil
         pngs[id] = nil
         tilePNGs[id] = nil
+        changes.note()
     }
 
     private static var tilePNGs: [String: Data] = [:]
@@ -359,13 +372,13 @@ enum Icons {
     /// The dock tile for the phone remote's Apps.
     static func tilePNG(for service: Service) -> Data? {
         if let cached = tilePNGs[service.id] { return cached }
-        guard let tiff = tile(for: service)?.tiffRepresentation,
-              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return nil }
+        guard let png = tile(for: service)?.pngData else { return nil }
         tilePNGs[service.id] = png
         return png
     }
 
     static func tile(for service: Service) -> NSImage? {
+        changes.track()
         if let cached = tiles[service.id] { return cached }
         // Big Picture: always a 5:3 Steam-icon tile (older installs may only have a square/wide PNG on disk).
         if case .steam(let appID) = service.kind, appID == SteamLibrary.bigPicture.appID {
@@ -384,6 +397,7 @@ enum Icons {
     /// Full-bleed Top Shelf art: same TileArt layout as the dock, at ~1080p 5:3 from a 1024 px icon.
     /// The mark is centred in the band above the home dock, so the dock does not crop it.
     static func shelfArt(for service: Service) -> NSImage? {
+        changes.track()
         if let cached = shelfArts[service.id] { return cached }
         guard let cg = cgImage(for: service, maxPixels: 1024),
               let art = TileArt.make(from: cg, size: TileArt.shelfSize, markCenterY: TileArt.shelfMarkCenterY)
@@ -411,9 +425,7 @@ enum Icons {
 
     static func png(for service: Service) -> Data? {
         if let cached = pngs[service.id] { return cached }
-        guard let image = image(for: service), let tiff = image.tiffRepresentation,
-              let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
-        else { return nil }
+        guard let data = image(for: service)?.pngData else { return nil }
         pngs[service.id] = data
         return data
     }

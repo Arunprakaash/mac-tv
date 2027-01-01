@@ -74,7 +74,7 @@ struct LaunchCover: View {
     }
 
     private func launchTile(deep: String) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        let shape = RoundedRectangle.tv(Radius.card)
         return Group {
             if let art = Icons.tile(for: service) {
                 Image(nsImage: art).resizable().interpolation(.high)
@@ -174,7 +174,7 @@ private struct LaunchSpinner: View {
         .frame(width: 42, height: 42)
         .onAppear {
             guard !reduceMotion else { return }
-            withAnimation(.linear(duration: 0.95).repeatForever(autoreverses: false)) {
+            withAnimation(Motion.spin.repeatForever(autoreverses: false)) {
                 turning = true
             }
         }

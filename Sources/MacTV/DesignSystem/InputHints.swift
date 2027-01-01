@@ -21,7 +21,7 @@ import SwiftUI
 //   controller → SF face buttons from ControllerInfo
 //
 // Mouse / trackpad / pointer map to keyboard glyphs. Do not invent a mouse-only mode.
-// Sheets over home prefer `tvPanel` radius 44; full-bleed (Settings, Setup, Profiles)
+// Sheets over home prefer `tvSheet`; full-bleed (Settings, Setup, Profiles)
 // still show the same footer bar.
 
 /// Which device last drove navigation — legends show only this device's glyphs.
@@ -93,7 +93,7 @@ enum HintSet: Equatable {
 
 /// Footer legend: badge + verb, glyphs follow `tv.lastInputKind`.
 struct InputHintsBar: View {
-    @ObservedObject var tv: TVController
+    let tv: TVController
     var set: HintSet = .info
     var note: LocalizedStringResource? = nil
     /// When set, ignore last-active (rare; prefer following `lastInputKind`).
@@ -120,8 +120,7 @@ struct InputHintsBar: View {
                 if case .back = action {
                     // The way out with a mouse or trackpad, now that sheets have no Done button.
                     InputHint(action: action, kind: kind, controller: tv.controller)
-                        .contentShape(Rectangle())
-                        .onTapGesture { tv.handle(.back, from: .pointer) }
+                        .tvButton { tv.handle(.back, from: .pointer) }
                 } else {
                     InputHint(action: action, kind: kind, controller: tv.controller)
                 }
@@ -219,7 +218,7 @@ struct InputHint: View {
 
     private func symbolBadge(_ name: String) -> some View {
         Image(systemName: name)
-            .font(.system(size: 22, weight: .medium))
+            .font(.symbol(.small, weight: .medium))
             .symbolRenderingMode(.hierarchical)
     }
 

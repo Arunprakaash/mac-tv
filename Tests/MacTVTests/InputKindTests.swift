@@ -34,21 +34,19 @@ struct InputHintBehaviourTests {
 
     /// Every command reports its input; only a change of input may redraw the screens watching it.
     @Test func sameInputDoesNotRepublish() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/hints-\(UUID().uuidString)")
+        let folder = TestFolder.path("hints")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let tv = TVController(library: AppLibrary(folder: folder))
         _ = NSApplication.shared
         // In Settings, arrows only move its focus.
         tv.settings = SettingsPanel()
-        var kinds: [InputKind] = []
-        let watch = tv.$lastInputKind.dropFirst().sink { kinds.append($0) }
-        defer { watch.cancel() }
+        let inputs = ChangeCounter { _ = tv.lastInputKind }
         tv.handle(.move(.down), from: .keyboard)
         tv.handle(.move(.down), from: .keyboard)
         tv.handle(.move(.up), from: .controller)
         tv.handle(.move(.up), from: .controller)
-        #expect(kinds == [.controller])
+        #expect(inputs.changes == 1)
+        #expect(tv.lastInputKind == .controller)
     }
 }

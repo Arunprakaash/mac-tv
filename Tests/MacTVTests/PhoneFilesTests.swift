@@ -6,7 +6,7 @@ import Testing
 struct PhoneFilesTests {
     @Test func listsOnlyVisibleFoldersVideosAndSubtitles() throws {
         let fm = FileManager.default
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("work/tests").appendingPathComponent("MacTV-PhoneFiles-\(UUID().uuidString)", isDirectory: true)
+        let root = TestFolder.path("phone-files")
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }
         try fm.createDirectory(at: root.appendingPathComponent("Shows"), withIntermediateDirectories: true)
@@ -26,7 +26,7 @@ struct PhoneFilesTests {
 
     @Test func rejectsTraversalAndSymlinkEscapes() throws {
         let fm = FileManager.default
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("work/tests").appendingPathComponent("MacTV-PhoneFiles-\(UUID().uuidString)", isDirectory: true)
+        let fixture = TestFolder.path("phone-files")
         let root = fixture.appendingPathComponent("root", isDirectory: true)
         let outside = fixture.appendingPathComponent("outside", isDirectory: true)
         try fm.createDirectory(at: root, withIntermediateDirectories: true)

@@ -101,7 +101,7 @@ final class ControllerInput {
         pad.dpad.valueChangedHandler = { [weak self] _, x, y in MainActor.assumeIsolated { self?.steer(x: x, y: y) } }
         pad.leftThumbstick.valueChangedHandler = { [weak self] _, x, y in MainActor.assumeIsolated { self?.steer(x: x, y: y) } }
         pad.rightThumbstick.valueChangedHandler = { [weak self] _, x, y in MainActor.assumeIsolated { self?.tiltFocusedTile(x: x, y: y) } }
-        Feedback.shared.prepareControllerHaptics(controller)
+        tv?.feedback.prepareControllerHaptics(controller)
         tv?.controllerChanged(Self.info(for: controller), connected: true)
     }
 
@@ -114,9 +114,9 @@ final class ControllerInput {
         backLongFired = false
         let next = GCController.controllers().first { $0 !== controller && $0.extendedGamepad != nil }
         if let next {
-            Feedback.shared.prepareControllerHaptics(next)
+            tv?.feedback.prepareControllerHaptics(next)
         } else {
-            Feedback.shared.clearControllerHaptics()
+            tv?.feedback.clearControllerHaptics()
         }
         tv?.controllerChanged(Self.info(for: controller), connected: false, remaining: next.map(Self.info(for:)))
     }
@@ -350,13 +350,13 @@ struct ControllerBanner: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "gamecontroller.fill").font(.system(size: 26, weight: .semibold))
+            Image(systemName: "gamecontroller.fill").font(.symbol(.medium))
             VStack(alignment: .leading, spacing: 2) {
                 Text(notice.info.name).font(.tv(.caption2)).lineLimit(1)
                 Text(notice.connected ? "Connected" : "Disconnected").font(.tv(.caption2)).foregroundStyle(.white.opacity(0.65))
             }
             if notice.connected, notice.info.battery != nil || notice.info.charging {
-                Image(systemName: notice.info.batterySymbol).font(.system(size: 22)).foregroundStyle(.white.opacity(0.8))
+                Image(systemName: notice.info.batterySymbol).font(.symbol(.small)).foregroundStyle(.white.opacity(0.8))
                     .padding(.leading, 6)
             }
         }
@@ -386,7 +386,7 @@ struct ControllerHints: View {
 
     private func hint(_ symbol: String, _ label: LocalizedStringResource) -> some View {
         HStack(spacing: 7) {
-            Image(systemName: symbol).font(.system(size: 22, weight: .medium)).symbolRenderingMode(.hierarchical)
+            Image(systemName: symbol).font(.symbol(.small, weight: .medium)).symbolRenderingMode(.hierarchical)
             Text(label)
         }
     }

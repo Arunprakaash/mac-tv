@@ -5,8 +5,7 @@ import Testing
 
 @Suite @MainActor struct PresentationTests {
     @Test func recoverySelectionStaysWithinActions() throws {
-        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         let tv = TVController(library: AppLibrary(folder: folder))
         tv.playerFailure = PlayerFailure(message: "Connection lost")
@@ -21,8 +20,8 @@ import Testing
     @Test func nativeSheetsRender() async throws {
         _ = NSApplication.shared
         AudioCoordinator.readVolume = { VolumeLevel(level: 50, muted: false) }
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let root = TestFolder.project
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         let tv = TVController(library: AppLibrary(folder: folder))
         tv.settings = SettingsPanel()
@@ -33,13 +32,22 @@ import Testing
         tv.playerFailure = PlayerFailure(message: "The streaming page couldn't load. Check the connection, then try again.")
         tv.playbackCheck = PlaybackDiagnostics()
         tv.openAudioPicker()
+        tv.controlCenter = ControlCenterPanel()
+        tv.profilePicker = ProfilePicker()
+        tv.adder = AppAdder(tab: .website, row: 1, address: "crunchyroll.com")
+        tv.setup = SetupFlow(step: .done)
         let views: [(String, AnyView)] = [
             ("organizer", AnyView(AppOrganizerSheet(tv: tv))),
             ("top-shelf", AnyView(TopShelfPreferencesSheet(tv: tv))),
             ("recovery", AnyView(PlaybackFailureView(tv: tv))),
             ("diagnostics", AnyView(PlaybackCheckSheet(tv: tv))),
             ("settings", AnyView(SettingsSheet(tv: tv))),
-            ("audio-picker", AnyView(AudioPickerSheet(tv: tv)))
+            ("audio-picker", AnyView(AudioPickerSheet(tv: tv))),
+            ("control-center", AnyView(ControlCenterView(tv: tv))),
+            ("profiles", AnyView(ProfilesScreen(tv: tv))),
+            ("add-app", AnyView(AddAppSheet(tv: tv))),
+            ("pairing", AnyView(PairSheet(tv: tv))),
+            ("setup", AnyView(SetupScreen(tv: tv)))
         ]
         let output = root.appendingPathComponent("work/native-qa")
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)

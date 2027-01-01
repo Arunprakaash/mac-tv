@@ -7,7 +7,8 @@ import Vision
 /// Apple's public charts (no key). Refreshed once a day in the background; the list and the images
 /// are kept in ~/Library/Application Support/Mac TV/Top Shelf. Nothing here comes from what you watch.
 @MainActor
-final class TopShelfFeed: ObservableObject {
+@Observable
+final class TopShelfFeed {
     struct Show: Codable, Hashable, Identifiable {
         let id: Int
         let name: String
@@ -92,19 +93,19 @@ final class TopShelfFeed: ObservableObject {
     private static let perApp = 8
 
     /// Shows whose image is ready, by app id.
-    @Published private(set) var ready: [String: [Show]] = [:]
+    private(set) var ready: [String: [Show]] = [:]
     /// Moves on every few seconds: which show each app's Top Shelf is on.
-    @Published private(set) var turn = 0
+    private(set) var turn = 0
     /// When the current show came up, for its slow drift.
     private(set) var turnStarted = Date()
-    private var clock: Timer?
-    private var lists: [String: [Show]] = [:]
+    @ObservationIgnored private var clock: Timer?
+    @ObservationIgnored private var lists: [String: [Show]] = [:]
     private var folder: URL { AppFolder.url.appendingPathComponent("Top Shelf", isDirectory: true) }
     private var listFile: URL { folder.appendingPathComponent("shows.json") }
-    private var started = false
+    @ObservationIgnored private var started = false
 
-    @Published private(set) var preferences = ShelfPreferences.load()
-    private var refreshTask: Task<Void, Never>?
+    private(set) var preferences = ShelfPreferences.load()
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
     private init() {}
 
@@ -176,7 +177,7 @@ final class TopShelfFeed: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.turnStarted = Date()
-                withAnimation(.easeInOut(duration: 1.4)) { self.turn += 1 }
+                withAnimation(Motion.artwork) { self.turn += 1 }
             }
         }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -381,7 +382,7 @@ struct AlbumBackdrop: View {
             .resizable()
             .aspectRatio(aspect, contentMode: .fit)
             .frame(width: aspect >= 1 ? 560 : 640 * aspect, height: aspect >= 1 ? 560 / aspect : 640)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .clipShape(RoundedRectangle.tv(Radius.tile))
             .shadow(color: .black.opacity(0.5), radius: 40, y: 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .padding(.top, 150)

@@ -1,6 +1,5 @@
 import AppKit
 import ApplicationServices
-import Carbon
 
 /// Owns one app-mode window of a Chromium browser: the site with no tabs or toolbar, as an installed web
 /// app opens, using that browser's own profile, sign-ins, extensions and ad blocking (Brave's Shields).
@@ -71,17 +70,12 @@ final class BrowserSession {
 
     static func keyStroke(for command: RemoteCommand) -> KeyStroke? {
         switch command {
-        case .move(.up), .previousControl: return KeyStroke(code: 48, flags: .maskShift)
-        case .move(.down), .nextControl: return KeyStroke(code: 48)
-        case .move(.left): return KeyStroke(code: 123)
-        case .move(.right): return KeyStroke(code: 124)
-        case .select: return KeyStroke(code: 36)
-        case .back: return KeyStroke(code: 53)
-        case .playPause: return KeyStroke(code: 49)
-        case .seek(let forward): return KeyStroke(code: forward ? 124 : 123)
-        case .deleteBackward: return KeyStroke(code: 51)
-        case .browserFullscreen: return KeyStroke(code: 3, flags: [.maskControl, .maskCommand])
-        default: return nil
+        // A page's controls are reached with Tab; arrows would scroll it.
+        case .move(.up), .previousControl: return KeyStroke(code: KeyCode.tab, flags: .maskShift)
+        case .move(.down), .nextControl: return KeyStroke(code: KeyCode.tab)
+        case .seek(let forward): return KeyStroke(code: forward ? KeyCode.right : KeyCode.left)
+        case .browserFullscreen: return KeyStroke(code: KeyCode.f, flags: [.maskControl, .maskCommand])
+        default: return command.keyCode.map { KeyStroke(code: $0) }
         }
     }
 
@@ -91,7 +85,7 @@ final class BrowserSession {
         let destination = try Self.streamingURL(url)
         guard !invalidated else { throw CancellationError() }
         if window != nil { throw SessionError.noWindow }
-        guard AXIsProcessTrusted() else { throw SessionError.permission }
+        guard Accessibility.isAllowed else { throw SessionError.permission }
         guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
             throw SessionError.unavailable
         }
@@ -119,43 +113,27 @@ final class BrowserSession {
     /// The browser's standard windows, front to back, across its running copies.
     private static func windows(of bundleID: String) -> [(app: NSRunningApplication, window: AXUIElement)] {
         NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter { !$0.isTerminated }.flatMap { app in
-            var list: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(app.processIdentifier),
-                                                kAXWindowsAttribute as CFString, &list) == .success,
-                  let windows = list as? [AXUIElement] else { return [(app: NSRunningApplication, window: AXUIElement)]() }
-            return windows.filter { attribute($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole as String }
+            AXUIElementCreateApplication(app.processIdentifier).windows
+                .filter { $0.string(kAXSubroleAttribute) == kAXStandardWindowSubrole }
                 .map { (app: app, window: $0) }
         }
     }
 
-    private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-        var value: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
-    }
-
     /// Places the window on the TV, checks it arrived, then makes it full screen like Mac TV's own player.
     func fit(to screen: NSScreen) async throws {
-        guard AXIsProcessTrusted() else { throw SessionError.permission }
+        guard Accessibility.isAllowed else { throw SessionError.permission }
         guard let app = application, !app.isTerminated, let window else { throw SessionError.unavailable }
         let screenID = screen.displayID
         for _ in 0..<40 {
             guard !invalidated, !app.isTerminated else { throw CancellationError() }
             guard let target = NSScreen.screens.first(where: { $0.displayID == screenID }) else { throw SessionError.placement }
-            let area = target.visibleFrame
-            let primaryHeight = NSScreen.screens.first?.frame.height ?? area.maxY
-            var origin = CGPoint(x: area.minX, y: primaryHeight - area.maxY)
-            var size = CGSize(width: area.width, height: area.height)
-            if let point = AXValueCreate(.cgPoint, &origin), let sizeValue = AXValueCreate(.cgSize, &size),
-               AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, point) == .success,
-               AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, sizeValue) == .success {
+            let area = target.visibleFrame.flippedOnScreen
+            if window.move(to: area.origin), window.resize(to: area.size) {
                 try await Task.sleep(for: .milliseconds(150))
                 guard !invalidated, !app.isTerminated else { throw CancellationError() }
-                var actual = CGPoint.zero
-                if let position = Self.attribute(window, kAXPositionAttribute), CFGetTypeID(position) == AXValueGetTypeID(),
-                   AXValueGetValue(position as! AXValue, .cgPoint, &actual),
-                   abs(actual.x - origin.x) < 12, abs(actual.y - origin.y) < 12 {
+                if let frame = window.frame, frame.origin.isNear(area.origin, within: 12) {
                     // Best effort: a window that can't go full screen still fills the display.
-                    _ = AXUIElementSetAttributeValue(window, "AXFullScreen" as CFString, kCFBooleanTrue)
+                    window.setFullScreen(true)
                     return
                 }
             }
@@ -167,25 +145,17 @@ final class BrowserSession {
     func activate() throws {
         guard let app = application, !app.isTerminated else { throw SessionError.unavailable }
         guard let window else { throw SessionError.noWindow }
-        _ = AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-        _ = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
-        _ = AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
-        _ = AXUIElementSetAttributeValue(AXUIElementCreateApplication(app.processIdentifier),
-                                         kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        window.set(kAXMinimizedAttribute, to: false)
+        window.perform(kAXRaiseAction)
+        window.set(kAXMainAttribute, to: true)
+        Accessibility.bringToFront(pid: app.processIdentifier)
         // Bringing an app forward settles within a few frames.
         for _ in 0..<10 {
-            if let focused = focusedWindow(of: app), CFEqual(focused, window) {
-                return
-            }
+            let focused = AXUIElementCreateApplication(app.processIdentifier).element(kAXFocusedWindowAttribute)
+            if let focused, CFEqual(focused, window) { return }
             usleep(20_000)
         }
         throw SessionError.focus
-    }
-
-    private func focusedWindow(of app: NSRunningApplication) -> AXUIElement? {
-        guard let value = Self.attribute(AXUIElementCreateApplication(app.processIdentifier), kAXFocusedWindowAttribute),
-              CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-        return (value as! AXUIElement)
     }
 
     /// Watches for the window closing or the browser quitting, so Mac TV can come back in front,
@@ -249,18 +219,15 @@ final class BrowserSession {
         self.window = nil
         guard let app = application, !app.isTerminated else { throw SessionError.unavailable }
         application = nil
-        guard let button = Self.attribute(window, kAXCloseButtonAttribute) else { throw SessionError.noWindow }
-        guard CFGetTypeID(button) == AXUIElementGetTypeID(),
-              AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString) == .success else {
-            throw SessionError.closing
-        }
+        guard let button = window.element(kAXCloseButtonAttribute) else { throw SessionError.noWindow }
+        guard button.perform(kAXPressAction) else { throw SessionError.closing }
     }
 
     /// Returns false for commands managed by Mac TV rather than the browser.
     @discardableResult
     func handle(_ command: RemoteCommand) throws -> Bool {
         guard let app = application, !app.isTerminated, window != nil else { throw SessionError.noWindow }
-        guard AXIsProcessTrusted() else { throw SessionError.permission }
+        guard Accessibility.isAllowed else { throw SessionError.permission }
         if let key = Self.keyStroke(for: command) {
             try activate()
             try postKey(key, to: app.processIdentifier)

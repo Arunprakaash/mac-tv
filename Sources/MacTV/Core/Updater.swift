@@ -1,5 +1,6 @@
 import AppKit
 @preconcurrency import Security // SecRequirement is immutable, so passing it to the install queue is safe.
+import Observation
 
 /// Keeps Mac TV up to date from its GitHub releases. It checks at launch and once a day. With
 /// automatic updates on (the default), a new version downloads straight away and installs only while
@@ -8,7 +9,8 @@ import AppKit
 /// A downloaded update is installed only if it's signed by the same certificate as the running app
 /// (its designated requirement), so nothing but a real Mac TV release can replace it.
 @MainActor
-final class Updater: ObservableObject {
+@Observable
+final class Updater {
     static let shared = Updater()
 
     private let preferences: Preferences
@@ -27,7 +29,7 @@ final class Updater: ObservableObject {
         case failed(String)
     }
 
-    @Published private(set) var state: State = .idle {
+    private(set) var state: State = .idle {
         didSet {
             switch state {
             case .failed(let message): Log.updates.error("\(message, privacy: .public)")
@@ -39,9 +41,9 @@ final class Updater: ObservableObject {
         }
     }
     /// Called once per new version, for the notice on the home screen.
-    var onAvailable: ((String) -> Void)?
+    @ObservationIgnored var onAvailable: ((String) -> Void)?
     /// Whether nothing is being watched or used right now, so restarting Mac TV is fine.
-    var isIdle: () -> Bool = { false }
+    @ObservationIgnored var isIdle: () -> Bool = { false }
 
     /// Install new versions on their own while Mac TV is idle. On unless turned off.
     var automatic: Bool {
@@ -52,18 +54,18 @@ final class Updater: ObservableObject {
         }
     }
 
-    /// Set just before an automatic update restarts Mac TV, so the new copy can pick up where it was.
-    static func takeAutomaticRestart() -> Bool {
-        defer { UserDefaults.standard.removeObject(forKey: "restartedForUpdate") }
-        return UserDefaults.standard.bool(forKey: "restartedForUpdate")
+    /// Whether an automatic update restarted Mac TV just now. True once.
+    func takeAutomaticRestart() -> Bool {
+        defer { preferences.restartedForUpdate = false }
+        return preferences.restartedForUpdate
     }
 
     private static let latestRelease = URL(string: "https://api.github.com/repos/Arunprakaash/mac-tv/releases/latest")!
     private static let checkInterval: TimeInterval = 24 * 60 * 60
-    private var timer: Timer?
-    private var idleTimer: Timer?
-    private var download: URLSessionDownloadTask?
-    private var progress: NSKeyValueObservation?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var idleTimer: Timer?
+    @ObservationIgnored private var download: URLSessionDownloadTask?
+    @ObservationIgnored private var progress: NSKeyValueObservation?
 
     static var currentVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -92,7 +94,7 @@ final class Updater: ObservableObject {
     /// A downloaded update goes in once nothing is in use.
     private func installIfIdle() {
         guard automatic, case .ready(_, let image) = state, isIdle() else { return }
-        UserDefaults.standard.set(true, forKey: "restartedForUpdate")
+        preferences.restartedForUpdate = true
         state = .installing
         installDiskImage(image)
     }
@@ -136,9 +138,8 @@ final class Updater: ObservableObject {
                 }
                 shared.state = .available(version: version, download: url)
                 if shared.automatic { shared.install(from: url, now: false) }
-                let noticed = UserDefaults.standard.string(forKey: "updateNoticeShown")
-                if noticed != version {
-                    UserDefaults.standard.set(version, forKey: "updateNoticeShown")
+                if shared.preferences.announcedUpdate != version {
+                    shared.preferences.announcedUpdate = version
                     shared.onAvailable?(version)
                 }
             }
@@ -223,7 +224,7 @@ final class Updater: ObservableObject {
                 case .success:
                     Self.relaunch(bundle)
                 case .failure(let error):
-                    UserDefaults.standard.removeObject(forKey: "restartedForUpdate")
+                    self?.preferences.restartedForUpdate = false
                     self?.state = .failed(error.message)
                 }
             }

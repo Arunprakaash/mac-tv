@@ -229,7 +229,8 @@ final class AVPlayback: NSObject, PlaybackEngine {
 
 /// A movie playing on the TV: the engine, the on-screen controls and the audio and subtitle menu.
 @MainActor
-final class MoviePlayer: ObservableObject {
+@Observable
+final class MoviePlayer {
     /// The audio and subtitle menu, opened by moving down.
     struct Menu: Equatable {
         /// 0 audio, 1 subtitles.
@@ -239,28 +240,31 @@ final class MoviePlayer: ObservableObject {
 
     let movie: Movie
     let engine: PlaybackEngine
-    @Published private(set) var time: Double = 0
-    @Published private(set) var playing = true
-    @Published private(set) var controlsVisible = true
-    @Published private(set) var subtitleText: String?
-    @Published var menu: Menu?
+    private(set) var time: Double = 0
+    private(set) var playing = true
+    private(set) var controlsVisible = true
+    private(set) var subtitleText: String?
+    var menu: Menu?
     /// The control the remote just used ("back", "playpause", "forward"), lit for a moment.
-    @Published private(set) var pressed: String?
+    private(set) var pressed: String?
 
     /// Subtitle files next to the movie (Movie.srt, Movie.en.srt).
     private let sidecars: [(option: MediaOption, cues: [SubtitleCue])]
     /// Index into `subtitleOptions`; nil is off.
-    @Published private(set) var selectedSubtitle: Int?
-    private var tick: Timer?
-    private var hideAt = Date().addingTimeInterval(4)
-    private var pressTask: Task<Void, Never>?
-    private var lastSaved = Date()
-    var onEnd: (() -> Void)?
-    var onFailure: ((String) -> Void)?
-    var onClose: (() -> Void)?
+    private(set) var selectedSubtitle: Int?
+    private let library: MovieLibrary?
+    @ObservationIgnored private var tick: Timer?
+    @ObservationIgnored private var hideAt = Date().addingTimeInterval(4)
+    @ObservationIgnored private var pressTask: Task<Void, Never>?
+    @ObservationIgnored private var lastSaved = Date()
+    @ObservationIgnored var onEnd: (() -> Void)?
+    @ObservationIgnored var onFailure: ((String) -> Void)?
+    @ObservationIgnored var onClose: (() -> Void)?
 
-    init(movie: Movie, engine: PlaybackEngine) {
+    /// `library` remembers where the movie was stopped.
+    init(movie: Movie, engine: PlaybackEngine, library: MovieLibrary?) {
         self.movie = movie
+        self.library = library
         self.engine = engine
         sidecars = movie.isRemote ? [] : Self.findSidecars(for: movie.url)
         if engine.subtitleOptions.isEmpty, let first = sidecars.firstIndex(where: { MediaOption.prefers($0.option.language) }) {
@@ -272,7 +276,11 @@ final class MoviePlayer: ObservableObject {
     var duration: Double { engine.duration > 0 ? engine.duration : (movie.duration ?? 0) }
     var audioOptions: [MediaOption] { engine.audioOptions }
     var subtitleOptions: [MediaOption] { engine.subtitleOptions + sidecars.map(\.option) }
-    var selectedAudio: Int? { engine.selectedAudio }
+    /// The engine keeps this one, so Observation is told by hand when the viewer changes it.
+    var selectedAudio: Int? {
+        access(keyPath: \.selectedAudio)
+        return engine.selectedAudio
+    }
     var hasMenu: Bool { audioOptions.count > 1 || !subtitleOptions.isEmpty }
 
     func start(at seconds: Double) {
@@ -307,7 +315,7 @@ final class MoviePlayer: ObservableObject {
 
     func save() {
         lastSaved = Date()
-        MovieLibrary.shared.record(position: engine.currentTime, duration: duration, for: movie)
+        library?.record(position: engine.currentTime, duration: duration, for: movie)
     }
 
     func stop() {
@@ -323,7 +331,7 @@ final class MoviePlayer: ObservableObject {
         if !controlsVisible { withAnimation(Motion.appear) { controlsVisible = true } }
     }
 
-    private var lastPointer: CGPoint?
+    @ObservationIgnored private var lastPointer: CGPoint?
 
     /// The mouse moving shows the controls. Remote presses hide the cursor, which reports a hover
     /// at the same spot; that doesn't count.
@@ -432,14 +440,13 @@ final class MoviePlayer: ObservableObject {
     func chooseInMenu() {
         guard let menu else { return }
         if audioColumnShown && menu.column == 0 {
-            engine.selectAudio(menu.row)
+            withMutation(keyPath: \.selectedAudio) { engine.selectAudio(menu.row) }
         } else {
             let choice = menu.row == 0 ? nil : menu.row - 1
             selectedSubtitle = choice
             let embedded = engine.subtitleOptions.count
             engine.selectSubtitle(choice.flatMap { $0 < embedded ? $0 : nil })
         }
-        objectWillChange.send()
         showControls()
     }
 

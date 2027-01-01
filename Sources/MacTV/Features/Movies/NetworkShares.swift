@@ -2,13 +2,15 @@ import AppKit
 import NetFS
 import Network
 import Security
+import Observation
 
 /// Shared folders on a NAS or another computer (SMB), added once and kept connected: at launch,
 /// after waking, when the network comes back, and every couple of minutes while one is offline.
 /// Passwords live in the Mac's Keychain. A connected share is an ordinary drive under /Volumes, so
 /// Movies, the player, IINA and Files on Mac all use it as they would any folder.
 @MainActor
-final class NetworkShares: ObservableObject {
+@Observable
+final class NetworkShares {
     static let shared = NetworkShares()
 
     struct Share: Codable, Identifiable, Equatable {
@@ -47,13 +49,15 @@ final class NetworkShares: ObservableObject {
         }
     }
 
-    @Published private(set) var shares: [Share] = []
-    @Published private(set) var status: [String: Status] = [:]
+    private(set) var shares: [Share] = []
+    private(set) var status: [String: Status] = [:]
 
     private let file = AppFolder.url.appendingPathComponent("network-shares.json")
-    private var monitor: NWPathMonitor?
-    private var timer: Timer?
-    private var lastPathSatisfied = false
+    /// Whose folders a connected share joins.
+    @ObservationIgnored weak var library: MovieLibrary?
+    @ObservationIgnored private var monitor: NWPathMonitor?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var lastPathSatisfied = false
 
     private init() {
         if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([Share].self, from: data) {
@@ -147,7 +151,7 @@ final class NetworkShares: ObservableObject {
         if !share.user.isEmpty, !shares.contains(where: { $0.host == share.host && $0.user == share.user }) {
             ShareKeychain.delete(host: share.host, user: share.user)
         }
-        if let folder = share.folder, MovieLibrary.shared.isWatched(folder) { MovieLibrary.shared.toggle(folder) }
+        if let library, let folder = share.folder, library.isWatched(folder) { library.toggle(folder) }
         save()
     }
 
@@ -194,11 +198,11 @@ final class NetworkShares: ObservableObject {
             shares[index].mountPath = path
             save()
         }
-        guard let folder = shares[index].folder else { return }
+        guard let library, let folder = shares[index].folder else { return }
         if addToMovies {
-            MovieLibrary.shared.add(folder)
-        } else if wasOffline, MovieLibrary.shared.isWatched(folder) {
-            MovieLibrary.shared.refresh()
+            library.add(folder)
+        } else if wasOffline, library.isWatched(folder) {
+            library.refresh()
         }
     }
 

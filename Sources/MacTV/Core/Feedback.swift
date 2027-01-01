@@ -1,6 +1,5 @@
 import AVFoundation
 import AppKit
-import Combine
 import CoreHaptics
 import GameController
 
@@ -8,7 +7,7 @@ import GameController
 /// going back, with a matching tap on the trackpad or a game controller. The sounds are made here
 /// rather than loaded from files, and only play on Mac TV's own screens, never over a show.
 @MainActor
-final class Feedback: ObservableObject {
+final class Feedback {
     enum Cue: CaseIterable {
         case move, select, back
     }
@@ -37,6 +36,9 @@ final class Feedback: ObservableObject {
         }
     }
 
+    /// `volume` as a whole percentage.
+    var volumePercent: Int { Int((volume * 100).rounded()) }
+
     var isMuted: Bool {
         !enabled
     }
@@ -47,9 +49,8 @@ final class Feedback: ObservableObject {
     }
 
     func stepVolume(by delta: Float) {
-        let current = Int((volume * 100).rounded())
         let step = Int((delta * 100).rounded())
-        let newPercent = max(0, min(100, current + step))
+        let newPercent = max(0, min(100, volumePercent + step))
         volume = Float(newPercent) / 100.0
         if !enabled && delta > 0 { enabled = true }
         play(.move, from: .keyboard)
@@ -57,8 +58,7 @@ final class Feedback: ObservableObject {
 
     func setVolumePercent(_ percent: Int) {
         let clamped = max(0, min(100, percent))
-        let current = Int((volume * 100).rounded())
-        guard clamped != current || !enabled else { return }
+        guard clamped != volumePercent || !enabled else { return }
         volume = Float(clamped) / 100.0
         if !enabled && clamped > 0 { enabled = true }
         let now = ProcessInfo.processInfo.systemUptime

@@ -121,15 +121,11 @@ extension TVController {
 }
 
 struct TopShelfPreferencesSheet: View {
-    @ObservedObject var tv: TVController
-    @ObservedObject private var feed: TopShelfFeed
+    let tv: TVController
+    private var feed: TopShelfFeed { tv.topShelf }
     @Environment(\.canvasSize) private var canvas
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(tv: TVController) {
-        _tv = ObservedObject(wrappedValue: tv)
-        _feed = ObservedObject(wrappedValue: tv.topShelf)
-    }
+    @Namespace private var focusSpace
 
     var body: some View {
         let panel = tv.topShelfPreferences ?? TopShelfPreferencesPanel()
@@ -145,7 +141,10 @@ struct TopShelfPreferencesSheet: View {
                         ForEach(Array(ShelfPreferences.languageOptions.enumerated()), id: \.offset) { index, language in
                             preferenceRow(index + 2, ShelfPreferences.languageTitle(language), onOff(feed.preferences.languages.contains(language)), panel)
                         }
-                    }.padding(8)
+                    }
+                    // Room for the focused row, which grows past the list's edges.
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
                 }
                 .frame(height: min(600, max(280, canvas.height - 430)))
                 .onAppear { proxy.scrollTo(panel.row, anchor: .center) }
@@ -153,9 +152,7 @@ struct TopShelfPreferencesSheet: View {
             }
             InputHintsBar(tv: tv, set: topShelfHints(panel), note: "Changes refresh the shelf")
         }
-        .padding(48).frame(width: 1100, alignment: .leading)
-        .tvPanel(in: RoundedRectangle(cornerRadius: 44, style: .continuous))
-        .foregroundStyle(.white).frame(width: canvas.width, height: canvas.height)
+        .tvSheet(width: 1100)
     }
 
     private func topShelfHints(_ panel: TopShelfPreferencesPanel) -> HintSet {
@@ -171,11 +168,15 @@ struct TopShelfPreferencesSheet: View {
 
     private func preferenceRow(_ row: Int, _ title: String, _ detail: String, _ panel: TopShelfPreferencesPanel) -> some View {
         let focused = panel.row == row
-        return Button { tv.changeTopShelfPreference(row: row, direction: 1) } label: {
-            HStack { Text(verbatim: title); Spacer(); Text(verbatim: detail); if row == 0 { Image(systemName: "chevron.left.chevron.right") } }
-                .font(.system(size: 25, weight: .semibold)).padding(.horizontal, 24).frame(height: 58)
-                .foregroundStyle(focused ? .black : .white)
-                .background(focused ? .white : .white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-        }.buttonStyle(.plain).id(row)
+        return HStack {
+            Text(verbatim: title)
+            Spacer()
+            Text(verbatim: detail).opacity(0.6)
+            if row == 0 { Image(systemName: "chevron.left.chevron.right") }
+        }
+        .font(.tv(.caption1))
+        .focusRow(focused: focused, height: 58, in: focusSpace)
+        .tvButton(focused: focused) { tv.changeTopShelfPreference(row: row, direction: 1) }
+        .id(row)
     }
 }

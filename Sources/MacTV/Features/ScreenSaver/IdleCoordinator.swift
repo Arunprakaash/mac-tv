@@ -1,18 +1,20 @@
 import Foundation
+import Observation
 
 /// The screen saver after a few idle minutes on the home screen, and the sleep timer.
 @MainActor
-final class IdleCoordinator: ObservableObject {
-    weak var tv: TVController?
+@Observable
+final class IdleCoordinator {
+    @ObservationIgnored weak var tv: TVController?
 
     /// Shown after a few idle minutes on the home screen; any input dismisses it.
-    @Published private(set) var screensaver = false
+    private(set) var screensaver = false
     /// When the sleep timer goes off, while it's set.
-    @Published private(set) var sleepAt: Date?
+    private(set) var sleepAt: Date?
 
-    private var lastActivity = Date()
-    private var idleTimer: Timer?
-    private var sleepTimer: Timer?
+    @ObservationIgnored private var lastActivity = Date()
+    @ObservationIgnored private var idleTimer: Timer?
+    @ObservationIgnored private var sleepTimer: Timer?
 
     init() {
         idleTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in

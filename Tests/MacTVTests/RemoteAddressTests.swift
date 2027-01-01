@@ -50,8 +50,7 @@ struct RemoteAddressTests {
     }
 
     @Test func theWifiLinkUsesTheMacsNameWithTheIPToType() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         AudioCoordinator.readVolume = { VolumeLevel(level: 50, muted: false) }
         let tv = TVController(library: AppLibrary(folder: folder))

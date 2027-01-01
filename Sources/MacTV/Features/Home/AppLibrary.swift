@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 
 /// ~/Library/Application Support/Mac TV, where added apps and their icons live.
 /// Data from the app's earlier name ("Matinee") moves over on first run.
@@ -39,6 +40,7 @@ struct AddedApp: Codable, Hashable {
 /// added, then Settings. Kept in ~/Library/Application Support/Mac TV/apps.json, or
 /// apps-<profile>.json for profiles after the first.
 @MainActor
+@Observable
 final class AppLibrary {
     private struct Saved: Codable {
         var added: [AddedApp] = []
@@ -82,9 +84,6 @@ final class AppLibrary {
         }
     }
 
-    var hasHiddenBuiltIns: Bool { !saved.hidden.isEmpty }
-    /// The removed built-in apps that restoring would bring back to this Mac's home screen.
-    var hiddenBuiltInCount: Int { Catalog.services.filter { saved.hidden.contains($0.id) && $0.isAvailable }.count }
     /// The user has added or removed an app at some point.
     var hasSavedApps: Bool { FileManager.default.fileExists(atPath: file.path) }
 
@@ -134,8 +133,6 @@ final class AppLibrary {
         guard let index = group.firstIndex(where: { $0.id == id }), group.indices.contains(index + offset) else { return nil }
         return group[index + offset].id
     }
-
-    func canMove(_ id: String, by offset: Int) -> Bool { neighbour(of: id, by: offset) != nil }
 
     @discardableResult
     func move(_ id: String, by offset: Int) -> Bool {
@@ -361,10 +358,8 @@ enum IconFinder {
     private static func fetchImage(_ url: URL, minimumSide: Int = 0) async -> Data? {
         guard let data = await fetch(url), let image = NSImage(data: data),
               let rep = image.representations.max(by: { $0.pixelsWide < $1.pixelsWide }),
-              rep.pixelsWide >= minimumSide,
-              let tiff = image.tiffRepresentation,
-              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return nil }
-        return png
+              rep.pixelsWide >= minimumSide else { return nil }
+        return image.pngData
     }
 
     private static func normalized(_ text: String) -> String {

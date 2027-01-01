@@ -1,12 +1,14 @@
 import AppKit
 import Security
+import Observation
 
 /// Jellyfin servers: someone runs Jellyfin with their movies, makes you a user, and you sign in
 /// here once. Its movies and episodes join Movies and play in Mac TV's own player; Jellyfin
 /// converts what the player can't open, and hears where you stopped so its other apps resume
 /// there too. Only the sign-in token is kept, in the Keychain; never the password.
 @MainActor
-final class JellyfinServers: ObservableObject {
+@Observable
+final class JellyfinServers {
     static let shared = JellyfinServers()
 
     struct Server: Codable, Identifiable, Equatable {
@@ -44,15 +46,17 @@ final class JellyfinServers: ObservableObject {
     /// Movies from a server have paths like jellyfin://<server>/<item>.
     nonisolated static let scheme = "jellyfin://"
 
-    @Published private(set) var servers: [Server] = []
-    @Published private(set) var status: [String: NetworkShares.Status] = [:]
+    private(set) var servers: [Server] = []
+    private(set) var status: [String: NetworkShares.Status] = [:]
     /// A sign-in in progress, or why the last one failed, for the phone.
-    @Published private(set) var signingIn = false
-    @Published private(set) var signInError: String?
+    private(set) var signingIn = false
+    private(set) var signInError: String?
 
     private let file = AppFolder.url.appendingPathComponent("jellyfin-servers.json")
+    /// Looks for movies again when the servers change.
+    @ObservationIgnored weak var library: MovieLibrary?
     /// What's playing, so the server can resume it elsewhere and stop converting when it ends.
-    private var playing: (stream: Stream, server: Server)?
+    @ObservationIgnored private var playing: (stream: Stream, server: Server)?
 
     private init() {
         if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([Server].self, from: data) {
@@ -111,7 +115,7 @@ final class JellyfinServers: ObservableObject {
             JellyfinKeychain.save(token, server: id)
             status[id] = .connected
             save()
-            MovieLibrary.shared.refresh()
+            library?.refresh()
             return nil
         } catch {
             Log.movies.failure("Jellyfin sign-in", error)
@@ -132,7 +136,7 @@ final class JellyfinServers: ObservableObject {
         servers.removeAll { $0.id == id }
         status[id] = nil
         save()
-        MovieLibrary.shared.refresh()
+        library?.refresh()
     }
 
     /// The Folders sheet's row: switches a reachable server's movies on or off, or tries again.
@@ -144,7 +148,7 @@ final class JellyfinServers: ObservableObject {
         } else {
             status[server.id] = .connecting
         }
-        MovieLibrary.shared.refresh()
+        library?.refresh()
     }
 
     fileprivate func update(_ id: String, _ value: NetworkShares.Status) { status[id] = value }

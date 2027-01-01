@@ -6,9 +6,7 @@ import Testing
 @Suite @MainActor
 struct YouTubeDIALTests {
     private func makeTempFolder() throws -> URL {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
     }

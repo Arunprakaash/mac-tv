@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 import Testing
 @testable import MacTV
@@ -9,19 +8,18 @@ struct PerformanceTests {
 
     @Test
     func pointerTiltDoesNotRedrawTheWholeTV() {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let folder = root.appendingPathComponent("work/tests/\(UUID().uuidString)")
+        let folder = TestFolder.path()
         defer { try? FileManager.default.removeItem(at: folder) }
         let tv = TVController(library: AppLibrary(folder: folder))
         tv.hover(0, tilt: .zero)
 
-        var tvChanges = 0, tiltChanges = 0
-        let watchers = [tv.objectWillChange.sink { tvChanges += 1 }, tv.pointerTilt.objectWillChange.sink { tiltChanges += 1 }]
-        defer { watchers.forEach { $0.cancel() } }
+        // What the home screen reads, and what only its tiles read.
+        let home = ChangeCounter { _ = (tv.focus, tv.services, tv.shelfAppIndex, tv.sheets, tv.mode) }
+        let tiles = ChangeCounter { _ = tv.pointerTilt.value }
         for step in 1...20 { tv.hover(0, tilt: CGSize(width: Double(step) / 50, height: 0)) }
 
-        #expect(tvChanges == 0)
-        #expect(tiltChanges == 20)
+        #expect(home.changes == 0)
+        #expect(tiles.changes == 20)
         #expect(tv.tilt.width == 0.4)
     }
 
