@@ -122,13 +122,12 @@ extension TVController {
 
 struct TopShelfPreferencesSheet: View {
     let tv: TVController
+    let panel: TopShelfPreferencesPanel
     private var feed: TopShelfFeed { tv.topShelf }
     @Environment(\.canvasSize) private var canvas
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var focusSpace
 
     var body: some View {
-        let panel = tv.topShelfPreferences ?? TopShelfPreferencesPanel()
         VStack(alignment: .leading, spacing: 16) {
             Text("Top Shelf").font(.tv(.title3, emphasized: true))
             Text("Choose a TV schedule region and languages. Music charts use the selected region, or this Mac’s region for Worldwide. Artwork may contain its original language.")
@@ -175,7 +174,7 @@ struct TopShelfPreferencesSheet: View {
             if row == 0 { Image(systemName: "chevron.left.chevron.right") }
         }
         .font(.tv(.caption1))
-        .focusRow(focused: focused, height: 58, in: focusSpace)
+        .focusRow(focused: focused, height: 58)
         .tvButton(focused: focused) { tv.changeTopShelfPreference(row: row, direction: 1) }
         .id(row)
     }

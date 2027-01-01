@@ -188,7 +188,7 @@ private struct HomeExport {
         for (name, panel) in [(name: "settings", panel: SettingsPanel())] + pages {
             let tv = TVController()
             tv.settings = panel
-            save(name) { Color(white: 0.15); SettingsSheet(tv: tv) }
+            save(name) { Color(white: 0.15); SettingsSheet(tv: tv, panel: panel) }
         }
     }
 
@@ -197,7 +197,7 @@ private struct HomeExport {
                               ("add-macapp", AppAdder(tab: .macApp, row: 2, query: "", selected: 1))] {
             let tv = TVController()
             tv.adder = adder
-            save(name) { Wallpaper(); HomeView(tv: tv); Color.black.opacity(0.55); AddAppSheet(tv: tv) }
+            save(name) { Wallpaper(); HomeView(tv: tv); Color.black.opacity(0.55); AddAppSheet(tv: tv, adder: adder) }
         }
     }
 
@@ -206,7 +206,7 @@ private struct HomeExport {
                              ("setup-remote", SetupFlow(step: .remote)), ("setup-done", SetupFlow(step: .done))] {
             let tv = TVController()
             tv.setup = flow
-            save(name) { Wallpaper(); HomeView(tv: tv); Color.black.opacity(0.7); SetupScreen(tv: tv) }
+            save(name) { Wallpaper(); HomeView(tv: tv); Color.black.opacity(0.7); SetupScreen(tv: tv, flow: flow) }
         }
     }
 

@@ -60,13 +60,14 @@ struct HomeView: View {
                 // An expanded banner takes the whole screen; the dock slides away, off the bottom.
                 .offset(y: gridOffset)
 
-            if !tv.inGrid && !shelfFocused && tv.shelfCount > 0 {
-                Image(systemName: "chevron.compact.up")
-                    .font(.system(size: 40, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .position(x: canvas.width / 2, y: layout.dockFrame.minY - 30)
-                    .transition(.opacity)
-            }
+            // Rides just above the dock wherever it goes, and shows only over a resting one.
+            Image(systemName: "chevron.compact.up")
+                .font(.system(size: 40, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.7))
+                .position(x: canvas.width / 2, y: layout.dockFrame.minY - 30)
+                .offset(y: gridOffset)
+                .opacity(!tv.inGrid && !shelfFocused && tv.shelfCount > 0 ? 1 : 0)
+                .accessibilityHidden(true)
 
             // The status row: always the same pills, Control Center or not. Up from the Top Shelf focuses it;
             // Left and Right move along it, skipping the clock.
@@ -78,7 +79,7 @@ struct HomeView: View {
                         .font(.tv(.caption2))
                         .padding(.horizontal, 20)
                         .frame(height: 50)
-                        .foregroundStyle(focused ? .black : .white)
+                        .focusInk(focused)
                         .focusPlatter(Capsule(), focused: focused)
                         .tvButton(focused: focused) { tv.activateStatus(.lid) }
                         .tvGlassID("lid", in: pills)
@@ -90,7 +91,7 @@ struct HomeView: View {
                 let lit = tv.focus == .status(.controlCenter) || tv.controlCenter != nil
                 Image(systemName: "switch.2")
                     .font(.symbol(.small))
-                    .foregroundStyle(lit ? .black : .white)
+                    .focusInk(lit)
                     .frame(width: 50, height: 50)
                     .focusPlatter(Circle(), focused: lit)
                     .tvButton(focused: lit) { tv.controlCenter == nil ? tv.activateStatus(.controlCenter) : (tv.controlCenter = nil) }

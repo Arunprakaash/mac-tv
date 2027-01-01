@@ -27,6 +27,9 @@ final class MatroskaPlayback: NSObject, @unchecked Sendable {
     private(set) var duration: Double
     private(set) var failure: String?
     private(set) var isPlaying = false
+    /// Counts the jumps, so only the newest starts the clock again; `repositioning` until it has. Main thread only.
+    private var repositions = 0
+    private var repositioning = false
     let audioOptions: [MediaOption]
     let subtitleOptions: [MediaOption]
     private(set) var selectedAudio: Int?
@@ -102,13 +105,14 @@ final class MatroskaPlayback: NSObject, @unchecked Sendable {
     var ended: Bool { queue.sync { endedFlag } }
 
     func start(at seconds: Double) {
-        reposition(to: seconds, rate: 1)
         isPlaying = true
+        reposition(to: seconds)
     }
 
     func play() {
         isPlaying = true
-        clock.setRate(1, time: clock.currentTime())
+        // A jump still reading its frames starts the clock itself when they're there.
+        if !repositioning { clock.setRate(1, time: clock.currentTime()) }
     }
 
     func pause() {
@@ -117,7 +121,7 @@ final class MatroskaPlayback: NSObject, @unchecked Sendable {
     }
 
     func seek(to seconds: Double) {
-        reposition(to: max(0, min(seconds, duration > 0 ? duration - 1 : seconds)), rate: isPlaying ? 1 : 0)
+        reposition(to: max(0, min(seconds, duration > 0 ? duration - 1 : seconds)))
     }
 
     func selectAudio(_ index: Int) {
@@ -128,7 +132,7 @@ final class MatroskaPlayback: NSObject, @unchecked Sendable {
             audio = audioTracks[index]
             reader.wanted = wantedTracks()
         }
-        reposition(to: now, rate: isPlaying ? 1 : 0)
+        reposition(to: now)
     }
 
     func selectSubtitle(_ index: Int?) {
@@ -139,7 +143,7 @@ final class MatroskaPlayback: NSObject, @unchecked Sendable {
             reader.wanted = wantedTracks()
         }
         // The subtitle frames already passed; go back over them.
-        reposition(to: now, rate: isPlaying ? 1 : 0)
+        reposition(to: now)
     }
 
     func subtitle(at seconds: Double) -> String? {
@@ -149,6 +153,9 @@ final class MatroskaPlayback: NSObject, @unchecked Sendable {
     }
 
     func stop() {
+        // A jump still on its way mustn't start the clock again.
+        isPlaying = false
+        repositions += 1
         clock.setRate(0, time: .zero)
         queue.sync {
             videoRenderer.stopRequestingMediaData()
@@ -175,7 +182,10 @@ final class MatroskaPlayback: NSObject, @unchecked Sendable {
 
     /// Flushes everything, starts reading from the keyframe before `seconds`, fills the decoders,
     /// then starts the clock at `seconds`. Frames before it are decoded but not shown.
-    private func reposition(to seconds: Double, rate: Float) {
+    private func reposition(to seconds: Double) {
+        repositions += 1
+        repositioning = true
+        let current = repositions
         let target = Int64(seconds * 1e9)
         let time = CMTime(value: target, timescale: 1_000_000_000)
         clock.setRate(0, time: time)
@@ -198,7 +208,12 @@ final class MatroskaPlayback: NSObject, @unchecked Sendable {
             if audio != nil {
                 audioRenderer.requestMediaDataWhenReady(on: queue) { [weak self] in self?.feedAudio() }
             }
-            DispatchQueue.main.async { self.clock.setRate(rate, time: time) }
+            DispatchQueue.main.async {
+                // A newer jump has moved on from here, and playing may have been paused meanwhile.
+                guard current == self.repositions else { return }
+                self.repositioning = false
+                self.clock.setRate(self.isPlaying ? 1 : 0, time: time)
+            }
         }
     }
 

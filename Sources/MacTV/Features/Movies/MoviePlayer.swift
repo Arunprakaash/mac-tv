@@ -213,7 +213,11 @@ final class AVPlayback: NSObject, PlaybackEngine {
 
     func stop() {
         player.pause()
-        player.replaceCurrentItem(with: nil)
+        // The last frame stays up while the next screen fades over it.
+        Task { [player] in
+            try? await Task.sleep(for: .seconds(1))
+            player.replaceCurrentItem(with: nil)
+        }
     }
 
     /// A frame from about `fraction` of the way in, for a movie without a poster.
@@ -247,6 +251,8 @@ final class MoviePlayer {
     var menu: Menu?
     /// The control the remote just used ("back", "playpause", "forward"), lit for a moment.
     private(set) var pressed: String?
+    /// The progress bar is being dragged: `time` follows the pointer, and the film jumps there on release.
+    private(set) var scrubbing = false
 
     /// Subtitle files next to the movie (Movie.srt, Movie.en.srt).
     private let sidecars: [(option: MediaOption, cues: [SubtitleCue])]
@@ -292,14 +298,15 @@ final class MoviePlayer {
     }
 
     private func update() {
-        time = engine.currentTime
+        let now = engine.currentTime
+        if !scrubbing { time = now }
         if let index = selectedSubtitle, index >= engine.subtitleOptions.count {
             let cues = sidecars[index - engine.subtitleOptions.count].cues
-            subtitleText = cues.last { $0.start <= time && time < $0.end }?.text
+            subtitleText = cues.last { $0.start <= now && now < $0.end }?.text
         } else {
-            subtitleText = engine.subtitle(at: time)
+            subtitleText = engine.subtitle(at: now)
         }
-        if controlsVisible, playing, menu == nil, Date() > hideAt {
+        if controlsVisible, playing, !scrubbing, menu == nil, Date() > hideAt {
             withAnimation(Motion.appear) { controlsVisible = false }
         }
         if let failure = engine.renderFailure {
@@ -349,6 +356,13 @@ final class MoviePlayer {
         if !playing { save() }
     }
 
+    /// A click on the picture puts an open menu away first, as clicking outside a menu does everywhere else.
+    func clickPicture() {
+        guard menu != nil else { togglePlayback(); return }
+        menu = nil
+        showControls()
+    }
+
     func skip(_ seconds: Double) {
         engine.seek(to: engine.currentTime + seconds)
         time = max(0, min(duration, time + seconds))
@@ -356,24 +370,33 @@ final class MoviePlayer {
         showControls()
     }
 
-    func seek(toFraction fraction: Double) {
-        guard duration > 0 else { return }
-        let target = max(0, min(1, fraction)) * duration
-        engine.seek(to: target)
-        time = target
+    func seek(to seconds: Double) {
+        guard duration > 0, seconds.isFinite else { return }
+        time = max(0, min(duration, seconds))
+        engine.seek(to: time)
         showControls()
     }
 
-    func seek(to seconds: Double) {
-        guard duration > 0, seconds.isFinite else { return }
-        seek(toFraction: seconds / duration)
+    /// The pointer pressing or dragging on the progress bar.
+    func scrub(toFraction fraction: Double) {
+        guard duration > 0 else { return }
+        scrubbing = true
+        time = max(0, min(1, fraction)) * duration
+        showControls()
+    }
+
+    func endScrubbing() {
+        guard scrubbing else { return }
+        scrubbing = false
+        seek(to: time)
     }
 
     private func light(_ control: String) {
         pressed = control
         pressTask?.cancel()
         pressTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(0.35))
+            // Short enough that pressing again quickly dips it again.
+            try? await Task.sleep(for: .seconds(0.15))
             if !Task.isCancelled { self?.pressed = nil }
         }
     }

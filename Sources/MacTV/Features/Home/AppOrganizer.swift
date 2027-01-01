@@ -185,6 +185,7 @@ extension TVController {
 
 struct AppOrganizerSheet: View {
     let tv: TVController
+    let panel: AppOrganizer
     @Environment(\.canvasSize) private var canvas
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -192,7 +193,7 @@ struct AppOrganizerSheet: View {
         let apps = tv.arrangedServices
         VStack(alignment: .leading, spacing: 22) {
             Text("Arrange Apps").font(.tv(.title3, emphasized: true))
-            Text(tv.organizer?.action == .remove
+            Text(panel.action == .remove
                  ? "Removed apps can be added back from Add App › Suggested."
                  : "Favourites stay first. The first six apps appear in the dock.")
                 .font(.tv(.caption1)).foregroundStyle(.white.opacity(0.7))
@@ -216,7 +217,7 @@ struct AppOrganizerSheet: View {
                 }
                 .frame(height: min(550, max(280, canvas.height - 450)))
                 .onAppear { scrollToSelection(proxy) }
-                .onChange(of: tv.organizer?.selectedID) { _, _ in scrollToSelection(proxy) }
+                .onChange(of: panel.selectedID) { _, _ in scrollToSelection(proxy) }
                 .onChange(of: apps.map(\.id)) { _, _ in scrollToSelection(proxy) }
             }
 
@@ -232,17 +233,17 @@ struct AppOrganizerSheet: View {
     }
 
     private var selectVerb: LocalizedStringResource {
-        guard let panel = tv.organizer, panel.action == .remove else { return "Apply" }
+        guard panel.action == .remove else { return "Apply" }
         return panel.confirmingRemoveID == panel.selectedID && panel.selectedID != nil ? "Press again to remove" : "Hold to remove"
     }
 
     private func scrollToSelection(_ proxy: ScrollViewProxy) {
-        guard let id = tv.organizer?.selectedID else { return }
+        guard let id = panel.selectedID else { return }
         withAnimation(reduceMotion ? nil : Motion.navigate) { proxy.scrollTo(id, anchor: .center) }
     }
 
     private func appRow(_ service: Service, position: Int) -> some View {
-        let selected = tv.organizer?.selectedID == service.id
+        let selected = panel.selectedID == service.id
         let pinned = tv.isPinned(service.id)
         return HStack(spacing: 16) {
             Text("\(position)")
@@ -287,7 +288,7 @@ struct AppOrganizerSheet: View {
 
     private func actionButton(_ action: AppOrganizer.Action, title: String, symbol: String,
                               service: Service, enabled: Bool) -> some View {
-        let focused = tv.organizer?.selectedID == service.id && tv.organizer?.action == action
+        let focused = panel.selectedID == service.id && panel.action == action
         return Button {
             tv.cancelRemoveHold()
             tv.activateOrganizerAction(action, for: service.id)
@@ -295,7 +296,7 @@ struct AppOrganizerSheet: View {
             Label(title, systemImage: symbol)
                 .font(.tv(.caption2))
                 .frame(width: 136, height: 54)
-                .foregroundStyle(focused ? .black : .white)
+                .focusInk(focused)
                 .background(focused ? .white : .white.opacity(0.1), in: RoundedRectangle.tv(Radius.button))
                 .opacity(enabled ? 1 : 0.35)
         }
@@ -306,8 +307,8 @@ struct AppOrganizerSheet: View {
     }
 
     private func removeButton(_ service: Service) -> some View {
-        let focused = tv.organizer?.selectedID == service.id && tv.organizer?.action == .remove
-        let progress = (tv.organizer?.selectedID == service.id) ? tv.removeHoldProgress : 0
+        let focused = panel.selectedID == service.id && panel.action == .remove
+        let progress = panel.selectedID == service.id ? tv.removeHoldProgress : 0
         let holding = progress > 0
         let ring = Color.tvDestructive.opacity(0.45 + 0.55 * Double(progress))
         return Image(systemName: "trash")

@@ -2,10 +2,11 @@ import SwiftUI
 
 struct AddAppSheet: View {
     let tv: TVController
-    @Namespace private var focusSpace
+    let adder: AppAdder
+    @Namespace private var tabs
 
     var body: some View {
-        let a = tv.adder ?? AppAdder()
+        let a = adder
         VStack(alignment: .leading, spacing: 26) {
             Text("Add an app").font(.tv(.title3, emphasized: true))
 
@@ -20,22 +21,17 @@ struct AddAppSheet: View {
             .scaleEffect(a.row == 0 ? 1.03 : 1)
             .animation(Motion.focus, value: a.tab)
             .animation(Motion.focus, value: a.row)
+            // The white capsule glides along the tabs, not with the sheet.
+            .geometryGroup()
 
-            if a.tab == .website {
-                AdderField(label: String(localized: "Website"), text: a.address, placeholder: "e.g. crunchyroll.com", focused: a.row == 1) { set(row: 1) }
-                AdderField(label: String(localized: "Name (optional)"), text: a.name, placeholder: String(localized: "Taken from the website"), focused: a.row == 2) { set(row: 2) }
-                ShelfButton(title: String(localized: "Add to Home Screen"), systemImage: "plus", focused: a.row == 3, glass: false) {
-                    set(row: 3)
-                    tv.submitAdder()
-                }
-            } else if a.tab == .suggested {
-                suggestedList(a)
-            } else if a.tab == .macApp {
-                AdderField(label: String(localized: "Search apps on this Mac"), text: a.query, placeholder: String(localized: "Type to filter"), focused: a.row == 1) { set(row: 1) }
-                macList(a)
-            } else {
-                steamList(a)
+            ZStack(alignment: .topLeading) {
+                content(a)
+                    .id(a.tab)
+                    .transition(Motion.swap)
             }
+            // The same height on every tab, so the sheet and its tabs stay put.
+            .frame(height: Self.contentHeight, alignment: .top)
+            .animation(Motion.focus, value: a.tab)
 
             Text(a.message ?? footer(for: a))
                 .font(.tv(.caption2, emphasized: a.message != nil))
@@ -47,6 +43,29 @@ struct AddAppSheet: View {
         .task(id: "\(a.tab)-\(a.moreServicesExpanded)") {
             guard a.tab == .suggested else { return }
             await SuggestionIcons.prefetch(tv.adderSuggestions.map(\.service))
+        }
+    }
+
+    @ViewBuilder private func content(_ a: AppAdder) -> some View {
+        switch a.tab {
+        case .website:
+            VStack(alignment: .leading, spacing: 26) {
+                AdderField(label: String(localized: "Website"), text: a.address, placeholder: "e.g. crunchyroll.com", focused: a.row == 1) { set(row: 1) }
+                AdderField(label: String(localized: "Name (optional)"), text: a.name, placeholder: String(localized: "Taken from the website"), focused: a.row == 2) { set(row: 2) }
+                ShelfButton(title: String(localized: "Add to Home Screen"), systemImage: "plus", focused: a.row == 3, glass: false) {
+                    set(row: 3)
+                    tv.submitAdder()
+                }
+            }
+        case .suggested:
+            suggestedList(a)
+        case .macApp:
+            VStack(alignment: .leading, spacing: 26) {
+                AdderField(label: String(localized: "Search apps on this Mac"), text: a.query, placeholder: String(localized: "Type to filter"), focused: a.row == 1) { set(row: 1) }
+                macList(a)
+            }
+        case .steam:
+            steamList(a)
         }
     }
 
@@ -107,9 +126,9 @@ struct AddAppSheet: View {
             .font(.tv(.caption1, emphasized: true))
             .padding(.horizontal, 30)
             .frame(height: 54)
-            .foregroundStyle(on ? .black : .white)
+            .focusInk(on)
             .background {
-                if on { Capsule().fill(.white).matchedGeometryEffect(id: "tab", in: focusSpace) }
+                if on { Capsule().fill(.white).matchedGeometryEffect(id: "tab", in: tabs) }
             }
             .tvButton(focused: on) {
                 tv.adder?.tab = tab
@@ -122,6 +141,10 @@ struct AddAppSheet: View {
     fileprivate static let listRow: CGFloat = 60
     private static let listGap: CGFloat = 6
     fileprivate static var listStride: CGFloat { listRow + listGap }
+    /// Rows that fit on a tab; the Mac app tab has a search field above its own.
+    private static let visibleRows = 8
+    private static let visibleRowsUnderField = 6
+    private static let contentHeight = CGFloat(visibleRows) * listStride
     private static let iconSlot = CGSize(width: 44, height: 44)
 
     /// Dim label/badge for apps still addable; On TV stays full white. Icons always full opacity.
@@ -170,7 +193,6 @@ struct AddAppSheet: View {
     @ViewBuilder private func suggestedList(_ a: AppAdder) -> some View {
         // One catalogue pass per body (not per animation frame).
         let rows = tv.adderSuggestionRows
-        let window = 10
         if rows.isEmpty {
             Text("Nothing to suggest right now.")
                 .font(.tv(.caption1)).opacity(0.6)
@@ -179,7 +201,7 @@ struct AddAppSheet: View {
             scrollingList(
                 selected: a.selected,
                 count: rows.count,
-                window: window,
+                window: Self.visibleRows,
                 plateVisible: a.row == 1,
                 animateSelection: true
             ) { onPlate in
@@ -297,7 +319,7 @@ struct AddAppSheet: View {
         scrollingList(
             selected: a.selected,
             count: games.count,
-            window: 8,
+            window: Self.visibleRows,
             plateVisible: a.row == 1 && !games.isEmpty,
             animateSelection: true
         ) { onPlate in
@@ -353,7 +375,7 @@ struct AddAppSheet: View {
             scrollingList(
                 selected: a.selected,
                 count: matches.count,
-                window: 8,
+                window: Self.visibleRowsUnderField,
                 plateVisible: a.row == 2,
                 animateSelection: true
             ) { onPlate in
@@ -472,24 +494,13 @@ struct AdderField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(label).font(.tv(.caption2, emphasized: true)).tracking(1).textCase(.uppercase).opacity(0.6)
-            TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                let caretOn = focused && Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
-                HStack(spacing: 2) {
-                    Text(text.isEmpty ? placeholder : text)
-                        .opacity(text.isEmpty ? 0.4 : 1)
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                    if focused {
-                        Rectangle().frame(width: 3, height: 34).opacity(caretOn ? 1 : 0)
-                    }
-                    Spacer(minLength: 0)
-                }
+            TypedText(text: text, placeholder: placeholder, focused: focused)
                 .font(.tv(.callout))
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24)
                 .frame(height: 72)
-                .foregroundStyle(focused ? .black : .white)
                 .background(focused ? .white : .white.opacity(0.08), in: RoundedRectangle.tv(Radius.row))
-            }
+                .animation(Motion.focus, value: focused)
         }
         .reportsTypingFieldBottom(focused: focused)
         .tvButton(focused: focused, action: tap)

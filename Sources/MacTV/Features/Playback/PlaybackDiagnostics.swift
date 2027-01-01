@@ -110,15 +110,6 @@ struct PlaybackFailureView: View {
 
 struct PlaybackCheckSheet: View {
     let tv: TVController
-    var body: some View {
-        if let check = tv.playbackCheck {
-            PlaybackCheckContent(tv: tv, check: check)
-        }
-    }
-}
-
-private struct PlaybackCheckContent: View {
-    let tv: TVController
     let check: PlaybackDiagnostics
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {

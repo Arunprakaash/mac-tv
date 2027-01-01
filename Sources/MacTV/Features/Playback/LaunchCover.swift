@@ -5,6 +5,8 @@ struct LaunchCoverSession: Equatable {
     var service: Service
     var ready = false
     var canceling = false
+    /// The cover hides the whole screen, so nothing behind it needs drawing.
+    var covering = false
 }
 
 /// Dock-sized tile zooms to a hero, waits, then either hands off or reverses on cancel.
@@ -13,6 +15,7 @@ struct LaunchCover: View {
     let service: Service
     let ready: Bool
     let canceling: Bool
+    let onCovering: () -> Void
     let onFinished: () -> Void
     let onCancelled: () -> Void
 
@@ -43,17 +46,17 @@ struct LaunchCover: View {
                 Text(service.name)
                     .font(.tv(.title2, emphasized: true))
                     .opacity(showTitle && !revealing ? 1 : 0)
-                    .offset(y: showTitle && !revealing ? 0 : 12)
+                    .offset(y: reduceMotion || (showTitle && !revealing) ? 0 : 12)
 
                 VStack(spacing: 18) {
-                    LaunchSpinner(accent: accent)
+                    LaunchSpinner()
                         .opacity(showStatus && !revealing ? 1 : 0)
-                        .scaleEffect(showStatus && !revealing ? 1 : 0.85)
+                        .scaleEffect(reduceMotion || (showStatus && !revealing) ? 1 : 0.85)
                     Text("Starting…")
                         .font(.tv(.body))
                         .foregroundStyle(.white.opacity(0.7))
                         .opacity(showStatus && !revealing ? 1 : 0)
-                        .offset(y: showStatus && !revealing ? 0 : 8)
+                        .offset(y: reduceMotion || (showStatus && !revealing) ? 0 : 8)
                 }
             }
             .padding(64)
@@ -110,23 +113,13 @@ struct LaunchCover: View {
     private func playEnter() {
         if canceling { playCancel(); return }
         if ready { playReveal(); return }
-        if reduceMotion {
-            settled = true
-            showTitle = true
-            showStatus = true
-            return
-        }
-        withAnimation(Motion.launch) { settled = true }
+        withAnimation(Motion.launch) { settled = true } completion: { onCovering() }
         withAnimation(Motion.launch.delay(0.14)) { showTitle = true }
         withAnimation(Motion.launch.delay(0.26)) { showStatus = true }
     }
 
     private func playReveal() {
         guard !revealing, !cancelStarted else { return }
-        if reduceMotion {
-            onFinished()
-            return
-        }
         withAnimation(Motion.launchExit) { revealing = true }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(400))
@@ -137,10 +130,6 @@ struct LaunchCover: View {
     private func playCancel() {
         guard !cancelStarted, !revealing else { return }
         cancelStarted = true
-        if reduceMotion {
-            onCancelled()
-            return
-        }
         withAnimation(Motion.launch) {
             showStatus = false
             showTitle = false
@@ -153,9 +142,9 @@ struct LaunchCover: View {
     }
 }
 
-/// Quiet indeterminate wait — accent arc on a glass-thin track, not a system ProgressView.
+/// Quiet indeterminate wait: a white arc on a faint track, which shows on every app's colours.
 private struct LaunchSpinner: View {
-    let accent: Color
+    private static let arc = 0.04...0.32
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var turning = false
 
@@ -164,10 +153,11 @@ private struct LaunchSpinner: View {
             Circle()
                 .stroke(.white.opacity(0.14), lineWidth: 3)
             Circle()
-                .trim(from: 0.04, to: 0.28)
+                .trim(from: Self.arc.lowerBound, to: Self.arc.upperBound)
                 .stroke(
-                    AngularGradient(colors: [accent.opacity(0.15), accent],
-                                    center: .center),
+                    AngularGradient(colors: [.white.opacity(0.1), .white.opacity(0.9)], center: .center,
+                                    startAngle: .degrees(360 * Self.arc.lowerBound),
+                                    endAngle: .degrees(360 * Self.arc.upperBound)),
                     style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(turning ? 360 : 0))
         }

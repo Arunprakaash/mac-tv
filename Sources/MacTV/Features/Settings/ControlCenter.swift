@@ -112,13 +112,13 @@ extension TVController {
 
 struct ControlCenterView: View {
     let tv: TVController
+    let panel: ControlCenterPanel
     @Environment(\.canvasSize) private var canvas
     private static let column: CGFloat = 256
     private static let row: CGFloat = 96
     private static let gap: CGFloat = 16
 
     var body: some View {
-        let panel = tv.controlCenter ?? ControlCenterPanel()
         VStack(alignment: .trailing, spacing: 26) {
             GlassGroup(spacing: 0) {
                 VStack(spacing: Self.gap) {
@@ -188,7 +188,7 @@ struct ControlCenterView: View {
                 .symbolEffect(.bounce, value: warning)
             Text(warning ? "Press Again" : "Sleep Mac").font(.tv(.caption1))
         }
-        .foregroundStyle(focused && !warning ? .black : .white)
+        .focusInk(focused && !warning)
         .frame(width: Self.column, height: Self.row * 2 + Self.gap)
         .focusPlatter(RoundedRectangle.tv(Radius.control), focused: focused || warning,
                       color: warning ? Color.tvDestructive : .white)
@@ -211,12 +211,13 @@ struct ControlCenterView: View {
                 Text(title).font(.tv(.caption1))
                 Text(verbatim: detail).font(.tv(.caption2)).opacity(0.7)
                     .contentTransition(.numericText())
+                    .minimumScaleFactor(0.85)
             }
             .lineLimit(1)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
-        .foregroundStyle(focused ? .black : .white)
+        .focusInk(focused)
         .frame(width: Self.column, height: Self.row)
         .focusPlatter(RoundedRectangle.tv(Radius.control), focused: focused)
         .contentShape(RoundedRectangle.tv(Radius.control))
@@ -233,7 +234,7 @@ struct ControlCenterView: View {
             .font(.symbol(.large, weight: .medium))
             .contentTransition(.symbolEffect(.replace))
             .opacity(on ? 1 : 0.7)
-            .foregroundStyle(focused ? .black : .white)
+            .focusInk(focused)
             .frame(width: size, height: size)
             .focusPlatter(Circle(), focused: focused)
             .contentShape(Circle())

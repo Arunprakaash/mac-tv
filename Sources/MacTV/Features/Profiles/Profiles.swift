@@ -242,10 +242,10 @@ struct ProfileAvatar: View {
 
 struct ProfilesScreen: View {
     let tv: TVController
+    let picker: ProfilePicker
     @Environment(\.canvasSize) private var canvas
 
     var body: some View {
-        let picker = tv.profilePicker ?? ProfilePicker()
         let all = tv.profiles.all
         VStack(spacing: 56) {
             Text(picker.naming == nil ? "Who's watching?" : "New profile")
@@ -275,6 +275,9 @@ struct ProfilesScreen: View {
             }
             InputHintsBar(tv: tv, set: profileHints(picker))
         }
+        // Choosing and naming are two pages.
+        .id(picker.naming != nil)
+        .transition(Motion.swap)
         .foregroundStyle(.white)
         .avoidsOnScreenKeyboard(tv: tv)
         .frame(width: canvas.width, height: canvas.height)
@@ -319,7 +322,7 @@ struct ProfilesScreen: View {
                     .font(.tv(.caption2, emphasized: true))
                     .padding(.horizontal, 30)
                     .frame(height: 58)
-                    .foregroundStyle(picker.onRemove && !picker.confirmingRemove ? .black : .white)
+                    .focusInk(picker.onRemove && !picker.confirmingRemove)
                     .background(Capsule().fill(picker.confirmingRemove ? Color.tvDestructive
                                                : picker.onRemove ? .white : .white.opacity(0.1)))
             }
@@ -333,24 +336,16 @@ struct ProfilesScreen: View {
         return VStack(spacing: 30) {
             ProfileAvatar(profile: Profile(id: "new", name: name.isEmpty ? "?" : name,
                                            color: ProfileStore.colors[tv.profiles.all.count % ProfileStore.colors.count]))
-            HStack(spacing: 0) {
-                Text(name.isEmpty ? String(localized: "Name") : name)
-                    .foregroundStyle(fieldFocused ? .black : .white)
-                    .opacity(name.isEmpty ? 0.4 : 1)
-                Rectangle().frame(width: 3, height: 40)
-                    .foregroundStyle(fieldFocused ? .black : .white)
-                    .opacity(fieldFocused ? 0.8 : 0)
-                    .padding(.leading, 4)
-            }
-            .font(.tv(.subtitle, emphasized: true))
-            .padding(.horizontal, 36)
-            .frame(minWidth: 520, minHeight: 84)
-            .background(fieldFocused ? .white : .white.opacity(0.1), in: Capsule())
-            .reportsTypingFieldBottom(focused: fieldFocused)
-            .tvButton(focused: fieldFocused) {
-                tv.profilePicker?.namingOnCreate = false
-                tv.handle(.select)
-            }
+            TypedText(text: name, placeholder: String(localized: "Name"), focused: fieldFocused)
+                .font(.tv(.subtitle, emphasized: true))
+                .padding(.horizontal, 36)
+                .frame(minWidth: 520, minHeight: 84)
+                .background(fieldFocused ? .white : .white.opacity(0.1), in: Capsule())
+                .reportsTypingFieldBottom(focused: fieldFocused)
+                .tvButton(focused: fieldFocused) {
+                    tv.profilePicker?.namingOnCreate = false
+                    tv.handle(.select)
+                }
             Text("Type a name with the keyboard or the phone remote. Each profile has its own apps and stays signed in separately.")
                 .font(.tv(.caption2)).foregroundStyle(.white.opacity(0.65))
                 .multilineTextAlignment(.center).frame(maxWidth: 820)
