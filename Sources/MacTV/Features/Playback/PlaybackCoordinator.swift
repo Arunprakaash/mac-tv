@@ -463,13 +463,9 @@ final class PlaybackCoordinator: NSObject {
             self?.closeMovie()
             self?.openElsewhere(movie)
         }
-        var instant = Transaction()
-        instant.disablesAnimations = true
-        withTransaction(instant) {
-            if tv?.movies == nil { tv?.openMoviesBrowserOnly() }
-            moviePlayer = player
-            tv?.setMode(.movie)
-        }
+        if tv?.movies == nil { tv?.openMoviesBrowserOnly() }
+        moviePlayer = player
+        tv?.setMode(.movie)
         tv?.displayCoordinator.holdPlaybackKeepAwake(reason: "Watching \(movie.title) in Mac TV")
         tv?.bringToFront()
         player.start(at: seconds)
@@ -483,12 +479,8 @@ final class PlaybackCoordinator: NSObject {
         if let path = moviePlayer?.movie.path {
             tv?.reconcileMovieBrowserPosition(for: path)
         }
-        var instant = Transaction()
-        instant.disablesAnimations = true
-        withTransaction(instant) {
-            moviePlayer = nil
-            tv?.setMode(.launcher)
-        }
+        moviePlayer = nil
+        tv?.setMode(.launcher)
         tv?.displayCoordinator.releasePlaybackKeepAwake()
     }
 

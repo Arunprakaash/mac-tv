@@ -368,7 +368,7 @@ extension View {
     }
 }
 
-/// tvOS keyboard: one focus platter that glides between keys like Settings.
+/// tvOS keyboard: the key with focus lifts on a white platter, like a row in Settings.
 struct OnScreenKeyboardView: View {
     let tv: TVController
     let state: OnScreenKeyboardState
@@ -376,8 +376,6 @@ struct OnScreenKeyboardView: View {
     static let canvasSpace = "tvCanvas"
     /// Canvas points occupied by the docked keyboard (panel + bottom inset).
     static let dockedHeight: CGFloat = 560
-
-    @Namespace private var focusSpace
 
     private let spacing: CGFloat = 12
     private let keyHeight: CGFloat = 72
@@ -421,7 +419,7 @@ struct OnScreenKeyboardView: View {
             .select("Type"),
             .symbol(c?.ySymbol ?? "y.circle", "Space"),
             .symbol(c?.xSymbol ?? "x.circle", "Delete"),
-            .symbol(c?.leftTriggerSymbol ?? "l2.button.angledbottom.horizontal.left", "Shift"),
+            .symbol(c?.leftTriggerSymbol ?? ControllerInfo.defaultLeftTriggerSymbol, "Shift"),
             .back("Close"),
         ]
     }
@@ -434,16 +432,11 @@ struct OnScreenKeyboardView: View {
         return Text(key.label(shift: state.shift, layout: state.layout))
             .font(.tv(special ? .caption1 : .body, emphasized: focused || key == .done))
             .contentTransition(.interpolate)
-            .foregroundStyle(focused ? .black : .white)
+            .focusInk(focused)
             .frame(width: width, height: keyHeight)
             .background {
-                if focused {
-                    // One platter that glides from key to key as focus moves, like Settings.
-                    shape.fill(.white)
-                        .matchedGeometryEffect(id: "focus", in: focusSpace)
-                } else {
-                    shape.fill(.white.opacity(0.14))
-                }
+                shape.fill(.white.opacity(0.14))
+                shape.fill(.white).opacity(focused ? 1 : 0)
             }
             .overlay {
                 let lit = (key == .shift && state.shift) || (key == .delete && state.holdDelete)

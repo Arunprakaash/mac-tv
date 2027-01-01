@@ -37,17 +37,17 @@ import Testing
         tv.adder = AppAdder(tab: .website, row: 1, address: "crunchyroll.com")
         tv.setup = SetupFlow(step: .done)
         let views: [(String, AnyView)] = [
-            ("organizer", AnyView(AppOrganizerSheet(tv: tv))),
-            ("top-shelf", AnyView(TopShelfPreferencesSheet(tv: tv))),
+            ("organizer", AnyView(AppOrganizerSheet(tv: tv, panel: try #require(tv.organizer)))),
+            ("top-shelf", AnyView(TopShelfPreferencesSheet(tv: tv, panel: TopShelfPreferencesPanel()))),
             ("recovery", AnyView(PlaybackFailureView(tv: tv))),
-            ("diagnostics", AnyView(PlaybackCheckSheet(tv: tv))),
-            ("settings", AnyView(SettingsSheet(tv: tv))),
-            ("audio-picker", AnyView(AudioPickerSheet(tv: tv))),
-            ("control-center", AnyView(ControlCenterView(tv: tv))),
-            ("profiles", AnyView(ProfilesScreen(tv: tv))),
-            ("add-app", AnyView(AddAppSheet(tv: tv))),
+            ("diagnostics", AnyView(PlaybackCheckSheet(tv: tv, check: try #require(tv.playbackCheck)))),
+            ("settings", AnyView(SettingsSheet(tv: tv, panel: SettingsPanel()))),
+            ("audio-picker", AnyView(AudioPickerSheet(tv: tv, panel: try #require(tv.audioPicker)))),
+            ("control-center", AnyView(ControlCenterView(tv: tv, panel: ControlCenterPanel()))),
+            ("profiles", AnyView(ProfilesScreen(tv: tv, picker: ProfilePicker()))),
+            ("add-app", AnyView(AddAppSheet(tv: tv, adder: try #require(tv.adder)))),
             ("pairing", AnyView(PairSheet(tv: tv))),
-            ("setup", AnyView(SetupScreen(tv: tv)))
+            ("setup", AnyView(SetupScreen(tv: tv, flow: SetupFlow(step: .done))))
         ]
         let output = root.appendingPathComponent("work/native-qa")
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)

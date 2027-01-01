@@ -131,6 +131,9 @@ struct InputHintsBar: View {
         }
         .font(.tv(.caption2))
         .foregroundStyle(.white.opacity(0.65))
+        // The legend changes at once with focus, and moves with its sheet in one piece.
+        .transaction { $0.animation = nil }
+        .geometryGroup()
     }
 
     /// Typing fields: controller → Select becomes "Open keyboard"; keyboard/mouse → drop Select

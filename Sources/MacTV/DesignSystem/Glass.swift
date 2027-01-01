@@ -16,8 +16,13 @@ enum Motion {
     static let launchExit = Animation.smooth(duration: 0.38)
     /// A control pressed: quick, settling without a bounce.
     static let press = Animation.smooth(duration: 0.18)
+    /// A film's progress bar, from one reading of the time to the next.
+    static let progress = Animation.linear(duration: 0.25)
     /// Pictures giving way to one another: Top Shelf art and the screen saver.
-    static let artwork = Animation.easeInOut(duration: 1.2)
+    static let artwork = Animation.easeInOut(duration: artworkDuration)
+    /// A view behind arriving artwork going away: it stays whole until the artwork covers it.
+    static let behindArtwork = Animation.linear(duration: 0.01).delay(artworkDuration)
+    private static let artworkDuration = 1.2
     /// Progress filling between two ticks of the hold-to-remove timer.
     static let holdTick = Animation.linear(duration: 1.0 / 12.0)
     /// One turn of the launch spinner.
@@ -25,10 +30,77 @@ enum Motion {
     /// Tiles following the pointer.
     static let tilt = Animation.interactiveSpring(response: 0.25, dampingFraction: 0.85)
 
-    /// A sheet settles into place from slightly larger, like tvOS modals.
+    /// A sheet settles into place from slightly larger, like tvOS modals. It arrives just after its `backdrop`
+    /// and leaves just before, so its words are never read over the screen behind.
     static func sheet(reduceMotion: Bool) -> AnyTransition {
-        reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.04)),
-                                              removal: .opacity.combined(with: .scale(scale: 1.02)))
+        let fade = AnyTransition.asymmetric(insertion: .opacity.animation(appear.delay(0.06)),
+                                            removal: .opacity.animation(.easeOut(duration: 0.14)))
+        return reduceMotion ? fade : fade.combined(with: .scale(scale: 1.03))
+    }
+
+    /// Control Center grows out of its button in the top right corner.
+    static func controlCenter(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92, anchor: .topTrailing))
+    }
+
+    /// What's behind a sheet.
+    static var backdrop: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.16)), removal: .opacity)
+    }
+
+    /// Words giving way to others in the same place: the old ones go first, so the two are never read over each other.
+    static var swap: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)),
+                    removal: .opacity.animation(.easeOut(duration: 0.1)))
+    }
+
+    /// A full-screen picture giving way to another.
+    static var dissolve: AnyTransition { AnyTransition(Dissolve()) }
+
+    /// A screen that another one fades away from, or back over.
+    static var underneath: AnyTransition { AnyTransition(Underneath()) }
+}
+
+/// One picture arriving over another, which stays whole underneath until it's covered. Fading both at once
+/// shows the black behind them halfway through, which reads as a flicker.
+private struct Dissolve: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .opacity(phase == .willAppear ? 0 : 1)
+            .modifier(StaysWhole(departure: phase == .didDisappear ? 1 : 0))
+    }
+}
+
+private struct Underneath: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content.modifier(StaysWhole(departure: phase == .didDisappear ? 1 : 0))
+    }
+}
+
+/// Changes nothing, but takes as long as the animation does, which keeps a view on its way out until then.
+private struct StaysWhole: ViewModifier, Animatable {
+    var departure: Double
+
+    nonisolated var animatableData: Double {
+        get { departure }
+        set { departure = newValue }
+    }
+
+    func body(content: Content) -> some View { content }
+}
+
+/// A control's label on `focusPlatter`: white at rest, black on the white platter. It changes over in one
+/// step halfway through; fading from one to the other passes through the platter's own grey and vanishes.
+private struct FocusInk: ViewModifier, Animatable {
+    var progress: Double
+
+    nonisolated var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(progress < 0.5 ? .white : .black)
     }
 }
 
@@ -59,6 +131,11 @@ extension View {
     func focusPlatter<S: InsettableShape>(_ shape: S, focused: Bool, color: Color = .white, glass: Bool = true) -> some View {
         background { shape.fill(color).opacity(focused ? 1 : 0) }
             .tvGlass(in: shape, interactive: true, enabled: glass && !focused)
+    }
+
+    /// The label colour that goes with `focusPlatter`, or any control that turns white when it has focus.
+    func focusInk(_ focused: Bool) -> some View {
+        modifier(FocusInk(progress: focused ? 1 : 0))
     }
 
     /// A plain panel for sheets that sit on the frosted backdrop. Glass there would have only blur to

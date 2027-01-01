@@ -2,7 +2,6 @@ import SwiftUI
 
 struct PairSheet: View {
     let tv: TVController
-    @Namespace private var focusSpace
 
     var body: some View {
         let links = tv.pairingGuest ? tv.remoteGuestLinks : tv.remoteLinks
@@ -30,6 +29,8 @@ struct PairSheet: View {
                     }
                 }
             }
+            .id(tv.pairingGuest)
+            .transition(Motion.swap)
             VStack(alignment: .leading, spacing: 18) {
                 Text("Use your phone as a remote").font(.tv(.title3, emphasized: true))
                 Text("Scan with your phone's camera. Code \(tv.pairingGuest ? tv.remoteGuestToken : tv.remoteToken)")
@@ -53,6 +54,7 @@ struct PairSheet: View {
             }
             .frame(maxWidth: 760, alignment: .leading)
         }
+        .animation(Motion.appear, value: tv.pairingGuest)
         .tvSheet()
     }
 
@@ -74,7 +76,7 @@ struct PairSheet: View {
             if let value { Text(value).opacity(0.6) }
         }
         .font(.tv(.callout))
-        .focusRow(focused: focused, in: focusSpace)
+        .focusRow(focused: focused)
         .tvButton(focused: focused, action: action)
     }
 }

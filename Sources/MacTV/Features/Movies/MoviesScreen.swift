@@ -321,7 +321,7 @@ struct MoviesScreen: View {
         ZStack(alignment: .topLeading) {
             MovieBackdrop(image: movie.flatMap { library.posters[$0.path] })
                 .id(movie?.path ?? "none")
-                .transition(.opacity)
+                .transition(Motion.dissolve)
 
             header(item: item, movie: movie)
                 .padding(.leading, PosterLayout.left)
@@ -350,6 +350,7 @@ struct MoviesScreen: View {
                                         tv.activateMovieItem(item)
                                     }
                                     .accessibilityLabel(name(of: item))
+                                    .zIndex(focus.row == rowIndex && focus.column == column ? 1 : 0)
                             }
                         }
                     }
@@ -358,13 +359,32 @@ struct MoviesScreen: View {
             }
             .offset(x: PosterLayout.left, y: PosterLayout.rowsTop - CGFloat(focus.row) * PosterLayout.rowStride)
 
-            if let row = browser.folderRow {
+            sheets(browser)
+        }
+        .frame(width: canvas.width, height: canvas.height, alignment: .topLeading)
+        .clipped()
+        .foregroundStyle(.white)
+        .animation(Motion.navigate, value: focus.row)
+        .animation(Motion.appear, value: movie?.path)
+    }
+
+    /// The sheets over Movies, in one group of their own so one on its way out stays in front of the posters.
+    private func sheets(_ browser: MoviesBrowser) -> some View {
+        ZStack {
+            if browser.folderRow != nil || browser.resuming != nil {
+                // One dim for them all, which stays put when one gives way to another.
+                Color.black.opacity(0.35).transition(.opacity)
+            }
+            // The form takes the Folders sheet's place, and gives it back.
+            if let row = browser.folderRow, browser.shareForm == nil {
                 FoldersSheet(tv: tv, focusedRow: row)
                     .transition(Motion.sheet(reduceMotion: reduceMotion))
+                    .zIndex(1)
             }
             if let form = browser.shareForm {
                 ShareFormSheet(tv: tv, form: form)
                     .transition(Motion.sheet(reduceMotion: reduceMotion))
+                    .zIndex(1)
             }
             if let path = browser.resuming, let resuming = library.movie(path) {
                 ResumeSheet(tv: tv, movie: resuming, row: browser.resumeRow) { from in
@@ -372,14 +392,12 @@ struct MoviesScreen: View {
                     tv.playMovie(resuming, from: from)
                 }
                 .transition(Motion.sheet(reduceMotion: reduceMotion))
+                .zIndex(1)
             }
         }
-        .frame(width: canvas.width, height: canvas.height, alignment: .topLeading)
-        .clipped()
-        .foregroundStyle(.white)
-        .animation(Motion.navigate, value: focus.row)
-        .animation(Motion.appear, value: movie?.path)
+        .zIndex(1)
         .animation(Motion.appear, value: browser.folderRow != nil)
+        .animation(Motion.appear, value: browser.shareForm != nil)
         .animation(Motion.appear, value: browser.resuming)
     }
 
@@ -405,6 +423,8 @@ struct MoviesScreen: View {
             }
         }
         .shadow(color: .black.opacity(0.4), radius: 12)
+        .id(item)
+        .transition(Motion.swap)
     }
 
     private var foldersLine: String {
@@ -492,7 +512,6 @@ struct PosterTile: View {
             .scaleEffect(focused ? (reduceMotion ? 1.05 : 1.12) : 1)
             .offset(y: focused && !reduceMotion ? -8 : 0)
             .shadow(color: .black.opacity(focused ? 0.6 : 0.25), radius: focused ? 28 : 10, y: focused ? 22 : 6)
-            .zIndex(focused ? 1 : 0)
             .animation(Motion.focus, value: focused)
     }
 
@@ -543,7 +562,6 @@ struct FoldersSheet: View {
     private var library: MovieLibrary { tv.movieLibrary }
     private var shares: NetworkShares { tv.networkShares }
     private var jellyfin: JellyfinServers { tv.jellyfin }
-    @Namespace private var focusSpace
 
     var body: some View {
         let folders = library.suggestedFolders
@@ -592,7 +610,7 @@ struct FoldersSheet: View {
             InputHintsBar(tv: tv, set: folderHints)
                 .padding(.top, 12)
         }
-        .tvSheet(width: 980, dimsScreen: true)
+        .tvSheet(width: 980, solid: true)
         .animation(Motion.focus, value: focusedRow)
     }
 
@@ -614,7 +632,7 @@ struct FoldersSheet: View {
             Spacer(minLength: 0)
             trailing()
         }
-        .focusRow(focused: focused, in: focusSpace)
+        .focusRow(focused: focused)
         .tvButton(focused: focused) { tv.activateFolderRow(index) }
     }
 }
@@ -625,7 +643,6 @@ struct ResumeSheet: View {
     let movie: Movie
     let row: Int
     let choose: (Double) -> Void
-    @Namespace private var focusSpace
 
     var body: some View {
         let position = movie.position ?? 0
@@ -639,7 +656,7 @@ struct ResumeSheet: View {
             InputHintsBar(tv: tv, set: .chooser)
                 .padding(.top, 8)
         }
-        .tvSheet(width: 736, alignment: .center, dimsScreen: true)
+        .tvSheet(width: 736, alignment: .center, solid: true)
     }
 
     private func button(_ title: String, systemImage: String, focused: Bool, action: @escaping () -> Void) -> some View {
@@ -649,7 +666,7 @@ struct ResumeSheet: View {
         }
         .font(.tv(.body))
         .frame(maxWidth: .infinity)
-        .focusRow(focused: focused, height: 70, in: focusSpace)
+        .focusRow(focused: focused, height: 70)
         .tvButton(focused: focused, action: action)
     }
 }
@@ -663,11 +680,12 @@ struct ResumeSheet: View {
 struct MoviePlayerView: View {
     let tv: TVController
     let player: MoviePlayer
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             LayerHost(layer: player.engine.layer).ignoresSafeArea()
-                .onTapGesture { player.togglePlayback() }
+                .onTapGesture { player.clickPicture() }
 
             TVCanvas {
                 ZStack(alignment: .bottom) {
@@ -712,18 +730,23 @@ struct MoviePlayerView: View {
                 .padding(.leading, Inset.screen)
                 .padding(.top, 64)
 
-            GlassGroup(spacing: 0) {
+            // The menu opens over these, so they make way for it. None of the player's buttons is in a
+            // GlassGroup: that draws the glass itself and leaves it still while the icon dips.
+            if player.menu == nil {
                 HStack(spacing: 56) {
                     TransportButton(symbol: "gobackward.10", label: "Skip back 10 seconds", size: 100, pressed: player.pressed == "back") { player.skip(-10) }
                     TransportButton(symbol: player.playing ? "pause.fill" : "play.fill", label: player.playing ? "Pause" : "Play", size: 136,
                                      pressed: player.pressed == "playpause") { player.togglePlayback() }
                     TransportButton(symbol: "goforward.10", label: "Skip forward 10 seconds", size: 100, pressed: player.pressed == "forward") { player.skip(10) }
                 }
+                .transition(.opacity)
             }
 
             VStack(alignment: .leading, spacing: 18) {
                 if let menu = player.menu {
-                    menuView(menu).frame(maxWidth: .infinity, alignment: .trailing)
+                    menuView(menu)
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.94, anchor: .bottomTrailing)))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 HStack(alignment: .bottom, spacing: 24) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -736,16 +759,14 @@ struct MoviePlayerView: View {
                     }
                     .shadow(color: .black.opacity(0.5), radius: 8)
                     Spacer(minLength: 0)
-                    GlassGroup {
-                        HStack(spacing: 18) {
-                            if !player.subtitleOptions.isEmpty {
-                                PlayerButton(symbol: player.selectedSubtitle == nil ? "captions.bubble" : "captions.bubble.fill", label: "Subtitles",
-                                             size: 68, lit: player.menuShowsSubtitles) { player.toggleMenu(subtitles: true) }
-                            }
-                            if player.audioOptions.count > 1 {
-                                PlayerButton(symbol: "speaker.wave.2.bubble", label: "Audio", size: 68,
-                                             lit: player.menu != nil && !player.menuShowsSubtitles) { player.toggleMenu(subtitles: false) }
-                            }
+                    HStack(spacing: 18) {
+                        if !player.subtitleOptions.isEmpty {
+                            PlayerButton(symbol: player.selectedSubtitle == nil ? "captions.bubble" : "captions.bubble.fill", label: "Subtitles",
+                                         size: 68, lit: player.menuShowsSubtitles) { player.toggleMenu(subtitles: true) }
+                        }
+                        if player.audioOptions.count > 1 {
+                            PlayerButton(symbol: "speaker.wave.2.bubble", label: "Audio", size: 68,
+                                         lit: player.menu != nil && !player.menuShowsSubtitles) { player.toggleMenu(subtitles: false) }
                         }
                     }
                 }
@@ -763,6 +784,7 @@ struct MoviePlayerView: View {
             .padding(.bottom, 64)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
+        .animation(Motion.appear, value: player.menu != nil)
     }
 
     /// The year and the language you're hearing.
@@ -776,17 +798,22 @@ struct MoviePlayerView: View {
         return parts.joined(separator: "  ·  ")
     }
 
-    /// The progress bar; click anywhere on it to jump there.
+    /// The progress bar; click anywhere on it to jump there, or drag along it.
     private var progress: some View {
         GeometryReader { geo in
             let fraction = player.duration > 0 ? min(1, player.time / player.duration) : 0
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.28)).frame(height: 12)
-                Capsule().fill(.white).frame(width: max(12, geo.size.width * fraction), height: 12)
+                Capsule().fill(.white.opacity(0.28))
+                Capsule().fill(.white).frame(width: max(12, geo.size.width * fraction))
+                    .animation(player.scrubbing ? nil : Motion.progress, value: fraction)
             }
+            .frame(height: player.scrubbing ? 18 : 12)
+            .animation(Motion.press, value: player.scrubbing)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
-            .onTapGesture { location in player.seek(toFraction: location.x / max(geo.size.width, 1)) }
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { player.scrub(toFraction: $0.location.x / max(geo.size.width, 1)) }
+                .onEnded { _ in player.endScrubbing() })
         }
         .frame(height: 36)
         .shadow(color: .black.opacity(0.4), radius: 6)
@@ -795,24 +822,26 @@ struct MoviePlayerView: View {
     private func menuView(_ menu: MoviePlayer.Menu) -> some View {
         let columns = player.menuColumns
         let titles = columns.count == 2 ? [String(localized: "Audio"), String(localized: "Subtitles")] : [String(localized: "Subtitles")]
-        return HStack(alignment: .top, spacing: 40) {
-            ForEach(Array(columns.enumerated()), id: \.offset) { column, options in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(titles[column]).font(.tv(.caption2, emphasized: true)).textCase(.uppercase).tracking(1).opacity(0.6)
-                        .padding(.leading, 16)
-                    ForEach(Array(options.enumerated()), id: \.offset) { row, title in
-                        let focused = menu.column == column && menu.row == row
-                        HStack(spacing: 12) {
-                            Image(systemName: "checkmark").opacity(player.selectedRow(in: column) == row ? 1 : 0)
-                            Text(title).lineLimit(1)
+        return VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .top, spacing: 40) {
+                ForEach(Array(columns.enumerated()), id: \.offset) { column, options in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(titles[column]).font(.tv(.caption2, emphasized: true)).textCase(.uppercase).tracking(1).opacity(0.6)
+                            .padding(.leading, 16)
+                        ForEach(Array(options.enumerated()), id: \.offset) { row, title in
+                            let focused = menu.column == column && menu.row == row
+                            HStack(spacing: 12) {
+                                Image(systemName: "checkmark").opacity(player.selectedRow(in: column) == row ? 1 : 0)
+                                Text(title).lineLimit(1)
+                            }
+                            .font(.tv(.caption1))
+                            .padding(.horizontal, 16)
+                            .frame(height: 50)
+                            .frame(minWidth: 300, alignment: .leading)
+                            .focusInk(focused)
+                            .background(.white.opacity(focused ? 1 : 0), in: RoundedRectangle.tv(Radius.button))
+                            .tvButton(focused: focused) { player.choose(column: column, row: row) }
                         }
-                        .font(.tv(.caption1))
-                        .padding(.horizontal, 16)
-                        .frame(height: 50)
-                        .frame(minWidth: 300, alignment: .leading)
-                        .foregroundStyle(focused ? .black : .white)
-                        .background(focused ? .white : .clear, in: RoundedRectangle.tv(Radius.button))
-                        .tvButton(focused: focused) { player.choose(column: column, row: row) }
                     }
                 }
             }
@@ -848,12 +877,12 @@ struct PlayerButton: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                if lit { Circle().fill(.white) }
+                Circle().fill(.white).opacity(lit ? 1 : 0)
                 Image(systemName: symbol)
                     .font(.system(size: size * 0.38, weight: .semibold))
             }
             .frame(width: size, height: size)
-            .foregroundStyle(lit ? .black : .white)
+            .focusInk(lit)
             .tvGlass(in: Circle(), interactive: true)
             .contentShape(Circle())
             .animation(Motion.press, value: lit)
@@ -944,7 +973,7 @@ struct ShareFormSheet: View {
                 .frame(minHeight: 64, alignment: .topLeading)
             InputHintsBar(tv: tv, set: .form)
         }
-        .tvSheet(width: 1000, dimsScreen: true)
+        .tvSheet(width: 1000, solid: true)
         .avoidsOnScreenKeyboard(tv: tv)
         .animation(Motion.focus, value: form)
     }

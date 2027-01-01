@@ -275,7 +275,7 @@ extension TVController {
         case .saverDelay: ScreenSaverSettings.stepDelay(1, wrap: true)
         case .saverClock: ScreenSaverSettings.showClock.toggle()
         case .saverPreview:
-            settings = nil
+            // Over Settings, which is still there when it ends.
             showScreensaver()
         case .feedback: feedback.enabled.toggle()
         case .audioOutput:
@@ -339,12 +339,11 @@ extension TVController {
 
 struct SettingsSheet: View {
     let tv: TVController
+    let panel: SettingsPanel
     private var updater: Updater { tv.updater }
     @Environment(\.canvasSize) private var canvas
-    @Namespace private var focusSpace
 
     var body: some View {
-        let panel = tv.settings ?? SettingsPanel()
         HStack(spacing: 0) {
             hero(panel.section)
                 .frame(width: 780, alignment: .leading)
@@ -352,15 +351,16 @@ struct SettingsSheet: View {
             VStack {
                 Spacer(minLength: 0)
                 VStack(alignment: .leading, spacing: 28) {
-                    Group {
-                        if panel.open {
-                            page(panel)
-                        } else {
-                            sections(panel)
-                        }
+                    if panel.open {
+                        page(panel)
+                    } else {
+                        sections(panel)
                     }
                     InputHintsBar(tv: tv, set: settingsHints(panel))
                 }
+                // The list and its legend give way together, as one page.
+                .id(panel.open)
+                .transition(Motion.swap)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -399,7 +399,7 @@ struct SettingsSheet: View {
             Text("SETTINGS").font(.tv(.caption2, emphasized: true)).tracking(1.6).opacity(0.5)
             Image(systemName: section.symbol)
                 .font(.system(size: 130, weight: .regular))
-                .contentTransition(.symbolEffect(.replace))
+                .contentTransition(.symbolEffect(.replace, options: .speed(2)))
                 .frame(width: 300, height: 300)
                 // A plain tile, not glass: Settings sits on a frosted backdrop, and glass there would read flat.
                 .background(.white.opacity(0.08), in: heroTile)
@@ -410,7 +410,7 @@ struct SettingsSheet: View {
                     .lineSpacing(5).frame(maxWidth: 560, alignment: .leading)
             }
             .id(section)
-            .transition(.opacity)
+            .transition(Motion.swap)
         }
         .animation(Motion.appear, value: section)
     }
@@ -445,9 +445,9 @@ struct SettingsSheet: View {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 let focused = panel.row == index
                 if row == .wallpaper {
-                    wallpapers(focused: focused)
+                    wallpapers(row: index, focused: focused)
                 } else if row == .aerialCategory {
-                    aerialCategories(focused: focused)
+                    aerialCategories(row: index, focused: focused)
                 } else {
                     let warning = row == .sleepMac && panel.confirmingSleep
                     self.row(focused: focused, warning: warning) {
@@ -534,7 +534,7 @@ struct SettingsSheet: View {
             SettingSwitch(on: tv.autoNext)
         case .saverDelay:
             title("Start after")
-            stepper(String(localized: "\(ScreenSaverSettings.delayMinutes) minutes"), active: tv.settings?.section.rows[panel.row] == .saverDelay)
+            stepper(String(localized: "\(ScreenSaverSettings.delayMinutes) minutes"), active: panel.section.rows[panel.row] == .saverDelay)
         case .saverClock:
             title("Show clock")
             SettingSwitch(on: ScreenSaverSettings.showClock)
@@ -610,7 +610,7 @@ struct SettingsSheet: View {
     }
 
     /// The screen saver's wallpapers, side by side; left and right choose one.
-    private func wallpapers(focused: Bool) -> some View {
+    private func wallpapers(row: Int, focused: Bool) -> some View {
         let chosen = ScreenSaverSettings.wallpaper
         return VStack(alignment: .leading, spacing: 12) {
             Text("WALLPAPER").font(.tv(.caption2, emphasized: true)).tracking(1.4).opacity(0.5).padding(.leading, 6)
@@ -639,7 +639,7 @@ struct SettingsSheet: View {
                     }
                     .frame(maxWidth: .infinity)
                     .tvButton(focused: selected) {
-                        tv.settings?.row = 0
+                        tv.settings?.row = row
                         if selected, wallpaper == .photos { ScreenSaverSettings.choosePhotosFolder() }
                         ScreenSaverSettings.wallpaper = wallpaper
                     }
@@ -651,7 +651,7 @@ struct SettingsSheet: View {
     }
 
     /// Apple's live wallpaper categories, the same as System Settings › Wallpaper; left and right choose one.
-    private func aerialCategories(focused: Bool) -> some View {
+    private func aerialCategories(row: Int, focused: Bool) -> some View {
         let chosen = ScreenSaverSettings.aerialCategory
         let choices: [(id: String?, name: String)] = [(nil, String(localized: "Shuffle All"))] + Aerials.categories.map { ($0.id, $0.name) }
         // Two rows of four, so every name fits.
@@ -677,6 +677,7 @@ struct SettingsSheet: View {
                 }
                 .frame(maxWidth: .infinity)
                 .tvButton(focused: selected) {
+                    tv.settings?.row = row
                     ScreenSaverSettings.aerialCategory = choice.id
                 }
             }
@@ -717,7 +718,7 @@ struct SettingsSheet: View {
     private func row<Content: View>(focused: Bool, warning: Bool, @ViewBuilder content: () -> Content,
                                     action: @escaping () -> Void) -> some View {
         HStack(spacing: 22) { content() }
-            .focusRow(focused: focused, destructive: warning, height: 78, in: focusSpace)
+            .focusRow(focused: focused, destructive: warning)
             .tvButton(focused: focused, action: action)
     }
 }

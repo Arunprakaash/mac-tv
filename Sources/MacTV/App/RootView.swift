@@ -14,9 +14,10 @@ struct RootView: View {
         return true
     }
 
+    /// Home goes once the launch cover hides it, never before, so the cover opens over it.
     private var homeCoveredByLaunch: Bool {
         guard let cover = tv.launchCover else { return false }
-        return !cover.canceling
+        return !cover.canceling && (cover.covering || cover.ready)
     }
 
     private var launchCoverActive: Bool {
@@ -32,6 +33,17 @@ struct RootView: View {
         return !(tv.mode == .movie && tv.moviePlayer != nil)
     }
 
+    /// The screen saver covers home and Movies, never something playing or opening.
+    private var showsScreensaver: Bool {
+        showsHomeCanvas ? !launchCoverActive : showsMoviesScreen
+    }
+
+    /// What's drawn under and over the screens, bottom to top. Spelled out so each keeps its place while
+    /// it fades away.
+    private enum Level: Double {
+        case film = -1, screens, screensaver, notices, keyboard
+    }
+
     /// WebView stays hidden until the cover hands off into the page.
     private var webHiddenByLaunch: Bool {
         guard let cover = tv.launchCover, case .player = tv.mode else { return false }
@@ -43,7 +55,10 @@ struct RootView: View {
             if tv.externalBrowser != nil {
                 TVCanvas { BravePlaybackView(tv: tv) }.ignoresSafeArea()
             } else if tv.mode == .movie, let player = tv.moviePlayer {
-                MoviePlayerView(tv: tv, player: player).id(ObjectIdentifier(player))
+                MoviePlayerView(tv: tv, player: player)
+                    .id(ObjectIdentifier(player))
+                    .transition(Motion.underneath)
+                    .zIndex(Level.film.rawValue)
             } else if case .player = tv.mode, tv.webView != nil {
                 WebViewHost(pages: tv.playbackCoordinator.webPages)
                     .opacity(webHiddenByLaunch ? 0 : 1)
@@ -56,14 +71,16 @@ struct RootView: View {
             }
 
             if showsHomeCanvas {
-                if !homeCoveredByLaunch && !tv.screensaver {
+                if !homeCoveredByLaunch {
                     Wallpaper().ignoresSafeArea()
+                        .behindScreensaver(tv.screensaver)
                 }
                 TVCanvas {
                     ZStack {
                         HomeView(tv: tv)
-                            .opacity(homeCoveredByLaunch || tv.screensaver ? 0 : 1)
+                            .opacity(homeCoveredByLaunch ? 0 : 1)
                             .animation(nil, value: homeCoveredByLaunch)
+                            .behindScreensaver(tv.screensaver)
                             .allowsHitTesting(tv.activeSheet == nil && !tv.screensaver && !launchCoverActive)
                             .accessibilityHidden(tv.activeSheet != nil || tv.screensaver || launchCoverActive)
                         if let cover = tv.launchCover {
@@ -71,6 +88,7 @@ struct RootView: View {
                                 service: cover.service,
                                 ready: cover.ready,
                                 canceling: cover.canceling,
+                                onCovering: { tv.launchCover?.covering = true },
                                 onFinished: { tv.finishLaunchCover() },
                                 onCancelled: { tv.completeLaunchCoverCancel() }
                             )
@@ -82,27 +100,25 @@ struct RootView: View {
                 .ignoresSafeArea()
                 if !launchCoverActive {
                     ModalSheetRouter(tv: tv)
-                    if tv.screensaver {
-                        TVCanvas { Screensaver() }
-                            .ignoresSafeArea()
-                            .transition(.opacity.animation(Motion.artwork))
-                    }
                 }
             } else if showsMoviesScreen {
-                // Opaque, and the only screen drawn, so nothing shows through on the way back from a movie.
+                // Opaque: it fades off a film it starts, and back over it afterwards.
                 TVCanvas { MoviesScreen(tv: tv) }
                     .ignoresSafeArea()
                     .allowsHitTesting(tv.activeSheet == nil && !tv.screensaver)
                     .accessibilityHidden(tv.activeSheet != nil || tv.screensaver)
                 ModalSheetRouter(tv: tv)
-                if tv.screensaver {
-                    TVCanvas { Screensaver() }
-                        .ignoresSafeArea()
-                        .transition(.opacity.animation(Motion.artwork))
-                }
+            }
+
+            if tv.screensaver, showsScreensaver {
+                TVCanvas { Screensaver() }
+                    .ignoresSafeArea()
+                    .transition(.opacity.animation(Motion.artwork))
+                    .zIndex(Level.screensaver.rawValue)
             }
 
             NoticesOverlay(notices: tv.notices)
+                .zIndex(Level.notices.rawValue)
 
             // Keep TVCanvas mounted so the slide runs on the dock only — a full-screen
             // `.move(edge: .bottom)` yanks the already-bottom keyboard off in one frame.
@@ -125,51 +141,89 @@ struct RootView: View {
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)
+            .zIndex(Level.keyboard.rawValue)
         }
         .environment(\.colorScheme, .dark)
         .background(Color.black.ignoresSafeArea())
-        .animation(Motion.appear, value: tv.sheets.open)
-        .animation(Motion.appear, value: tv.movies != nil)
+        .animation(Motion.appear, value: showsMoviesScreen)
+        .animation(Motion.appear, value: tv.moviePlayer != nil)
         .animation(Motion.artwork, value: tv.screensaver)
     }
 }
 
+private extension View {
+    /// Stays whole while the screen saver fades in over it and out again, and isn't drawn in between.
+    func behindScreensaver(_ active: Bool) -> some View {
+        opacity(active ? 0 : 1)
+            .animation(active ? Motion.behindArtwork : nil, value: active)
+    }
+}
+
 /// Draws the open sheets, bottom to top. Only the top one takes the pointer and VoiceOver.
+/// Each is given what it shows, so one that's closing keeps it until it's gone.
 struct ModalSheetRouter: View {
     let tv: TVController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// What's behind the sheet at a place in the stack. It belongs to the place, not the sheet, so it stays
+    /// put when one sheet gives way to another, like Settings to Add App.
+    private struct Backdrop: Hashable {
+        let depth: Int
+        let frosted: Bool
+    }
+
+    // SwiftUI may reorder views on their way out, which would put a closing sheet behind its own
+    // backdrop, so every layer's order is spelled out.
     var body: some View {
-        ForEach(tv.sheets.open, id: \.self) { layer in
-            TVCanvas { sheet(layer) }
-                .ignoresSafeArea()
-                .allowsHitTesting(tv.isTopSheet(layer))
-                .accessibilityHidden(!tv.isTopSheet(layer))
-                .background { if layer != .controlCenter { SheetBackdrop() } }
-                .transition(transition(layer))
+        let open = Array(tv.sheets.open.enumerated())
+        ZStack {
+            ForEach(open.map { Backdrop(depth: $0.offset, frosted: $0.element != .controlCenter) }, id: \.self) { backdrop in
+                view(of: backdrop)
+                    .transition(Motion.backdrop)
+                    .zIndex(Double(backdrop.depth))
+            }
+            ForEach(open, id: \.element) { depth, layer in
+                TVCanvas { sheet(layer) }
+                    .ignoresSafeArea()
+                    .allowsHitTesting(tv.isTopSheet(layer))
+                    .accessibilityHidden(!tv.isTopSheet(layer))
+                    .transition(transition(layer))
+                    .zIndex(Double(depth) + 0.5)
+            }
+        }
+        .animation(Motion.appear, value: tv.sheets.open)
+    }
+
+    /// Control Center is a cluster of glass over the screen, so that only dims; the rest sit on frosted glass.
+    @ViewBuilder
+    private func view(of backdrop: Backdrop) -> some View {
+        if backdrop.frosted {
+            SheetBackdrop()
+        } else {
+            Color.black.opacity(0.3).ignoresSafeArea()
         }
     }
 
     @ViewBuilder
     private func sheet(_ layer: SheetStack.Layer) -> some View {
         switch layer {
-        case .controlCenter: ControlCenterView(tv: tv)
-        case .settings: SettingsSheet(tv: tv)
-        case .organizer: AppOrganizerSheet(tv: tv)
+        case .controlCenter: if let panel = tv.controlCenter { ControlCenterView(tv: tv, panel: panel) }
+        case .settings: if let panel = tv.settings { SettingsSheet(tv: tv, panel: panel) }
+        case .organizer: if let panel = tv.organizer { AppOrganizerSheet(tv: tv, panel: panel) }
         case .pairing: PairSheet(tv: tv)
-        case .addApp: AddAppSheet(tv: tv)
-        case .topShelfPreferences: TopShelfPreferencesSheet(tv: tv)
-        case .playbackCheck: PlaybackCheckSheet(tv: tv)
-        case .audioPicker: AudioPickerSheet(tv: tv)
-        case .profilePicker: ProfilesScreen(tv: tv)
-        case .setup: SetupScreen(tv: tv)
+        case .addApp: if let adder = tv.adder { AddAppSheet(tv: tv, adder: adder) }
+        case .topShelfPreferences: if let panel = tv.topShelfPreferences { TopShelfPreferencesSheet(tv: tv, panel: panel) }
+        case .playbackCheck: if let check = tv.playbackCheck { PlaybackCheckSheet(tv: tv, check: check) }
+        case .audioPicker: if let panel = tv.audioPicker { AudioPickerSheet(tv: tv, panel: panel) }
+        case .profilePicker: if let picker = tv.profilePicker { ProfilesScreen(tv: tv, picker: picker) }
+        case .setup: if let flow = tv.setup { SetupScreen(tv: tv, flow: flow) }
         }
     }
 
-    /// Control Center drops from the top like tvOS's; full-screen flows fade; the rest settle in.
+    /// Control Center opens from its corner; full-screen flows fade; the rest settle in.
     private func transition(_ layer: SheetStack.Layer) -> AnyTransition {
         switch layer {
-        case .controlCenter: .move(edge: .top)
+        case .controlCenter: Motion.controlCenter(reduceMotion: reduceMotion)
         case .profilePicker, .setup: .opacity
         default: Motion.sheet(reduceMotion: reduceMotion)
         }

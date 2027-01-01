@@ -7,10 +7,13 @@ struct TVButtonStyle: ButtonStyle {
     /// Only controls with no focus of their own dip when pressed.
     var dips = false
 
+    /// Deep enough to see from across the room.
+    private static let pressedScale = 0.86
+
     func makeBody(configuration: Configuration) -> some View {
         let down = dips && (pressed || configuration.isPressed)
         configuration.label
-            .scaleEffect(down ? 0.94 : 1)
+            .scaleEffect(down ? Self.pressedScale : 1)
             .animation(Motion.press, value: down)
     }
 }
@@ -26,15 +29,14 @@ extension View {
     }
 
     /// A row in a sheet: a quiet fill at rest, and tvOS's white platter with dark text when focused.
-    /// Rows given the same `namespace` share one platter, which glides between them.
-    func focusRow(focused: Bool, destructive: Bool = false, height: CGFloat = 66, in namespace: Namespace.ID? = nil) -> some View {
-        modifier(FocusRow(focused: focused, destructive: destructive, height: height, namespace: namespace))
+    func focusRow(focused: Bool, destructive: Bool = false, height: CGFloat = 66) -> some View {
+        modifier(FocusRow(focused: focused, destructive: destructive, height: height))
     }
 
-    /// A sheet on the frosted backdrop: its content in a panel, centred on the canvas. `dimsScreen` is for
-    /// one drawn straight over a screen, with no backdrop of its own: the panel is solid and the rest dims.
-    func tvSheet(width: CGFloat? = nil, alignment: Alignment = .leading, dimsScreen: Bool = false) -> some View {
-        modifier(SheetPanel(width: width, alignment: alignment, dimsScreen: dimsScreen))
+    /// A sheet on the frosted backdrop: its content in a panel, centred on the canvas. `solid` is for one
+    /// drawn straight over a screen, with no backdrop to frost what's behind it.
+    func tvSheet(width: CGFloat? = nil, alignment: Alignment = .leading, solid: Bool = false) -> some View {
+        modifier(SheetPanel(width: width, alignment: alignment, solid: solid))
     }
 }
 
@@ -42,51 +44,81 @@ private struct FocusRow: ViewModifier {
     let focused: Bool
     let destructive: Bool
     let height: CGFloat
-    let namespace: Namespace.ID?
+    /// The pointer is over it. It brightens a little; focus stays where the remote left it until a click.
+    @State private var hovered = false
 
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 26)
             .frame(minHeight: height)
-            .foregroundStyle(focused && !destructive ? .black : .white)
+            .focusInk(focused && !destructive)
             .background { platter }
             .scaleEffect(focused ? 1.03 : 1)
             .animation(Motion.focus, value: focused)
+            .onHover { hovered = $0 }
+            .animation(Motion.press, value: hovered)
     }
 
-    /// The platter alone casts the shadow: on the whole row, its text would cast one onto the platter too.
-    @ViewBuilder private var platter: some View {
+    /// Each row has its own platter, fading in as the last row's fades out: one gliding between them would
+    /// cover both rows' words on the way. It alone casts the shadow: on the whole row, its text would
+    /// cast one onto the platter too.
+    private var platter: some View {
         let shape = RoundedRectangle.tv(Radius.row)
-        if !focused {
-            shape.fill(.white.opacity(0.07))
-        } else if let namespace {
-            lifted(shape).matchedGeometryEffect(id: "focus", in: namespace)
-        } else {
-            lifted(shape)
+        return ZStack {
+            shape.fill(.white.opacity(hovered ? 0.16 : 0.07))
+            shape.fill(destructive ? Color.tvDestructive : .white)
+                .shadow(color: .black.opacity(0.4), radius: 20, y: 12)
+                .opacity(focused ? 1 : 0)
         }
     }
+}
 
-    private func lifted(_ shape: RoundedRectangle) -> some View {
-        shape.fill(destructive ? Color.tvDestructive : .white)
-            .shadow(color: .black.opacity(0.4), radius: 20, y: 12)
+/// What's typed in a field drawn for the TV: the text with a blinking caret after it, or the caret before
+/// the placeholder while it's empty. The caret takes no room, so the words never move when it comes or goes.
+struct TypedText: View {
+    let text: String
+    let placeholder: String
+    let focused: Bool
+
+    private static let blink: TimeInterval = 0.5
+    private static let caret = CGSize(width: 3, height: 34)
+
+    var body: some View {
+        let empty = text.isEmpty
+        Text(empty ? placeholder : text)
+            .opacity(empty ? 0.4 : 1)
+            .lineLimit(1)
+            .truncationMode(.head)
+            .overlay(alignment: empty ? .leading : .trailing) {
+                if focused { caret.offset(x: empty ? -Self.caret.width - 2 : Self.caret.width + 2) }
+            }
+            .focusInk(focused)
+    }
+
+    private var caret: some View {
+        TimelineView(.periodic(from: .now, by: Self.blink)) { context in
+            let visible = Int(context.date.timeIntervalSinceReferenceDate / Self.blink).isMultiple(of: 2)
+            Rectangle()
+                .frame(width: Self.caret.width, height: Self.caret.height)
+                .opacity(visible ? 1 : 0)
+        }
     }
 }
 
 private struct SheetPanel: ViewModifier {
     let width: CGFloat?
     let alignment: Alignment
-    let dimsScreen: Bool
+    let solid: Bool
     @Environment(\.canvasSize) private var canvas
 
     func body(content: Content) -> some View {
         content
             .padding(Inset.sheet)
             .frame(width: width, alignment: alignment)
-            .background { if dimsScreen { RoundedRectangle.tv(Radius.sheet).fill(Color(white: 0.1)) } }
+            .background { if solid { RoundedRectangle.tv(Radius.sheet).fill(Color(white: 0.1)) } }
             .tvPanel(in: RoundedRectangle.tv(Radius.sheet))
             .foregroundStyle(.white)
             .frame(width: canvas.width, height: canvas.height)
-            .background { if dimsScreen { Color.black.opacity(0.35) } }
     }
 }
 

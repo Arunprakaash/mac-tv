@@ -12,7 +12,8 @@ struct ControllerInfo: Equatable {
     var backSymbol = "b.circle"
     var xSymbol = "x.circle"
     var ySymbol = "y.circle"
-    var leftTriggerSymbol = "l2.button.angledbottom.horizontal.left"
+    var leftTriggerSymbol = Self.defaultLeftTriggerSymbol
+    static let defaultLeftTriggerSymbol = "l2.button.roundedtop.horizontal"
     var menuSymbol = "line.3.horizontal.circle"
 
     var batterySymbol: String {

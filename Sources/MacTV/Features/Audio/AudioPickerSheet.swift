@@ -3,13 +3,12 @@ import SwiftUI
 /// Where sound plays, how loud it is and how loud Mac TV's own sounds are.
 struct AudioPickerSheet: View {
     let tv: TVController
-    @Namespace private var focusSpace
+    let panel: AudioPickerPanel
 
     private var audio: AudioCoordinator { tv.audioCoordinator }
     private var feedback: Feedback { tv.feedback }
 
     var body: some View {
-        let panel = tv.audioPicker ?? AudioPickerPanel()
         let volumeRow = audio.devices.count
         let soundsRow = volumeRow + 1
 
@@ -56,7 +55,7 @@ struct AudioPickerSheet: View {
                 Image(systemName: "checkmark").font(.symbol(.small))
             }
         }
-        .focusRow(focused: focused, in: focusSpace)
+        .focusRow(focused: focused)
         .tvButton(focused: focused) { audio.selectDevice(device) }
     }
 

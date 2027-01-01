@@ -1,6 +1,8 @@
 import AppKit
 import SwiftUI
 
+/// The focused app's picture across the screen. Moving up from the dock brings up Open. Nothing about what
+/// was watched ever shows here.
 struct TopShelf: View {
     let tv: TVController
     let expanded: Bool
@@ -8,19 +10,22 @@ struct TopShelf: View {
 
     var body: some View {
         let service = tv.shelfService
-        Group {
+        ZStack(alignment: .topLeading) {
             if tv.shelfCount > 0 {
-                // Only Big Picture observes the chart reel (#21); other apps keep a plain banner.
-                if Self.usesHeroReel(service) {
-                    BigPictureBanner(tv: tv, service: service, expanded: expanded)
-                } else {
-                    AppBanner(tv: tv, service: service, expanded: expanded)
+                Group {
+                    if Self.usesHeroReel(service) {
+                        ShelfArt(tv: tv, service: service, expanded: expanded).modifier(RunsSteamReel())
+                    } else {
+                        ShelfArt(tv: tv, service: service, expanded: expanded)
+                    }
                 }
+                .id(service.id)
+                .transition(Motion.dissolve)
+                // Apart from the art, so the words never fade through the picture that replaces it.
+                ShelfCaption(tv: tv, service: service, expanded: expanded)
             }
         }
         .frame(width: canvas.width, height: canvas.height, alignment: .topLeading)
-        .id(service.id)
-        .transition(.opacity)
     }
 
     static func usesHeroReel(_ service: Service) -> Bool {
@@ -29,214 +34,173 @@ struct TopShelf: View {
     }
 }
 
-/// Steam Big Picture: observes the Best of Year controller reel and drives the Top Shelf from it.
-private struct BigPictureBanner: View {
-    let tv: TVController
-    private var feed: TopShelfFeed { tv.topShelf }
+/// Runs the Best of Year controller reel while Steam Big Picture is on the Top Shelf, and only then (#21).
+private struct RunsSteamReel: ViewModifier {
     private var reel: SteamChartHeroReel { .shared }
-    @Environment(\.canvasSize) private var canvas
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let service: Service
-    let expanded: Bool
 
-    private var steamTile: NSImage? { Icons.tile(for: service) }
-
-    private var backdrop: (id: String, image: NSImage)? {
-        if let image = reel.image { return (reel.appID, image) }
-        if let tile = steamTile { return ("\(service.id)-tile", tile) }
-        return nil
-    }
-
-    var body: some View {
-        let show = backdrop
-        ZStack(alignment: .topLeading) {
-            if let show {
-                AppArtBackdrop(image: show.image)
-                    .frame(width: canvas.width, height: canvas.height)
-                    .clipped()
-                    .id(show.id)
-                    .transition(.opacity)
-            } else {
-                Artwork(accent: service.accent, deep: service.deep)
-                    .frame(width: canvas.width, height: canvas.height)
-                    .clipped()
-            }
-            LinearGradient(stops: [.init(color: .black.opacity(expanded ? 0.8 : 0.18), location: 0),
-                                   .init(color: .black.opacity(expanded ? 0.4 : 0.15), location: 0.4),
-                                   .init(color: .clear, location: 0.65)],
-                           startPoint: .leading, endPoint: .trailing)
-            LinearGradient(stops: [.init(color: .clear, location: 0.45),
-                                   .init(color: .black.opacity(0.85), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-            if show != nil {
-                LinearGradient(colors: [.black.opacity(0.25), .clear], startPoint: .top, endPoint: .center)
-            }
-
-            VStack(alignment: .leading, spacing: 12) {
-                // No game title on the art here — shelf titles are a separate feature.
-                if show == nil {
-                    Text(service.name)
-                        .font(.tv(.title1, emphasized: true))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.5)
-                        .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
-                }
-                if expanded {
-                    let openIndex = feed.searchURL(for: service) == nil ? 0 : 1
-                    HStack(spacing: 18) {
-                        if feed.searchURL(for: service) != nil {
-                            ShelfButton(title: String(localized: "Search in \(service.name)"), systemImage: "magnifyingglass", focused: tv.focus == .shelf(0)) {
-                                tv.setFocus(.shelf(0)); tv.activateShelf(0)
-                            }
-                        }
-                        ShelfButton(title: String(localized: "Open \(service.name)"), systemImage: "arrow.up.right", focused: tv.focus == .shelf(openIndex)) {
-                            tv.setFocus(.shelf(openIndex)); tv.activateShelf(openIndex)
-                        }
-                    }
-                    .padding(.top, 20)
-                    .tvGlassTransition()
-                }
-            }
-            .frame(width: 1100, alignment: .leading)
-            .padding(.leading, Inset.screen)
-            .frame(maxHeight: .infinity, alignment: expanded ? .bottomLeading : .topLeading)
-            .padding(.top, Inset.screen)
-            .padding(.bottom, 110)
-        }
-        .animation(reduceMotion ? nil : Motion.artwork, value: reel.appID)
-        .onAppear { reel.start(animate: !reduceMotion) }
-        .onDisappear { reel.pause() }
+    func body(content: Content) -> some View {
+        content
+            .animation(reduceMotion ? nil : Motion.artwork, value: reel.appID)
+            .onAppear { reel.start(animate: !reduceMotion) }
+            .onDisappear { reel.pause() }
     }
 }
 
-/// The focused app's colours across the screen, with its name top-left. Moving up from the
-/// dock brings up Open. Nothing about what was watched ever shows here.
-struct AppBanner: View {
+/// The picture the Top Shelf shows for an app, if it has one.
+@MainActor
+private struct ShelfPicture {
+    enum Style {
+        /// The app's own tile, redrawn to fill the screen.
+        case tile
+        /// A Steam game's library art.
+        case game
+        /// Posters and album covers, which sit on the right.
+        case cover
+        /// A frame from a show or film, which fills the screen.
+        case still
+    }
+
+    let id: String
+    let image: NSImage
+    let style: Style
+
+    /// The app's own art is the base layer, so it can't be lost under a stale show.
+    var isAppArt: Bool { style == .tile || style == .game }
+
+    static func current(for service: Service, in tv: TVController) -> ShelfPicture? {
+        switch service.kind {
+        case .app, .addApp, .settings:
+            // No show mix (#18 / #29).
+            return Icons.shelfArt(for: service).map { ShelfPicture(id: "\(service.id)-shelf", image: $0, style: .tile) }
+        case .steam:
+            if let game = game(for: service, in: tv) { return game }
+        case .movies:
+            let shelf = tv.movieLibrary.shelf
+            if !shelf.isEmpty {
+                let pick = shelf[tv.topShelf.turn % shelf.count]
+                let portrait = pick.image.size.height > pick.image.size.width
+                return ShelfPicture(id: pick.path, image: pick.image, style: portrait ? .cover : .still)
+            }
+        default: break
+        }
+        guard let show = tv.topShelf.currentShow(for: service), let image = tv.topShelf.image(for: show.id) else { return nil }
+        return ShelfPicture(id: String(show.id), image: image, style: show.square ? .cover : .still)
+    }
+
+    /// Big Picture's reel, the game's store screenshot or library hero, else its dock tile. It comes before the
+    /// shows every app without its own get, which would otherwise always cover it.
+    private static func game(for service: Service, in tv: TVController) -> ShelfPicture? {
+        if TopShelf.usesHeroReel(service) {
+            let reel = SteamChartHeroReel.shared
+            if let image = reel.image { return ShelfPicture(id: reel.appID, image: image, style: .game) }
+        } else if let hero = SteamShelfArt.image(at: tv.library.heroFile(for: service.id)) {
+            return ShelfPicture(id: "\(service.id)-hero", image: hero, style: .game)
+        }
+        return Icons.tile(for: service).map { ShelfPicture(id: "\(service.id)-tile", image: $0, style: .game) }
+    }
+}
+
+/// An app's picture, or its colours without one, shaded so the words and the dock read over it.
+private struct ShelfArt: View {
     let tv: TVController
-    private var feed: TopShelfFeed { tv.topShelf }
-    private var movieLibrary: MovieLibrary { tv.movieLibrary }
-    @Environment(\.canvasSize) private var canvas
     let service: Service
     let expanded: Bool
-
-    /// Mac apps, Add App and Settings: TileArt shelf fill (no borrowed show mix).
-    private var usesTileArtShelf: Bool {
-        switch service.kind {
-        case .app, .addApp, .settings: return true
-        default: return false
-        }
-    }
-
-    /// A Steam game's own art: its store screenshot or library hero, else its dock tile. It comes before
-    /// the shows every app without its own get, which would otherwise always cover it.
-    private var steamArt: (id: String, image: NSImage)? {
-        guard case .steam = service.kind else { return nil }
-        if let hero = SteamShelfArt.image(at: tv.library.heroFile(for: service.id)) { return ("\(service.id)-hero", hero) }
-        return Icons.tile(for: service).map { ("\(service.id)-tile", $0) }
-    }
-
-    /// TileArt at shelf resolution (Mac icons or SF Symbol marks for Add App / Settings).
-    private var tileArtShelf: (id: String, image: NSImage)? {
-        guard usesTileArtShelf else { return nil }
-        return Icons.shelfArt(for: service).map { ("\(service.id)-shelf", $0) }
-    }
-
-    /// Movies / Steam heroes / TileArt system tiles / show feeds.
-    private var backdrop: (id: String, name: String, image: NSImage, cover: Bool, appOwned: Bool)? {
-        if case .movies = service.kind {
-            let shelf = movieLibrary.shelf
-            if !shelf.isEmpty {
-                let pick = shelf[feed.turn % shelf.count]
-                // Posters sit on the right like album covers; frames from the film fill the screen.
-                return (pick.path, movieLibrary.movies.first(where: { $0.path == pick.path })?.displayTitle ?? String(localized: "Movies"),
-                        pick.image, pick.image.size.height > pick.image.size.width, false)
-            }
-        }
-        if let art = steamArt {
-            return (art.id, service.name, art.image, false, true)
-        }
-        // TileArt fill for Mac / Add App / Settings. No show mix (#18 / #29).
-        if usesTileArtShelf {
-            if let art = tileArtShelf {
-                return (art.id, service.name, art.image, false, true)
-            }
-            return nil
-        }
-        if let show = feed.currentShow(for: service), let image = feed.image(for: show.id) {
-            return (String(show.id), show.name, image, show.square, false)
-        }
-        return nil
-    }
+    @Environment(\.canvasSize) private var canvas
 
     var body: some View {
-        let show = backdrop
-        ZStack(alignment: .topLeading) {
-            // Steam / TileArt: art is the base layer, so it can't be lost under a stale show backdrop.
-            if let show, show.appOwned {
-                AppArtBackdrop(image: show.image)
+        let picture = ShelfPicture.current(for: service, in: tv)
+        ZStack {
+            if let picture, picture.isAppArt {
+                AppArtBackdrop(image: picture.image)
                     .frame(width: canvas.width, height: canvas.height)
                     .clipped()
-                    .id(show.id)
-                    .transition(.opacity)
+                    .id(picture.id)
+                    .transition(Motion.dissolve)
             } else {
-                // Stored accent only — no icon decode on redraw (#18).
+                // Stored accent only: no icon decode on redraw (#18).
                 Artwork(accent: service.accent, deep: service.deep)
                     .frame(width: canvas.width, height: canvas.height)
                     .clipped()
             }
             // Popular shows on this app, cross-fading one to the next, like Apple TV's Top Shelf.
-            if let show, !show.appOwned {
-                if show.cover {
-                    AlbumBackdrop(image: show.image)
-                        .id(show.id)
-                        .transition(.opacity)
+            if let picture, !picture.isAppArt {
+                if picture.style == .cover {
+                    AlbumBackdrop(image: picture.image)
+                        .id(picture.id)
+                        .transition(Motion.dissolve)
+                        // One on its way out stays over the colours, or they'd flash between covers.
+                        .zIndex(1)
                 } else {
                     // One view for every show: it cross-fades to the next picture itself, in Core Animation.
-                    ShowBackdrop(image: show.image, since: feed.turnStarted)
+                    ShowBackdrop(image: picture.image, since: tv.topShelf.turnStarted)
                 }
             }
-            // Legibility: a soft top-left wash for the name, a bottom wash for the dock or button.
-            LinearGradient(stops: [.init(color: .black.opacity(expanded ? 0.8 : (show == nil || usesTileArtShelf ? 0.55 : 0.18)), location: 0),
-                                   .init(color: .black.opacity(expanded ? 0.4 : 0.15), location: 0.4),
-                                   .init(color: .clear, location: 0.65)],
-                           startPoint: .leading, endPoint: .trailing)
-            LinearGradient(stops: [.init(color: .clear, location: 0.45),
-                                   .init(color: .black.opacity(show == nil || usesTileArtShelf ? 0.75 : 0.85), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-            if show != nil {
-                LinearGradient(colors: [.black.opacity(0.25), .clear], startPoint: .top, endPoint: .center)
-            }
+            shading(plain: picture == nil || picture?.style == .tile, hasPicture: picture != nil)
+                .zIndex(2)
+        }
+    }
 
-            VStack(alignment: .leading, spacing: 12) {
-                if show == nil {
-                    // The show's artwork alone carries it; nothing is drawn over it. Without art, the app's name.
-                    Text(service.name)
-                        .font(.tv(.title1, emphasized: true))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.5)
-                        .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
-                }
-                if expanded {
-                    HStack(spacing: 18) {
-                        if feed.searchURL(for: service) != nil {
-                            ShelfButton(title: String(localized: "Search in \(service.name)"), systemImage: "magnifyingglass", focused: tv.focus == .shelf(0)) {
-                                tv.setFocus(.shelf(0)); tv.activateShelf(0)
-                            }
-                        }
-                        let openIndex = feed.searchURL(for: service) == nil ? 0 : 1
-                        ShelfButton(title: String(localized: "Open \(service.name)"), systemImage: "arrow.up.right", focused: tv.focus == .shelf(openIndex)) {
-                            tv.setFocus(.shelf(openIndex)); tv.activateShelf(openIndex)
-                        }
-                    }
+    /// A soft wash from the left for the name, and one from the bottom for the dock or buttons.
+    @ViewBuilder
+    private func shading(plain: Bool, hasPicture: Bool) -> some View {
+        LinearGradient(stops: [.init(color: .black.opacity(expanded ? 0.8 : plain ? 0.55 : 0.18), location: 0),
+                               .init(color: .black.opacity(expanded ? 0.4 : 0.15), location: 0.4),
+                               .init(color: .clear, location: 0.65)],
+                       startPoint: .leading, endPoint: .trailing)
+        LinearGradient(stops: [.init(color: .clear, location: 0.45),
+                               .init(color: .black.opacity(plain ? 0.75 : 0.85), location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+        if hasPicture {
+            LinearGradient(colors: [.black.opacity(0.25), .clear], startPoint: .top, endPoint: .center)
+        }
+    }
+}
+
+/// The app's name when it has no picture to carry it, and the expanded banner's buttons.
+private struct ShelfCaption: View {
+    let tv: TVController
+    let service: Service
+    let expanded: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if ShelfPicture.current(for: service, in: tv) == nil {
+                Text(service.name)
+                    .font(.tv(.title1, emphasized: true))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.5)
+                    .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
+                    .id(service.id)
+                    .transition(Motion.swap)
+            }
+            if expanded {
+                buttons
                     .padding(.top, 20)
                     .tvGlassTransition()
-                }
             }
-            .frame(width: 1100, alignment: .leading)
-            .padding(.leading, Inset.screen)
-            .frame(maxHeight: .infinity, alignment: expanded ? .bottomLeading : .topLeading)
-            .padding(.top, Inset.screen)
-            .padding(.bottom, 110)
+        }
+        .frame(width: 1100, alignment: .leading)
+        .padding(.leading, Inset.screen)
+        .frame(maxHeight: .infinity, alignment: expanded ? .bottomLeading : .topLeading)
+        .padding(.top, Inset.screen)
+        .padding(.bottom, 110)
+    }
+
+    private var buttons: some View {
+        let searches = tv.topShelf.searchURL(for: service) != nil
+        return HStack(spacing: 18) {
+            if searches {
+                button(0, String(localized: "Search in \(service.name)"), systemImage: "magnifyingglass")
+            }
+            button(searches ? 1 : 0, String(localized: "Open \(service.name)"), systemImage: "arrow.up.right")
+        }
+    }
+
+    private func button(_ index: Int, _ title: String, systemImage: String) -> some View {
+        ShelfButton(title: title, systemImage: systemImage, focused: tv.focus == .shelf(index)) {
+            tv.setFocus(.shelf(index))
+            tv.activateShelf(index)
         }
     }
 }
@@ -285,7 +249,7 @@ struct ShelfButton: View {
             .font(.tv(.callout, emphasized: true))
             .padding(.horizontal, 38)
             .frame(height: 72)
-            .foregroundStyle(focused ? .black : .white)
+            .focusInk(focused)
             .background {
                 if !glass { Capsule().fill(.white.opacity(0.12)) }
             }

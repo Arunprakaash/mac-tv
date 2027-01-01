@@ -142,10 +142,11 @@ extension TVController {
 
 struct SetupScreen: View {
     let tv: TVController
+    let flow: SetupFlow
     @Environment(\.canvasSize) private var canvas
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let flow = tv.setup ?? SetupFlow()
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             Group {
@@ -158,7 +159,7 @@ struct SetupScreen: View {
                 }
             }
             .id(flow.step)
-            .transition(.opacity.combined(with: .offset(y: 24)))
+            .transition(reduceMotion ? Motion.swap : Motion.swap.combined(with: .offset(y: 24)))
             Spacer(minLength: 0)
             InputHintsBar(tv: tv, set: setupHints(flow))
                 .padding(.bottom, flow.onlyPrivacy ? 64 : 24)

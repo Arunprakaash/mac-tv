@@ -52,16 +52,16 @@ struct NoticesOverlay: View {
         TVCanvas {
             GlassGroup {
                 ZStack {
-                    if let notice = notices.controller {
-                        ControllerBanner(notice: notice)
-                            .tvGlassTransition()
-                            .placed(.topTrailing)
+                    // They share the corner, one under the other when both are up.
+                    VStack(alignment: .trailing, spacing: 16) {
+                        if let notice = notices.controller {
+                            ControllerBanner(notice: notice).tvGlassTransition()
+                        }
+                        if let volume = notices.volume {
+                            VolumeHUD(volume: volume).tvGlassTransition()
+                        }
                     }
-                    if let volume = notices.volume {
-                        VolumeHUD(volume: volume)
-                            .tvGlassTransition()
-                            .placed(.topTrailing)
-                    }
+                    .placed(.topTrailing)
                     if let toast = notices.toast {
                         Text(toast)
                             .font(.tv(.callout))
