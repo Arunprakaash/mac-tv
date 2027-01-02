@@ -56,7 +56,7 @@ struct AppIconTests {
             tv.settings = SettingsPanel(section: .appIcon, open: true)
             let moves: [(RemoteCommand.Direction, AppIcon)] = [
                 (.left, .clicker), (.up, .clicker), (.right, .mono), (.down, .velvet), (.right, .walnut),
-                (.right, .walnut), (.down, .desertMoon), (.down, .desertMoon), (.left, .goldenHour), (.up, .velvet),
+                (.right, .walnut), (.down, .desertMoon), (.right, .desertMoon), (.left, .goldenHour), (.up, .velvet),
             ]
             for (direction, icon) in moves {
                 tv.handleSettings(.move(direction))

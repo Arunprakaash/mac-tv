@@ -1992,12 +1992,12 @@
         }
       }
     },
-    "How Mac TV looks in the Dock.": {
+    "How Mac TV looks in the Dock and menu bar.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac TV 在程序坞中的样子。"
+            "value": "Mac TV 在程序坞和菜单栏中的样子。"
           }
         }
       }
@@ -2148,6 +2148,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "播放片头"
+          }
+        }
+      }
+    },
+    "Keep Mac Awake": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 Mac 保持唤醒"
           }
         }
       }
@@ -2828,6 +2838,16 @@
         }
       }
     },
+    "Open Mac TV": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Mac TV"
+          }
+        }
+      }
+    },
     "Open Mac apps in full screen": {
       "localizations": {
         "zh-Hans": {
@@ -3075,6 +3095,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "播放文件夹中的视频文件，包括 MKV。"
+          }
+        }
+      }
+    },
+    "Play/Pause": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放/暂停"
           }
         }
       }
@@ -3610,6 +3640,16 @@
         }
       }
     },
+    "Settings…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置…"
+          }
+        }
+      }
+    },
     "Share": {
       "localizations": {
         "zh-Hans": {
@@ -3680,6 +3720,16 @@
         }
       }
     },
+    "Show Phone Remote Code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示手机遥控器二维码"
+          }
+        }
+      }
+    },
     "Show QR Code": {
       "localizations": {
         "zh-Hans": {
@@ -3696,6 +3746,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示时钟"
+          }
+        }
+      }
+    },
+    "Show in menu bar": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在菜单栏中显示"
           }
         }
       }

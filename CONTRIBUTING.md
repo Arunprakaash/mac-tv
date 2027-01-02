@@ -75,7 +75,7 @@ Built-in checks, run on the app's binary:
 
 One Swift package, one app target, organised by feature:
 
-- `Sources/MacTV/App`: the entry point and `AppDelegate`, `LauncherInput` (the Mac's keyboard, trackpad and mouse), `CommandLineTools` (the checks above), `TVController` (the app's state and input routing), `SheetStack` (which sheets are open, and which is on top), `Notices` (toasts, the volume indicator and controller banners), TV mode, and `RootView`.
+- `Sources/MacTV/App`: the entry point and `AppDelegate`, `LauncherInput` (the Mac's keyboard, trackpad and mouse), `CommandLineTools` (the checks above), `TVController` (the app's state and input routing), `SheetStack` (which sheets are open, and which is on top), `Notices` (toasts, the volume indicator and controller banners), the menu bar (`MainMenu`, and `MenuBarExtra`, its optional icon), TV mode, and `RootView`.
 - `Sources/MacTV/Core`: app-wide services with no screen of their own: `Preferences` (every setting), `KnownApp` (the other apps Mac TV knows, by bundle ID), `KeyCode`, `Accessibility` (moving and pressing things in other apps), system controls, sounds, logging and the diagnostics report, analytics and updates.
 - `Sources/MacTV/DesignSystem`: the Apple TV look shared by every screen: type scale, Liquid Glass and motion (`Glass.swift`), corner radii, margins and colours (`Theme.swift`), buttons, rows, sheets and sliders (`Controls.swift`), and the TV canvas.
 - `Sources/MacTV/Features/<Feature>`: everything one feature needs, kept together: its model, its `TVController` extension and its views. Home, Playback, Casting, Movies, Remote, Display, Audio, Controllers, Screen Saver, Settings, Profiles and Games.

@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     var server: RemoteServer?
     var tvMode: TVMode?
+    private lazy var menuBarExtra = MenuBarExtra(tv: tv)
     private lazy var launcherInput = LauncherInput(tv: tv)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -26,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tvMode?.start()
 
         startRemoteServer()
+        menuBarExtra.start()
         launcherInput.start(in: window)
         tv.startPowerManagement()
         tv.startCasting()
