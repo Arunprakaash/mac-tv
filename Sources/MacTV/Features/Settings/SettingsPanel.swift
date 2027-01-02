@@ -12,7 +12,7 @@ struct SettingsPanel: Equatable {
         case phoneRemote, pairingCode, controller, keyboardLayout, autoShowKeyboard
         case sleepTimer, autoSkip, autoNext, youtubeCasting, playbackCheck, websitePlayer
         case addApp, arrangeApps, topShelfPreferences, homeLayout
-        case appIcon
+        case appIcon, showInMenuBar
         case dedicatedTV, preferredDisplay, launchAtLogin, startFullScreen, macAppsFullScreen
         case wallpaper, aerialCategory, saverDelay, saverClock, saverPreview
         case audioOutput, feedback
@@ -25,7 +25,8 @@ struct SettingsPanel: Equatable {
             case .sleepTimer, .wallpaper, .aerialCategory, .saverDelay, .saverClock, .feedback,
                  .autoSkip, .autoNext, .youtubeCasting, .websitePlayer, .homeLayout, .keyboardLayout, .autoShowKeyboard,
                  .dedicatedTV, .preferredDisplay, .launchAtLogin, .startFullScreen, .macAppsFullScreen,
-                 .keepMacAwake, .lidOverride, .analytics, .autoUpdate, .appIcon:
+                 .keepMacAwake, .lidOverride, .analytics, .autoUpdate, .appIcon,
+                 .showInMenuBar:
                 true
             default:
                 false
@@ -37,7 +38,7 @@ struct SettingsPanel: Equatable {
             switch self {
             case .autoSkip, .autoNext, .youtubeCasting, .saverClock, .feedback, .keepMacAwake, .lidOverride,
                  .analytics, .autoUpdate, .dedicatedTV, .launchAtLogin, .autoShowKeyboard,
-                 .startFullScreen, .macAppsFullScreen:
+                 .startFullScreen, .macAppsFullScreen, .showInMenuBar:
                 "Toggle"
             case .sleepTimer, .websitePlayer, .preferredDisplay, .wallpaper, .aerialCategory, .saverDelay,
                  .homeLayout, .keyboardLayout:
@@ -106,7 +107,7 @@ extension SettingsPanel.Section {
         case .screenSaver: String(localized: "Shown after a few idle minutes on the home screen. Any press brings you back.")
         case .sounds: String(localized: "Quiet clicks as you move around, and a tap on the trackpad or controller.")
         case .apps: String(localized: "Add any website, Mac app or Steam game to the home screen.")
-        case .appIcon: String(localized: "How Mac TV looks in the Dock.")
+        case .appIcon: String(localized: "How Mac TV looks in the Dock and menu bar.")
         case .movies: String(localized: "Play the video files in your folders, MKV included.")
         case .dedicatedTV: String(localized: "Choose a display and start Mac TV automatically.")
         case .power: String(localized: "Keep the Mac awake for the remote, and choose what closing the lid does.")
@@ -124,7 +125,7 @@ extension SettingsPanel.Section {
             : [.wallpaper, .saverDelay, .saverClock, .saverPreview]
         case .sounds: [.audioOutput, .feedback]
         case .apps: [.addApp, .arrangeApps, .topShelfPreferences, .homeLayout, .macAppsFullScreen]
-        case .appIcon: [.appIcon]
+        case .appIcon: [.appIcon, .showInMenuBar]
         case .dedicatedTV: [.dedicatedTV, .preferredDisplay, .launchAtLogin, .startFullScreen]
         case .power: [.keepMacAwake, .lidOverride, .lockScreen, .screenOff, .sleepMac]
         case .about: [.version, .update, .autoUpdate, .source, .report] + (Analytics.available ? [.analytics] : [])
@@ -135,6 +136,9 @@ extension SettingsPanel.Section {
 
 extension TVController {
     static let sleepTimerSteps = [0, 15, 30, 60, 90]
+
+    /// The step the sleep timer is on, or counting down from.
+    var sleepTimerStep: Int { Self.sleepTimerSteps.first { $0 >= sleepMinutesLeft } ?? 0 }
 
     /// Minutes left on the sleep timer; 0 when it's off.
     var sleepMinutesLeft: Int {
@@ -176,7 +180,8 @@ extension TVController {
         case .back:
             panel.open = false
             panel.row = 0
-        case .move(let direction) where row == .appIcon:
+        // Down from the last icons goes to the next row, like any other.
+        case .move(let direction) where row == .appIcon && !(direction == .down && appIcon.neighbour(.down) == appIcon):
             moveAppIcon(direction)
             return
         case .move(.left) where !row.adjustsWithArrows:
@@ -229,6 +234,7 @@ extension TVController {
         case .launchAtLogin: setLaunchAtLogin(forward)
         case .startFullScreen: preferences.startFullScreen = forward
         case .macAppsFullScreen: preferences.macAppsFullScreen = forward
+        case .showInMenuBar: preferences.showInMenuBar = forward
         case .sleepTimer: stepSleepTimer(by: forward ? 1 : -1, wrap: false)
         case .websitePlayer: stepWebsitePlayer(forward: forward)
         case .keyboardLayout: stepKeyboardLayout(forward: forward)
@@ -272,6 +278,7 @@ extension TVController {
         case .launchAtLogin: setLaunchAtLogin(!launchAtLogin)
         case .startFullScreen: preferences.startFullScreen.toggle()
         case .macAppsFullScreen: preferences.macAppsFullScreen.toggle()
+        case .showInMenuBar: preferences.showInMenuBar.toggle()
         case .sleepTimer: stepSleepTimer(by: 1, wrap: true)
         case .websitePlayer: stepWebsitePlayer()
         case .keyboardLayout: stepKeyboardLayout()
@@ -312,7 +319,7 @@ extension TVController {
     /// Moves the sleep timer to the next or previous step: Off, 15, 30, 60, 90 minutes.
     func stepSleepTimer(by step: Int, wrap: Bool) {
         let steps = Self.sleepTimerSteps
-        let current = steps.firstIndex { $0 >= sleepMinutesLeft } ?? 0
+        let current = steps.firstIndex(of: sleepTimerStep) ?? 0
         var next = current + step
         next = wrap ? (next + steps.count) % steps.count : min(max(next, 0), steps.count - 1)
         guard next != current else { return }
@@ -465,7 +472,11 @@ struct SettingsSheet: View {
                 } else if row == .aerialCategory {
                     aerialCategories(row: index, focused: focused)
                 } else if row == .appIcon {
-                    AppIconGallery(chosen: tv.appIcon) { tv.setAppIcon($0) }
+                    AppIconGallery(chosen: tv.appIcon, focused: focused) { icon in
+                        tv.settings?.row = index
+                        tv.setAppIcon(icon)
+                    }
+                    .padding(.bottom, 10)
                 } else {
                     let warning = row == .sleepMac && panel.confirmingSleep
                     self.row(focused: focused, warning: warning) {
@@ -531,6 +542,9 @@ struct SettingsSheet: View {
         case .macAppsFullScreen:
             title("Open Mac apps in full screen")
             SettingSwitch(on: tv.preferences.macAppsFullScreen)
+        case .showInMenuBar:
+            title("Show in menu bar")
+            SettingSwitch(on: tv.preferences.showInMenuBar)
         case .sleepTimer:
             title("Sleep timer")
             let minutes = tv.sleepMinutesLeft

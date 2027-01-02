@@ -101,6 +101,8 @@ struct AppIconHero: View {
 /// Every app icon in a grid; the arrows choose one.
 struct AppIconGallery: View {
     let chosen: AppIcon
+    /// The arrows are on the icons, rather than another row of the page.
+    let focused: Bool
     let choose: (AppIcon) -> Void
 
     var body: some View {
@@ -114,11 +116,12 @@ struct AppIconGallery: View {
                 }
                 .padding(.vertical, 24)
                 .frame(maxWidth: .infinity)
-                .background(.white.opacity(selected ? 0.16 : 0), in: RoundedRectangle.tv(Radius.card))
+                .background(.white.opacity(selected ? (focused ? 0.2 : 0.07) : 0), in: RoundedRectangle.tv(Radius.card))
                 .tvButton(focused: selected) { choose(icon) }
                 .accessibilityLabel(icon.title)
             }
         }
         .animation(Motion.focus, value: chosen)
+        .animation(Motion.focus, value: focused)
     }
 }

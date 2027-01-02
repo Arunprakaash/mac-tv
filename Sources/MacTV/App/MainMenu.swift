@@ -9,6 +9,8 @@ enum MainMenu {
         let app = NSMenu()
         app.addItem(withTitle: String(localized: "Home"), action: #selector(AppDelegate.goHome(_:)), keyEquivalent: "H")
         app.addItem(.separator())
+        app.addItem(withTitle: String(localized: "Settings…"), action: #selector(AppDelegate.openSettings(_:)), keyEquivalent: ",")
+        app.addItem(.separator())
         app.addItem(withTitle: String(localized: "Hide Mac TV"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(withTitle: String(localized: "Quit Mac TV"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         main.addItem(submenu: app, title: "Mac TV")
@@ -46,8 +48,13 @@ enum MainMenu {
     }
 }
 
-extension AppDelegate {
+extension AppDelegate: NSMenuItemValidation {
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action == #selector(openSettings(_:)) ? tv.canOpenSheets : true
+    }
+
     @objc func goHome(_ sender: Any?) { tv.handle(.home) }
+    @objc func openSettings(_ sender: Any?) { tv.openSettingsFromMenu() }
     @objc func reloadPage(_ sender: Any?) { tv.webView?.reload() }
     @objc func copyReport(_ sender: Any?) { DiagnosticReport.copy(from: tv) }
     @objc func reportBug(_ sender: Any?) {
